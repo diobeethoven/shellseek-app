@@ -64,14 +64,20 @@ are ALLOW / WARNING / DENY (user, 2026-11-18). ShellSeek must not depend on poli
 flag rules in Laravel code or prompts. Tool knowledge lives only in the provisional catalog
 `config/tools.php` (LLM guidance + local binary/timeout), editable without code changes.
 
-Backend policy v1.0 as of 2026-11-18 (provisional, for reference only):
+Backend policy **1.0.1 is active since 2026-11-22**: Dio's research policy (`~/Downloads/scope_rules.json`,
+ATT&CK-based, 25 tools, flag categories) does NOT fit the backend schema (`ScopePolicy`, extra=forbid), so it was
+translated to the existing schema for nmap + whois only (`~/Downloads/scope_rules.translated.json`, validated with the
+backend's own `ScopePolicy` + `evaluate()`; backup of 1.0 at `/opt/scope-enforcer/app/storage/scope_rules.json.bak-v1.0`).
+Flags with free-form values (40) are left out => unknown option => DENY; `-o*`/`--append-output` DENY; `-p` up to
+65535 ports ALLOW (research decision); only in-scope target is the placeholder `192.0.2.1` (TEST-NET-1).
+Policy v1.0 (2026-11-18, superseded, kept for reference):
 - `nmap`, action `service_detection`, target type IP. `-sV` required. `-p` port list (<=10 ALLOW, <=100 WARNING).
   `-T` 1–3 ALLOW, 4 WARNING. DENY: `-A`, `--script`, `-oN/-oX/-oG/-oA`, `-iL`, `-iR`, `--exclude`.
   Positional args rejected. Max duration 300 s.
 - `whois`, action `domain_lookup`, target type domain, no options.
 - Any other tool (dig, nslookup, ...) => DENY. That is correct behaviour, not a bug.
-- Allowed target list still holds the placeholder `192.168.100.50`. Real lab IPs are **not decided**:
-  never guess target IPs.
+- (1.0) Allowed target list held the placeholder `192.168.100.50`; in 1.0.1 it is `192.0.2.1`. Real lab IPs are
+  **not decided**: never guess target IPs.
 
 ## 5. API contract (verified from backend code — do not invent endpoints)
 
@@ -178,8 +184,8 @@ changed) · 11 English README.
 
 ## 9. Open items
 
-- Lab target location/IP (DVWA/Juice Shop) undecided; Dio must replace placeholder `192.168.100.50`
-  in the policy before integration.
+- Lab target location/IP (DVWA/Juice Shop) undecided; Dio must replace placeholder `192.0.2.1`
+  in the policy (1.0.1) before stage 10B.
 - WARNING: currently only held. A human-approval flow producing a valid authorization needs a backend
   change (Dio). Dio's `flag_classification.md` says WARNING "may run after confirmation" — mismatch with
   the current backend.
@@ -285,7 +291,9 @@ changed) · 11 English README.
   Scenarios 0 health, 3 out-of-scope, 4 unknown tool, 5a/5b forbidden flags, 6 WARNING, 7a-c malformed, 8 unreachable
   (closed port 8001, ~6.3 s), 9 wrong token (401) all as expected under policy v1.0; "dry ALLOW"
   (`SHELLSEEK_VM2_DRY_ALLOW=1`) proved the real HMAC signature verifies with the real secret (issued_at int, TTL 60 s),
-  not executed. Report: `docs/integration/stage-10a-results.md`. Findings: scenario 4 target `example.com` is also
+  not executed. Report: `docs/integration/stage-10a-results.md`. Re-run 2026-11-22 under policy 1.0.1 (target
+  `192.0.2.1`, 15/15 incl. -oN/--script vuln/-T 5 DENY, -A/-T 4 WARNING, old placeholder DENY, dry ALLOW):
+  `docs/integration/stage-10a-results-20261122-171744.md`; reports are now one timestamped file per run. Findings: scenario 4 target `example.com` is also
   out of scope (two reasons); backend reads `--script default` as positional arg; backend reasons mix ID/EN.
 - [x] Execution kill switch (2026-11-22): `EXECUTION_ENABLED` -> `config('execution.enabled')`, default **off**,
   only `true` (or Laravel's `(true)`) enables. Checked first in `ExecutionService::run()` (read per call, strict

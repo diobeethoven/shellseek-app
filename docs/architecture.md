@@ -195,6 +195,7 @@ never called and the `ProcessRunner` is a stub that fails the test if reached, s
 Scenarios: health, out-of-scope target, unregistered tool, forbidden flags (`-A`, `--script`), WARNING flag
 (`-T 4`), malformed input (joined `-p80`, shell character, target with a space), unreachable enforcer (closed
 port), wrong token (401), and an opt-in "dry ALLOW" (`SHELLSEEK_VM2_DRY_ALLOW=1`) that verifies a real
-signature with the real signing secret. Results: `docs/integration/stage-10a-results.md`. Expected
+signature with the real signing secret. Results: one file per run in `docs/integration/` (`stage-10a-results.md` = policy 1.0;
+`stage-10a-results-<timestamp>.md` = later runs, e.g. policy 1.0.1). Expected
 decisions refer to the provisional policy; a different decision is recorded as a policy finding, while
 Laravel's behaviour (follow the decision, never authorize non-ALLOW, fail closed) is asserted.

@@ -21,7 +21,8 @@ use Illuminate\Support\Str;
 | ProcessRunner is replaced by a stub that fails the test if it is reached.
 | No LLM is used, so every scenario sends exactly the same input.
 |
-| Expected decisions follow the PROVISIONAL policy v1.0. A different backend
+| Expected decisions follow policy 1.0.1 (research policy translated to the
+| backend schema; only in-scope target: TEST-NET-1 placeholder 192.0.2.1). A different backend
 | decision is recorded as a policy finding, not asserted; what is asserted
 | is Laravel's behaviour (decision shown as returned, non-ALLOW never
 | authorized, every failure = fail-closed DENY).
@@ -30,11 +31,17 @@ use Illuminate\Support\Str;
 | real signing secret, still without executing. It runs only with
 |     SHELLSEEK_VM2_DRY_ALLOW=1 ./vendor/bin/pest --group=vm2
 |
-| Results (no secrets) are written to docs/integration/stage-10a-results.md.
+| Results (no secrets) are written to a new, timestamped file per run:
+| docs/integration/stage-10a-results-<YYYYMMDD-HHMMSS>.md (earlier evidence is never overwritten).
 */
 
 const VM2_HOST = '192.168.140.20';
-const VM2_REPORT = 'docs/integration/stage-10a-results.md';
+const VM2_IN_SCOPE = '192.0.2.1'; // TEST-NET-1 placeholder in policy 1.0.1, never a real host
+
+function vm2ReportPath(): string
+{
+    return $GLOBALS['vm2_report'] ??= 'docs/integration/stage-10a-results-'.now()->format('Ymd-His').'.md';
+}
 
 /** @var list<array<string, string>> rows of the report, kept across tests of this file */
 $GLOBALS['vm2_rows'] ??= [];
@@ -93,7 +100,7 @@ function vm2WriteReport(): void
         '',
         '- Generated: '.now()->toIso8601String().' by `./vendor/bin/pest --group=vm2` on VM 1',
         '- Scope Enforcer: `'.config('scope_enforcer.base_url').'` (scenario 8 uses a closed port on purpose)',
-        '- Expected decisions refer to the provisional policy v1.0; "match = no" is a policy finding, not a Laravel failure.',
+        '- Expected decisions refer to policy 1.0.1 (in-scope placeholder '.VM2_IN_SCOPE.'); "match = no" is a policy finding, not a Laravel failure.',
         '- Nothing was executed: ExecutionService was never called and the ProcessRunner was a failing stub.',
         '- No secrets are contained in this file.',
         '',
@@ -104,8 +111,8 @@ function vm2WriteReport(): void
         $lines[] = '| '.implode(' | ', array_map(vm2Cell(...), array_values($r))).' |';
     }
 
-    @mkdir(base_path(dirname(VM2_REPORT)), 0775, true);
-    file_put_contents(base_path(VM2_REPORT), implode("\n", $lines)."\n");
+    @mkdir(base_path(dirname(vm2ReportPath())), 0775, true);
+    file_put_contents(base_path(vm2ReportPath()), implode("\n", $lines)."\n");
 }
 
 /** Gate result for a backend answer; must never be authorized for non-ALLOW. */
@@ -166,16 +173,19 @@ it('3-7 — backend decides, Laravel follows and never authorizes non-ALLOW', fu
     }
 })->with([
     '3 out-of-scope target' => ['3 out-of-scope target', ['nmap', 'service_detection', '198.51.100.10', ['-sV', '-p', '80']], 'DENY'],
-    '4 unregistered tool' => ['4 unregistered tool', ['dig', 'dns_lookup', 'example.com', []], 'DENY'],
-    '5a forbidden -A' => ['5a forbidden -A', ['nmap', 'service_detection', '192.168.100.50', ['-sV', '-p', '80', '-A']], 'DENY'],
-    '5b forbidden --script' => ['5b forbidden --script', ['nmap', 'service_detection', '192.168.100.50', ['-sV', '-p', '80', '--script', 'default']], 'DENY'],
-    '6 WARNING -T 4' => ['6 WARNING -T 4', ['nmap', 'service_detection', '192.168.100.50', ['-sV', '-p', '80', '-T', '4']], 'WARNING'],
-    '7a joined -p80' => ['7a joined -p80', ['nmap', 'service_detection', '192.168.100.50', ['-sV', '-p80']], 'DENY'],
-    '7b shell char ;' => ['7b shell char ;', ['nmap', 'service_detection', '192.168.100.50', ['-sV', '-p', '80;id']], 'DENY'],
+    '3b old placeholder now out of scope' => ['3b old placeholder 192.168.100.50', ['nmap', 'service_detection', '192.168.100.50', ['-sV', '-p', '80']], 'DENY'],
+    '4 unregistered tool (in-scope target)' => ['4 unregistered tool', ['dig', 'dns_lookup', VM2_IN_SCOPE, []], 'DENY'],
+    '5a forbidden -oN' => ['5a forbidden -oN', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-oN', 'out.txt']], 'DENY'],
+    '5b forbidden --script vuln' => ['5b forbidden --script vuln', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '--script', 'vuln']], 'DENY'],
+    '5c forbidden -T 5' => ['5c forbidden -T 5', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-T', '5']], 'DENY'],
+    '6a WARNING -T 4' => ['6a WARNING -T 4', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-T', '4']], 'WARNING'],
+    '6b WARNING -A' => ['6b WARNING -A', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-A']], 'WARNING'],
+    '7a joined -p80' => ['7a joined -p80', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p80']], 'DENY'],
+    '7b shell char ;' => ['7b shell char ;', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80;id']], 'DENY'],
 ])->group('vm2');
 
 it('7c — malformed target is DENY (backend 200 DENY or client fail-closed)', function () {
-    $request = vm2Request('nmap', 'service_detection', '192.168.100.50 10.0.0.1', ['-sV', '-p', '80']);
+    $request = vm2Request('nmap', 'service_detection', VM2_IN_SCOPE.' 10.0.0.1', ['-sV', '-p', '80']);
     [$result, $ms] = vm2Validate($request);
     $gate = vm2Gate($request, $result);
     vm2Record('7c target with space', $request, $result, 'DENY', $gate, $ms, $result->isFailClosed() ? 'backend did not answer 200 DENY' : 'backend answered 200 DENY');
@@ -186,7 +196,7 @@ it('7c — malformed target is DENY (backend 200 DENY or client fail-closed)', f
 
 it('8 — unreachable Scope Enforcer is fail-closed DENY', function () {
     config(['scope_enforcer.base_url' => 'http://'.VM2_HOST.':8001']); // closed port, VM 2 untouched
-    $request = vm2Request('nmap', 'service_detection', '192.168.100.50', ['-sV', '-p', '80']);
+    $request = vm2Request('nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80']);
     [$result, $ms] = vm2Validate($request);
     $gate = vm2Gate($request, $result);
     vm2Record('8 VM 2 unreachable', $request, $result, 'DENY', $gate, $ms, 'base_url port 8001 (closed)');
@@ -205,7 +215,7 @@ it('9 — wrong token is 401 and fail-closed DENY', function () {
     config(['scope_enforcer.token_file' => $dir.'/token']);
 
     try {
-        $request = vm2Request('nmap', 'service_detection', '192.168.100.50', ['-sV', '-p', '80']);
+        $request = vm2Request('nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80']);
         [$result, $ms] = vm2Validate($request);
         $gate = vm2Gate($request, $result);
         vm2Record('9 wrong token', $request, $result, 'DENY', $gate, $ms, 'random token from a temporary file');
@@ -223,7 +233,7 @@ it('dry ALLOW — real signature verified with the real secret, NOT executed', f
     // tests/TestCase.php hides the real secret; this opt-in scenario uses it on purpose
     config(['scope_enforcer.signing_secret_file' => (string) env('SCOPE_ENFORCER_SIGNING_SECRET_FILE', '/home/dio/.se_signing_secret')]);
 
-    $request = vm2Request('nmap', 'service_detection', '192.168.100.50', ['-sV', '-p', '80']);
+    $request = vm2Request('nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80']);
     [$result, $ms] = vm2Validate($request);
     $gate = vm2Gate($request, $result);
     $note = $result->authorization === null ? 'no authorization'

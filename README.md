@@ -21,12 +21,13 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 >   (outcome `execution_disabled`). It is also disabled when the signing secret file is missing or insecure.
 >   With the switch on and the secret readable, a signed ALLOW from VM 2 **is executed**. The HMAC verifier is ported from the backend's `signing.py`, proven with its
 >   test vectors (`docs/signing/`) and verified against a real VM 2 signature (stage 10A, "dry ALLOW").
-> - **No command has been executed against a lab target yet.** The policy still allows the placeholder
->   `192.168.100.50`; do not send recon instructions for it until the real lab target replaces it.
+> - **No command has been executed against a lab target yet.** Active backend policy 1.0.1 (research policy
+>   translated to the backend schema) allows only the placeholder `192.0.2.1` (TEST-NET-1, RFC 5737, never a
+>   real host) until the lab target is decided.
 > - **WARNING is always held** and never executed.
-> - Stage 10A (real VM 2, no execution) passed; results in
->   [docs/integration/stage-10a-results.md](docs/integration/stage-10a-results.md). Stage 10B (real
->   execution) waits for the final policy and lab targets.
+> - Stage 10A (real VM 2, no execution) passed under policy 1.0 and again under 1.0.1; results in
+>   [docs/integration/](docs/integration/) (one file per run). Stage 10B (real execution) waits for the
+>   lab target.
 
 ---
 
@@ -181,7 +182,7 @@ SHELLSEEK_VM2_DRY_ALLOW=1 ./vendor/bin/pest --group=vm2   # + verify a real ALLO
 - Every test runs with `Http::preventStrayRequests()`: nothing can reach VM 2, Ollama or the internet
   unless it is faked. The only exceptions are real-socket timeout tests on `127.0.0.1` and the opt-in
   `ollama` and `vm2` groups. The `vm2` group replaces the process runner with a stub that fails the test if
-  it is ever reached, and writes its report (no secrets) to `docs/integration/stage-10a-results.md`.
+  it is ever reached, and writes its report (no secrets) to a new timestamped file `docs/integration/stage-10a-results-<YYYYMMDD-HHMMSS>.md`.
 - Tests never read the real signing secret: `tests/TestCase.php` points it at a missing file, and the HMAC
   tests use the DUMMY secret from `docs/signing/vectors.json` (only the opt-in dry ALLOW uses the real one).
 - Real `nmap`/`whois` never run in tests. Process tests use a fake PHP script (`tests/Fixtures/fake-tool.php`).
@@ -212,7 +213,7 @@ SHELLSEEK_VM2_DRY_ALLOW=1 ./vendor/bin/pest --group=vm2   # + verify a real ALLO
 
 ## Pending (outside this repository)
 
-- Final Scope Enforcer policy and approved lab target(s), replacing the placeholder `192.168.100.50` →
+- Approved lab target(s), replacing the placeholder `192.0.2.1` in backend policy 1.0.1 →
   stage 10B (real execution: nmap ALLOW, whois ALLOW, expired authorization / changed command).
 - A backend mechanism for human approval of WARNING (the extension point `WarningApprovalPolicy` exists,
   disabled).
