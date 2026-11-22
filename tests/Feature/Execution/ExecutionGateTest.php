@@ -3,9 +3,9 @@
 use App\Services\Execution\AuthorizedCommand;
 use App\Services\Execution\ExecutionGate;
 use App\Services\Execution\GateRefusal;
+use App\Services\Execution\HmacSignatureVerifier;
 use App\Services\Execution\SignatureCheck;
 use App\Services\Execution\SignatureVerifier;
-use App\Services\Execution\UnavailableSignatureVerifier;
 use App\Services\ScopeEnforcer\Authorization;
 use App\Services\ScopeEnforcer\Decision;
 use App\Services\ScopeEnforcer\FailureCode;
@@ -103,8 +103,8 @@ it('authorizes an authentic, current ALLOW bound to the identical command', func
 
 // ------------------------------------------------- production binding today
 
-it('is bound to the always-unavailable verifier in production until stage 3', function () {
-    expect(app(SignatureVerifier::class))->toBeInstanceOf(UnavailableSignatureVerifier::class);
+it('is bound to the HMAC verifier, which refuses everything without a signing secret file', function () {
+    expect(app(SignatureVerifier::class))->toBeInstanceOf(HmacSignatureVerifier::class);
 
     $decision = app(ExecutionGate::class)->authorize(gReq(), gResult(), gReq());
 

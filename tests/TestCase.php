@@ -15,5 +15,9 @@ abstract class TestCase extends BaseTestCase
         // anything). Tests fake what they need; the few real-socket tests on
         // 127.0.0.1 opt out explicitly.
         Http::preventStrayRequests();
+
+        // No automated test may read the real signing secret: point it at a
+        // path that never exists. Tests that need a secret create a DUMMY one.
+        config(['scope_enforcer.signing_secret_file' => sys_get_temp_dir().'/shellseek-no-signing-secret-'.getmypid()]);
     }
 }

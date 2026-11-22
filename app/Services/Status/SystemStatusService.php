@@ -2,6 +2,7 @@
 
 namespace App\Services\Status;
 
+use App\Services\Execution\HmacSignatureVerifier;
 use App\Services\Execution\SignatureVerifier;
 use App\Services\Execution\UnavailableSignatureVerifier;
 use App\Services\Llm\LlmHealth;
@@ -63,6 +64,12 @@ final class SystemStatusService
 
     public function signatureVerificationAvailable(): bool
     {
-        return ! $this->container->make(SignatureVerifier::class) instanceof UnavailableSignatureVerifier;
+        $verifier = $this->container->make(SignatureVerifier::class);
+
+        return match (true) {
+            $verifier instanceof UnavailableSignatureVerifier => false,
+            $verifier instanceof HmacSignatureVerifier => $verifier->isReady(),
+            default => true,
+        };
     }
 }

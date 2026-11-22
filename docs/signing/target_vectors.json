@@ -1,0 +1,221 @@
+{
+  "note": "Generated from the real command_parser._classify_target. Test data only.",
+  "results": [
+    {
+      "input": "192.168.100.50",
+      "valid": true,
+      "target_type": "ip",
+      "normalized": "192.168.100.50"
+    },
+    {
+      "input": "0.0.0.0",
+      "valid": true,
+      "target_type": "ip",
+      "normalized": "0.0.0.0"
+    },
+    {
+      "input": "127.0.0.1",
+      "valid": true,
+      "target_type": "ip",
+      "normalized": "127.0.0.1"
+    },
+    {
+      "input": "255.255.255.255",
+      "valid": true,
+      "target_type": "ip",
+      "normalized": "255.255.255.255"
+    },
+    {
+      "input": "192.168.001.010",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "010.0.0.1",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "256.1.1.1",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "192.168.100",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "192.168.100.50.",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "192.168.100.0/24",
+      "valid": true,
+      "target_type": "cidr",
+      "normalized": "192.168.100.0/24"
+    },
+    {
+      "input": "192.168.100.50/32",
+      "valid": true,
+      "target_type": "cidr",
+      "normalized": "192.168.100.50/32"
+    },
+    {
+      "input": "192.168.100.0/16",
+      "valid": false,
+      "reason": "target: format CIDR tidak valid."
+    },
+    {
+      "input": "0.0.0.0/0",
+      "valid": true,
+      "target_type": "cidr",
+      "normalized": "0.0.0.0/0"
+    },
+    {
+      "input": "192.168.100.5/24",
+      "valid": false,
+      "reason": "target: format CIDR tidak valid."
+    },
+    {
+      "input": "192.168.100.0/33",
+      "valid": false,
+      "reason": "target: format CIDR tidak valid."
+    },
+    {
+      "input": "192.168.100.0/",
+      "valid": false,
+      "reason": "target: format CIDR tidak valid."
+    },
+    {
+      "input": "192.168.100.0/255.255.255.0",
+      "valid": true,
+      "target_type": "cidr",
+      "normalized": "192.168.100.0/24"
+    },
+    {
+      "input": "192.168.100.0/024",
+      "valid": true,
+      "target_type": "cidr",
+      "normalized": "192.168.100.0/24"
+    },
+    {
+      "input": "192.168.100.0/24/8",
+      "valid": false,
+      "reason": "target: format CIDR tidak valid."
+    },
+    {
+      "input": "::1",
+      "valid": false,
+      "reason": "target: hanya IPv4 yang didukung."
+    },
+    {
+      "input": "2001:db8::1",
+      "valid": false,
+      "reason": "target: hanya IPv4 yang didukung."
+    },
+    {
+      "input": "2001:db8::/32",
+      "valid": false,
+      "reason": "target: hanya IPv4 yang didukung."
+    },
+    {
+      "input": "example.com",
+      "valid": true,
+      "target_type": "domain",
+      "normalized": "example.com"
+    },
+    {
+      "input": "Example.COM",
+      "valid": true,
+      "target_type": "domain",
+      "normalized": "example.com"
+    },
+    {
+      "input": "EXAMPLE.com",
+      "valid": true,
+      "target_type": "domain",
+      "normalized": "example.com"
+    },
+    {
+      "input": "Sub.Example.Com",
+      "valid": true,
+      "target_type": "domain",
+      "normalized": "sub.example.com"
+    },
+    {
+      "input": "a-b.example.org",
+      "valid": true,
+      "target_type": "domain",
+      "normalized": "a-b.example.org"
+    },
+    {
+      "input": "example.com.",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "-example.com",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "exa_mple.com",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "localhost",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "LOCALHOST",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "xn--bcher-kva.example",
+      "valid": true,
+      "target_type": "domain",
+      "normalized": "xn--bcher-kva.example"
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+      "valid": true,
+      "target_type": "domain",
+      "normalized": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": ".",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "..",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "example..com",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "1.2.3",
+      "valid": false,
+      "reason": "target: format tidak dikenali (harus IPv4, CIDR, atau domain)."
+    },
+    {
+      "input": "a/b",
+      "valid": false,
+      "reason": "target: format CIDR tidak valid."
+    }
+  ]
+}

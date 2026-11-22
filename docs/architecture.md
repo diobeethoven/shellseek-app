@@ -27,7 +27,9 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
 | `CommandParsingService` | `app/Services/Command` | LLM text → `ValidationRequest` (structure only, no fixing); Laravel-owned `request_id` |
 | `ScopeEnforcerClient` | `app/Services/ScopeEnforcer` | HTTP client to VM 2; strict response schema; every failure → DENY |
 | `ExecutionGate` | `app/Services/Execution` | Decision, binding, lifetime and signature checks → `AuthorizedCommand` |
-| `SignatureVerifier` | `app/Services/Execution` | Interface; currently bound to `UnavailableSignatureVerifier` (always refuses) |
+| `TargetCanonicalizer` | `app/Services/Command` | Mirrors the backend's target normalization (CIDR prefix, IPv4 unchanged, otherwise lowercase); returns anything unrecognised as-is; no scope decision |
+| `SignatureVerifier` | `app/Services/Execution` | Interface; bound to `HmacSignatureVerifier` (`UnavailableSignatureVerifier` remains as an always-refusing fallback) |
+| `HmacSignatureVerifier` / `CanonicalString` | `app/Services/Execution` | Port of the backend's `signing.py`: length-prefixed canonical string, Python-identical parameter JSON, `hash_equals`; no readable signing secret → Unavailable |
 | `ExecutionService` | `app/Services/Execution` | Runs an `AuthorizedCommand`: catalog binary, argv only, timeout, output cap |
 | `SymfonyProcessRunner` | `app/Services/Execution` | The only class that starts processes |
 | `HistoryLogService` | `app/Services/History` | Writes `activity_logs`; masks secrets via `SecretMasker` |
@@ -53,6 +55,9 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
 3. **Structure** – `CommandParsingService::parse()` accepts only a pure JSON object with exactly
    `tool`, `action`, `target` (strings) and `parameters` (list of strings). No trimming, lowercasing,
    splitting, coercion or markdown extraction. Failure → `parse_failed`, nothing sent to VM 2.
+   **Canonical target** – `TargetCanonicalizer` rewrites only the target into the exact form the backend
+   signs (`192.168.100.0/255.255.255.0` → `192.168.100.0/24`, `Example.COM` → `example.com`); unrecognised
+   input is kept as-is. `target_original` keeps the LLM's value; `target` is what is sent, signed and executed.
 4. **Validate** – `ScopeEnforcerClient::validate()` sends the command unchanged.
    - `WARNING` → `warning`, held.
    - `DENY` → `denied`.
@@ -103,7 +108,8 @@ duplicate entries in the backend history.
 ```
 
 - `authorization` only on ALLOW, valid 60 s. Signature: HMAC-SHA256 over a length-prefixed canonical
-  string (to be implemented exactly from the backend's `signing.py` and verified with its test vectors).
+  string, implemented in `CanonicalString` from the backend's `signing.py` and proven with
+  `docs/signing/vectors.json` (canonical strings, signatures and verify cases).
 
 The **content** of the policy (which flags are ALLOW/WARNING/DENY) is decided by the backend and is still
 being researched; ShellSeek never encodes it.
@@ -117,7 +123,7 @@ itself is not stored.
 |---|---|
 | Identity | `id`, `request_id` (unique), `original_request_id`, `revalidated`, `instruction`, `stage`, `outcome` |
 | LLM | `llm_model`, `llm_output` (≤ 4 KB), `llm_failure`, `llm_duration_ms` |
-| Parse | `parse_failure`, `parse_detail`, `tool`, `action`, `target`, `parameters` (JSON) |
+| Parse | `parse_failure`, `parse_detail`, `tool`, `action`, `target` (canonical: sent, signed, executed), `target_original` (as the LLM wrote it), `parameters` (JSON) |
 | Decision | `decision`, `risk_level`, `execution_allowed`, `reasons` (JSON), `validation` (JSON), `policy_version`, `origin`, `failure_code`, `authorization_issued_at`, `authorization_expires_at` |
 | Gate | `gate_refusal` |
 | Execution | `execution_status`, `exit_code`, `argv` (JSON), `stdout`/`stderr` (≤ 64 KB), `execution_duration_ms`, `execution_reason` |
@@ -135,7 +141,7 @@ row that vanished mid-run as a write failure, so the pipeline never executes wit
 
 | Extension | Today | How to enable |
 |---|---|---|
-| HMAC verification | `UnavailableSignatureVerifier` → nothing executes | Implement `SignatureVerifier` from `docs/signing/` + vectors, bind it in `AppServiceProvider` |
+| HMAC verification | `HmacSignatureVerifier` (active once the signing secret file is readable) | Re-run the vector tests whenever the backend's `signing.py` changes |
 | WARNING approval | `WarningApprovalPolicy` bound to `DisabledWarningApproval` | Needs a backend mechanism that issues a signed authorization; must still pass the gate |
 | Tools | `config/tools.php` (nmap, whois, provisional) | Add/edit entries; no code change |
 

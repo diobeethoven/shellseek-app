@@ -69,6 +69,18 @@ class HistoryLogService
         ]);
     }
 
+    /**
+     * Target as the LLM wrote it and the canonical form that is sent to the
+     * Scope Enforcer, signed by it and executed (TargetCanonicalizer).
+     */
+    public function recordTarget(ActivityLog $log, string $original, string $canonical): ActivityLog
+    {
+        return $this->write($log, [
+            'target_original' => $this->text($original, self::MAX_TEXT_BYTES),
+            'target' => $this->text($canonical, self::MAX_TEXT_BYTES),
+        ]);
+    }
+
     public function recordValidation(ActivityLog $log, ValidationResult $result): ActivityLog
     {
         $outcome = match (true) {

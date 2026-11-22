@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Services\Command\CommandParsingService;
 use App\Services\Command\ParseResult;
 use App\Services\Command\RequestIdGenerator;
+use App\Services\Command\TargetCanonicalizer;
 use App\Services\Execution\ExecutionGate;
 use App\Services\Execution\ExecutionService;
 use App\Services\Execution\ExecutionStatus;
@@ -42,6 +43,7 @@ final class ReconPipeline
         private readonly ExecutionService $executor,
         private readonly RequestIdGenerator $ids,
         private readonly WarningApprovalPolicy $warningApproval,
+        private readonly TargetCanonicalizer $targets,
     ) {}
 
     /**
@@ -69,8 +71,12 @@ final class ReconPipeline
                 return new ReconOutcome(ReconStatus::ParseFailed, (string) $parse->message(), $log->id, $llm, $parse);
             }
 
-            // 3. Scope Enforcer (sole decision maker)
-            $request = $parse->request;
+            // 3. canonical target: the exact string the backend signs, so the
+            //    same value is sent, verified and executed (no scope decision)
+            $request = $this->withCanonicalTarget($parse->request);
+            $this->history->recordTarget($log, $parse->request->target, $request->target);
+
+            // 4. Scope Enforcer (sole decision maker)
             $validation = $this->enforcer->validate($request);
             $this->history->recordValidation($log, $validation);
 
@@ -79,7 +85,7 @@ final class ReconPipeline
                 return $stop;
             }
 
-            // 4. gate; an expired authorization gets exactly one re-validation
+            // 5. gate; an expired authorization gets exactly one re-validation
             $gate = $this->gate->authorize($request, $validation, $request);
             $revalidated = false;
 
@@ -108,7 +114,7 @@ final class ReconPipeline
                 );
             }
 
-            // 5. execution
+            // 6. execution
             $execution = $this->executor->run($gate->command);
             $this->history->recordExecution($log, $execution);
 
@@ -132,6 +138,15 @@ final class ReconPipeline
 
             return new ReconOutcome(ReconStatus::Error, 'Unexpected error. Nothing was executed.', $log?->id);
         }
+    }
+
+    private function withCanonicalTarget(ValidationRequest $parsed): ValidationRequest
+    {
+        $canonical = $this->targets->canonicalize($parsed->target);
+
+        return $canonical === $parsed->target
+            ? $parsed
+            : new ValidationRequest($parsed->requestId, $parsed->tool, $parsed->action, $canonical, $parsed->parameters);
     }
 
     private function stopUnlessAllow(

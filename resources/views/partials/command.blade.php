@@ -20,6 +20,9 @@
                 <div><dt>Tool</dt><dd class="mono">{{ $log->tool }}</dd></div>
                 <div><dt>Action</dt><dd class="mono">{{ $log->action }}</dd></div>
                 <div><dt>Target</dt><dd class="mono">{{ $log->target }}</dd></div>
+                @if ($log->target_original !== null && $log->target_original !== $log->target)
+                    <div><dt>Target as written</dt><dd class="mono">{{ $log->target_original }}</dd></div>
+                @endif
                 <div class="fields-wide"><dt>Parameters</dt>
                     <dd>
                         @forelse ($log->parameters ?? [] as $p)<code class="param">{{ $p }}</code>@empty<span class="faint">none</span>@endforelse

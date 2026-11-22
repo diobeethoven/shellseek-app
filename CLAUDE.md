@@ -183,7 +183,8 @@ changed) · 11 English README.
 - WARNING: currently only held. A human-approval flow producing a valid authorization needs a backend
   change (Dio). Dio's `flag_classification.md` says WARNING "may run after confirmation" — mismatch with
   the current backend.
-- Not yet on VM 1: copy of `signing.py`, signature test vectors (`docs/signing/`), and the signing secret file.
+- `docs/signing/` (signing.py copy, vectors.json, target_vectors.json) and the signing secret file are on VM 1
+  (2026-11-22). Re-run the vector tests whenever the backend's signing or target normalization changes.
 - Stage 2 retry policy (implemented): at most 1 retry, only when the TCP connection was never established
   (curl errno 6/7, or 28 with connect_time 0); never on read timeout or any HTTP status (avoids duplicate
   backend history entries).
@@ -197,8 +198,18 @@ changed) · 11 English README.
 - [x] Stage 0 — Laravel 12.73 skeleton verified, SQLite, Pest 4, `.gitignore` covers secrets (2026-11-18)
 - [x] Stage 1 — `config/scope_enforcer.php`, `SecretFileReader`, `Secret` (2026-11-18)
 - [x] Stage 2 — `App\Services\ScopeEnforcer\ScopeEnforcerClient` + fail-closed tests incl. real-socket timeout (2026-11-18)
-- [ ] Stage 3 — HMAC `SignatureVerifier` (blocked until `docs/signing/` and the signing secret file exist).
-  The gate skeleton already exists (stage 6); stage 3 only adds the verifier + vectors and rebinds it.
+- [x] Stage 3 — `HmacSignatureVerifier` + `CanonicalString` (port of `docs/signing/signing.py`; parameter JSON
+  encoded by hand because PHP `json_encode` keeps DEL 0x7f raw while Python escapes it). All 10 vectors and 19
+  verify_cases of `docs/signing/vectors.json` pass (verify_cases run through the real ExecutionGate). Bound in
+  `AppServiceProvider`; missing/insecure signing secret file => Unavailable => nothing executes. Tests never read
+  the real secret (`tests/TestCase.php` points `signing_secret_file` at a missing path; helpers
+  `useSigningSecret()`/`signingVectors()` in `tests/Pest.php` use the DUMMY value only) (2026-11-22)
+- [x] Stage 3b — `App\Services\Command\TargetCanonicalizer` mirrors backend `_classify_target` (CIDR -> integer
+  prefix incl. contiguous netmask, IPv4 unchanged, otherwise `strtolower`; unrecognised input returned as-is; no
+  scope decision). Applied once in `ReconPipeline` after parse, so sent = signed = executed target.
+  `activity_logs.target` = canonical, new `target_original` = as the LLM wrote it. Verified with
+  `docs/signing/target_vectors.json` (2026-11-22). Known divergence: Python also accepts a *hostmask*
+  (`/0.0.0.255`); Laravel keeps it as-is => signature mismatch => refused (fail-closed).
 - [x] Stage 4 — `App\Services\Command\CommandParsingService` (structure only, no fixing; extra keys rejected) (2026-11-18)
 - [x] Stage 5 — `App\Services\Llm\LlmService` (Ollama /api/chat, structure-only JSON schema, loopback guard).
   Real model check is opt-in: `./vendor/bin/pest --group=ollama` (~20 s) (2026-11-18)
@@ -270,10 +281,8 @@ changed) · 11 English README.
   ownerless rows are visible to nobody. All registrations inactive; activation via artisan
   (`App\Console\Commands\{ListUsers,ActivateUser,DeactivateUser}`, `App\Services\Auth\AccountStatus`).
   Test helpers: `signIn()`, `ownedBy()` in `tests/Pest.php`.
-- [ ] Stage 10 — real integration with VM 2 (postponed by the user until the backend policy is researched;
-  execution also needs stage 3). Only a read-only GET /health was done (200 ok, 2026-11-18).
+- [ ] Stage 10 — real integration with VM 2 (postponed by the user until the backend policy is researched). Only a read-only GET /health was done (200 ok, 2026-11-18).
 - [x] Stage 11 — English `README.md` + `docs/architecture.md`, guarded by `tests/Feature/Docs/DocumentationTest.php`
   (documented files/commands/classes/columns must exist; no secrets) (2026-11-18)
 
-Remaining (blocked on Dio / research): stage 3 (HMAC verifier from `docs/signing/`), stage 10 (real VM 2
-scenarios once the policy and lab targets are final).
+Remaining (blocked on Dio / research): stage 10 (real VM 2 scenarios once the policy and lab targets are final).

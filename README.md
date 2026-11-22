@@ -13,11 +13,12 @@ signed, unexpired ALLOW for exactly that command may be executed.
 
 Scope: footprinting and scanning on an isolated lab with authorized targets. **No exploitation features.**
 
-> **Current status (2026-11-18)**
+> **Current status (2026-11-22)**
 > - The Scope Enforcer's policy (which tools, actions and flags are ALLOW / WARNING / DENY) is still being
 >   researched. ShellSeek does not depend on its content.
-> - **Execution is disabled.** The HMAC signature verifier is not installed yet (it needs the backend's
->   `signing.py`, test vectors and the signing secret), so every ALLOW is shown but blocked by the gate.
+> - **Execution is disabled** unless the signing secret file is readable. The HMAC verifier is ported from
+>   the backend's `signing.py` and proven with its test vectors (`docs/signing/`), but no command has been
+>   executed against the real VM 2 yet.
 > - **WARNING is always held** and never executed.
 > - Real integration tests against VM 2 are postponed; only `GET /health` has been checked.
 
@@ -198,8 +199,6 @@ There is no TLS, which is why the app stays on loopback.
 
 ## Pending (outside this repository)
 
-- Backend `signing.py` copy, signature test vectors (`docs/signing/`) and the signing secret file →
-  enables the HMAC verifier and therefore execution.
 - Final Scope Enforcer policy and approved lab target(s) → real integration scenarios.
 - A backend mechanism for human approval of WARNING (the extension point `WarningApprovalPolicy` exists,
   disabled).

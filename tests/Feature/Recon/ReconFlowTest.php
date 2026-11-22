@@ -139,7 +139,7 @@ it('rejects empty or too long instructions before calling anything', function (s
 
 // ------------------------------------------------------------------- ALLOW
 
-it('does not execute an ALLOW today because signatures cannot be verified yet', function () {
+it('does not execute an ALLOW when the signing secret file is missing', function () {
     rFake(rLlm(R_CMD), rSe(rBody('ALLOW')));
     $this->runner->shouldNotReceive('run');
 

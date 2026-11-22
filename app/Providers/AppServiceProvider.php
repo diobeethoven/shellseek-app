@@ -2,10 +2,10 @@
 
 namespace App\Providers;
 
+use App\Services\Execution\HmacSignatureVerifier;
 use App\Services\Execution\ProcessRunner;
 use App\Services\Execution\SignatureVerifier;
 use App\Services\Execution\SymfonyProcessRunner;
-use App\Services\Execution\UnavailableSignatureVerifier;
 use App\Services\Recon\DisabledWarningApproval;
 use App\Services\Recon\WarningApprovalPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -20,9 +20,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Fail-closed until stage 3: this verifier refuses every signature, so
-        // nothing can execute until the HMAC verifier (from docs/signing/) is bound.
-        $this->app->singleton(SignatureVerifier::class, UnavailableSignatureVerifier::class);
+        // HMAC-SHA256 verifier ported from the backend's signing.py (docs/signing/).
+        // Without a readable signing secret file it reports Unavailable, so
+        // nothing can execute (fail-closed).
+        $this->app->singleton(SignatureVerifier::class, HmacSignatureVerifier::class);
 
         // WARNING is held; human approval needs a backend change (disabled).
         $this->app->singleton(WarningApprovalPolicy::class, DisabledWarningApproval::class);
