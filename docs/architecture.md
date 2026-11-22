@@ -182,3 +182,18 @@ database, activate accounts or run tools directly. No password reset (offline, n
 - Every non-public route requires `auth` + `active`; guests and inactive users never construct a pipeline
   service, send an HTTP request or create a history row.
 - The validate request to VM 2 contains no user name, username or id.
+- The target sent to VM 2, the target in the verified signature and the executed target are the same
+  canonical string (`TargetCanonicalizer`, checked against `docs/signing/target_vectors.json`).
+- The HMAC canonical string matches the backend byte for byte (`docs/signing/vectors.json`).
+
+## 10. Integration with the real Scope Enforcer (stage 10A)
+
+`tests/Feature/Integration/Vm2ScenarioTest.php` (group `vm2`, excluded by `phpunit.xml`) sends fixed
+commands to the real VM 2 through `ScopeEnforcerClient` and `ExecutionGate` only. `ExecutionService` is
+never called and the `ProcessRunner` is a stub that fails the test if reached, so nothing is executed.
+Scenarios: health, out-of-scope target, unregistered tool, forbidden flags (`-A`, `--script`), WARNING flag
+(`-T 4`), malformed input (joined `-p80`, shell character, target with a space), unreachable enforcer (closed
+port), wrong token (401), and an opt-in "dry ALLOW" (`SHELLSEEK_VM2_DRY_ALLOW=1`) that verifies a real
+signature with the real signing secret. Results: `docs/integration/stage-10a-results.md`. Expected
+decisions refer to the provisional policy; a different decision is recorded as a policy finding, while
+Laravel's behaviour (follow the decision, never authorize non-ALLOW, fail closed) is asserted.

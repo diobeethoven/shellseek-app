@@ -16,11 +16,15 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 > **Current status (2026-11-22)**
 > - The Scope Enforcer's policy (which tools, actions and flags are ALLOW / WARNING / DENY) is still being
 >   researched. ShellSeek does not depend on its content.
-> - **Execution is disabled** unless the signing secret file is readable. The HMAC verifier is ported from
->   the backend's `signing.py` and proven with its test vectors (`docs/signing/`), but no command has been
->   executed against the real VM 2 yet.
+> - **Execution is disabled** when the signing secret file is missing or insecure. With it, a signed ALLOW
+>   from VM 2 **is executed**. The HMAC verifier is ported from the backend's `signing.py`, proven with its
+>   test vectors (`docs/signing/`) and verified against a real VM 2 signature (stage 10A, "dry ALLOW").
+> - **No command has been executed against a lab target yet.** The policy still allows the placeholder
+>   `192.168.100.50`; do not send recon instructions for it until the real lab target replaces it.
 > - **WARNING is always held** and never executed.
-> - Real integration tests against VM 2 are postponed; only `GET /health` has been checked.
+> - Stage 10A (real VM 2, no execution) passed; results in
+>   [docs/integration/stage-10a-results.md](docs/integration/stage-10a-results.md). Stage 10B (real
+>   execution) waits for the final policy and lab targets.
 
 ---
 
@@ -36,7 +40,7 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 ## How a request flows
 
 ```
-instruction ─▶ LLM (127.0.0.1:11434) ─▶ structure check ─▶ Scope Enforcer (VM 2)
+instruction ─▶ LLM (127.0.0.1:11434) ─▶ structure check ─▶ canonical target ─▶ Scope Enforcer (VM 2)
                                                              │
               ┌──────────────────────────┬───────────────────┼─────────────────────┐
               ▼                          ▼                   ▼                     ▼
@@ -168,11 +172,16 @@ There is no TLS, which is why the app stays on loopback.
 ```bash
 ./vendor/bin/pest                    # full suite (no network, no real tools)
 ./vendor/bin/pest --group=ollama     # opt-in: one real request to the local Ollama (~20 s)
+./vendor/bin/pest --group=vm2        # opt-in: real requests to VM 2, nothing executed (~7 s)
+SHELLSEEK_VM2_DRY_ALLOW=1 ./vendor/bin/pest --group=vm2   # + verify a real ALLOW signature, not executed
 ```
 
 - Every test runs with `Http::preventStrayRequests()`: nothing can reach VM 2, Ollama or the internet
   unless it is faked. The only exceptions are real-socket timeout tests on `127.0.0.1` and the opt-in
-  Ollama test.
+  `ollama` and `vm2` groups. The `vm2` group replaces the process runner with a stub that fails the test if
+  it is ever reached, and writes its report (no secrets) to `docs/integration/stage-10a-results.md`.
+- Tests never read the real signing secret: `tests/TestCase.php` points it at a missing file, and the HMAC
+  tests use the DUMMY secret from `docs/signing/vectors.json` (only the opt-in dry ALLOW uses the real one).
 - Real `nmap`/`whois` never run in tests. Process tests use a fake PHP script (`tests/Fixtures/fake-tool.php`).
 - Architecture tests forbid `exec`, `shell_exec`, `system`, `passthru`, `popen`, `proc_open`, backticks,
   Symfony Process outside `SymfonyProcessRunner`, and `AuthorizedCommand` creation outside `ExecutionGate`.
@@ -183,6 +192,8 @@ There is no TLS, which is why the app stays on loopback.
   `execution_allowed: true` + valid authorization* is DENY.
 - **Execution** requires a backend ALLOW whose HMAC-SHA256 authorization is valid, unexpired (≤ 60 s) and
   bound to the identical `tool`, `action`, `target` and `parameters`.
+- **One target string**: the target is canonicalized once (as the backend normalizes it), so the target
+  sent, signed and executed is identical; unrecognised targets are sent as written and the backend decides.
 - **No shell**: an argument array is passed to Symfony Process; metacharacters are literal.
 - **Untrusted LLM output** is validated for structure only and forwarded unchanged (never "fixed" to pass).
 - **Secrets** are read from mode-600 files and masked (`********`) in history, logs and pages.
@@ -199,6 +210,7 @@ There is no TLS, which is why the app stays on loopback.
 
 ## Pending (outside this repository)
 
-- Final Scope Enforcer policy and approved lab target(s) → real integration scenarios.
+- Final Scope Enforcer policy and approved lab target(s), replacing the placeholder `192.168.100.50` →
+  stage 10B (real execution: nmap ALLOW, whois ALLOW, expired authorization / changed command).
 - A backend mechanism for human approval of WARNING (the extension point `WarningApprovalPolicy` exists,
   disabled).
