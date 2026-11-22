@@ -16,6 +16,8 @@
         <exclude>
             <!-- Real local Ollama calls: run explicitly with the group option "ollama" -->
             <group>ollama</group>
+            <!-- Real requests to the Scope Enforcer on VM 2 (stage 10A): run explicitly with the group option "vm2" -->
+            <group>vm2</group>
         </exclude>
     </groups>
     <source>

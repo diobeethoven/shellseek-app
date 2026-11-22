@@ -190,8 +190,7 @@ changed) · 11 English README.
   backend history entries).
 - Accounts: no password reset (offline lab, no mail); a forgotten password = deactivate + register again. No TLS, so the
   app stays on 127.0.0.1. Login protects the web app, not the host (shell/root on VM 1 can read the DB).
-- `authorization.issued_at/expires_at` are assumed to be JSON integers (contract example). If the real
-  backend sends floats, the client fails closed — verify during integration (stage 10).
+- `authorization.issued_at/expires_at` are JSON integers — confirmed against the real backend in stage 10A.
 
 ## 10. Progress
 
@@ -281,8 +280,16 @@ changed) · 11 English README.
   ownerless rows are visible to nobody. All registrations inactive; activation via artisan
   (`App\Console\Commands\{ListUsers,ActivateUser,DeactivateUser}`, `App\Services\Auth\AccountStatus`).
   Test helpers: `signIn()`, `ownedBy()` in `tests/Pest.php`.
-- [ ] Stage 10 — real integration with VM 2 (postponed by the user until the backend policy is researched). Only a read-only GET /health was done (200 ok, 2026-11-18).
+- [x] Stage 10A — real VM 2, NO execution (2026-11-22): opt-in `./vendor/bin/pest --group=vm2`
+  (`tests/Feature/Integration/Vm2ScenarioTest.php`, excluded in `phpunit.xml`; ProcessRunner is a failing stub).
+  Scenarios 0 health, 3 out-of-scope, 4 unknown tool, 5a/5b forbidden flags, 6 WARNING, 7a-c malformed, 8 unreachable
+  (closed port 8001, ~6.3 s), 9 wrong token (401) all as expected under policy v1.0; "dry ALLOW"
+  (`SHELLSEEK_VM2_DRY_ALLOW=1`) proved the real HMAC signature verifies with the real secret (issued_at int, TTL 60 s),
+  not executed. Report: `docs/integration/stage-10a-results.md`. Findings: scenario 4 target `example.com` is also
+  out of scope (two reasons); backend reads `--script default` as positional arg; backend reasons mix ID/EN.
+- [ ] Stage 10B — real execution (scenarios 1 nmap ALLOW, 2 whois ALLOW, 10 expired/changed) once the policy and lab
+  targets are final, with the user's approval. Only a read-only GET /health was done (200 ok, 2026-11-18).
 - [x] Stage 11 — English `README.md` + `docs/architecture.md`, guarded by `tests/Feature/Docs/DocumentationTest.php`
   (documented files/commands/classes/columns must exist; no secrets) (2026-11-18)
 
-Remaining (blocked on Dio / research): stage 10 (real VM 2 scenarios once the policy and lab targets are final).
+Remaining (blocked on Dio / research): stage 10B (real execution once the policy and lab targets are final).
