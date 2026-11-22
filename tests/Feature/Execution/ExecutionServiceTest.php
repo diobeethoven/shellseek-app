@@ -28,6 +28,7 @@ function eCmd(array $o = []): AuthorizedCommand
 }
 
 beforeEach(function () {
+    config(['execution.enabled' => true]); // these tests cover the switch-on path
     Carbon::setTestNow(Carbon::createFromTimestamp(E_NOW));
     $this->workdir = sys_get_temp_dir().'/shellseek-exec-test-'.bin2hex(random_bytes(6));
     config(['execution.working_directory' => $this->workdir]);

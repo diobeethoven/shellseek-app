@@ -10,6 +10,13 @@
 
 return [
 
+    // Operational kill switch, OFF by default. Only the literal value
+    // EXECUTION_ENABLED=true turns it on; anything else (missing, empty,
+    // 1, yes, on, typos) keeps execution off (fail-closed). When off, the
+    // whole flow still runs (LLM, Scope Enforcer, signature check) but no
+    // process is ever started. It can only forbid, never permit.
+    'enabled' => env('EXECUTION_ENABLED', false) === true,
+
     // Hard upper bound for any process (seconds). Backend policy: nmap max 300 s.
     'max_timeout' => 300,
 

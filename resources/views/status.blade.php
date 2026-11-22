@@ -16,6 +16,8 @@
             <strong>Fail-closed mode: always on</strong>
             @if (! $se->healthy)
                 The Scope Enforcer is not available, so every request is treated as DENY and nothing is executed.
+            @elseif (! $status->executionEnabled)
+                Execution is switched off on this machine (<span class="mono">EXECUTION_ENABLED</span> is not true): requests are validated and signatures verified, but no command is executed.
             @elseif (! $status->signatureVerificationAvailable)
                 Signature verification is not configured, so no command can be executed (ALLOW decisions are shown but blocked).
             @else
@@ -52,10 +54,11 @@
         </section>
 
         <section class="card">
-            <div class="card-head"><h2>Execution safeguards</h2><span class="dot {{ $status->signatureVerificationAvailable ? 'ok' : 'warn' }}"></span></div>
+            <div class="card-head"><h2>Execution safeguards</h2><span class="dot {{ $status->executionEnabled && $status->signatureVerificationAvailable ? 'ok' : 'warn' }}"></span></div>
             <div class="card-body">
                 <dl class="kv">
                     <dt>Fail-closed</dt><dd>Always on</dd>
+                    <dt>Execution switch</dt><dd id="switch-state">{{ $status->executionEnabled ? 'On (EXECUTION_ENABLED=true)' : 'Off – nothing is executed' }}</dd>
                     <dt>Signature check</dt><dd id="verifier-state">{{ $status->signatureVerificationAvailable ? 'HMAC-SHA256 verifier active' : 'Unavailable – no command can execute' }}</dd>
                     <dt>WARNING</dt><dd>Held, never executed</dd>
                     <dt>Shell</dt><dd>Never used (argument arrays only)</dd>

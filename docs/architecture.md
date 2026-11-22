@@ -30,7 +30,7 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
 | `TargetCanonicalizer` | `app/Services/Command` | Mirrors the backend's target normalization (CIDR prefix, IPv4 unchanged, otherwise lowercase); returns anything unrecognised as-is; no scope decision |
 | `SignatureVerifier` | `app/Services/Execution` | Interface; bound to `HmacSignatureVerifier` (`UnavailableSignatureVerifier` remains as an always-refusing fallback) |
 | `HmacSignatureVerifier` / `CanonicalString` | `app/Services/Execution` | Port of the backend's `signing.py`: length-prefixed canonical string, Python-identical parameter JSON, `hash_equals`; no readable signing secret → Unavailable |
-| `ExecutionService` | `app/Services/Execution` | Runs an `AuthorizedCommand`: catalog binary, argv only, timeout, output cap |
+| `ExecutionService` | `app/Services/Execution` | Runs an `AuthorizedCommand` only if the kill switch `execution.enabled` (`EXECUTION_ENABLED`, default off) is on; catalog binary, argv only, timeout, output cap |
 | `SymfonyProcessRunner` | `app/Services/Execution` | The only class that starts processes |
 | `HistoryLogService` | `app/Services/History` | Writes `activity_logs`; masks secrets via `SecretMasker` |
 | `SystemStatusService` | `app/Services/Status` | Health of VM 2 and Ollama (informational, cached 15 s) |
@@ -65,8 +65,9 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
 5. **Gate** – `ExecutionGate::authorize(validated, result, toExecute)`. If the only problem is an
    expired authorization, the identical command is validated **once** more under a new `request_id`
    (`revalidated`, `original_request_id`). The gate result is recorded **before** execution.
-6. **Execute** – `ExecutionService::run(AuthorizedCommand)`; result recorded (`executed`, `timed_out`,
-   `output_limit_exceeded`, `execution_refused`, `execution_error`).
+6. **Execute** – `ExecutionService::run(AuthorizedCommand)`; first checks the kill switch (`EXECUTION_ENABLED`,
+   default off → `execution_disabled`, no process started); result recorded (`executed`, `timed_out`,
+   `output_limit_exceeded`, `execution_refused`, `execution_disabled`, `execution_error`).
 7. **Redirect** to `/recon/{id}`, which renders the stored row as a conversation (technical view: `/validations/{id}`).
 
 If writing the history fails at any point, the pipeline stops (`history_error`) and nothing is executed.
@@ -81,7 +82,7 @@ If writing the history fails at any point, the pipeline stops (`history_error`) 
 | Client, body | invalid JSON, not an object, missing/mistyped field, unknown decision, `request_id` mismatch | DENY |
 | Client, consistency | ALLOW without `execution_allowed`/authorization; WARNING/DENY with them; bad algorithm/signature format | DENY |
 | Gate | not a backend ALLOW, command or `request_id` differs, TTL > 60 s, issued in the future (> 5 s skew), expired, signature not valid | not executed |
-| Execution | tool not in catalog, binary missing/relative, target empty or starting with `-`, NUL byte, root, expired just before start | not executed |
+| Execution | kill switch off (`EXECUTION_ENABLED` not `true`) → outcome `execution_disabled`; tool not in catalog, binary missing/relative, target empty or starting with `-`, NUL byte, root, expired just before start | not executed |
 
 Retry policy (client): at most **one** retry, only when the TCP connection was never established
 (curl errno 6/7, or 28 with `connect_time` 0). Read timeouts and HTTP responses are never retried, to avoid

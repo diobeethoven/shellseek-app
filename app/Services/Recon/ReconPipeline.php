@@ -123,6 +123,7 @@ final class ReconPipeline
                 ExecutionStatus::Completed => 'Command executed.',
                 ExecutionStatus::TimedOut => 'Command stopped: timeout reached.',
                 ExecutionStatus::OutputLimitExceeded => 'Command stopped: output limit reached.',
+                ExecutionStatus::Disabled => 'Execution is disabled: the command was authorized but not run.',
                 default => (string) ($execution->reason ?? 'Command was not executed.'),
             };
 

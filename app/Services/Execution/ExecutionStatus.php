@@ -8,5 +8,6 @@ enum ExecutionStatus: string
     case TimedOut = 'timed_out';
     case OutputLimitExceeded = 'output_limit_exceeded';
     case Refused = 'refused';
+    case Disabled = 'disabled';
     case Error = 'error';
 }

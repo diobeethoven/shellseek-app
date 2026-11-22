@@ -63,6 +63,7 @@
             <div class="card-head"><h2>Execution</h2></div>
             <div class="card-body">
                 <dl class="kv">
+                    <dt>Execution switch</dt><dd>{{ ($execution['enabled'] ?? false) === true ? 'On (EXECUTION_ENABLED=true)' : 'Off – nothing is executed (EXECUTION_ENABLED)' }}</dd>
                     <dt>Signature verification</dt><dd>{{ $signatureVerificationAvailable ? 'Active' : 'Not configured – execution disabled' }}</dd>
                     <dt>WARNING approval</dt><dd>Disabled</dd>
                     <dt>Max timeout</dt><dd>{{ $execution['max_timeout'] }} s</dd>

@@ -59,7 +59,14 @@ final class SystemStatusService
             new LlmHealth(...$data['llm']),
             $this->signatureVerificationAvailable(),
             (int) $data['checked_at'],
+            self::executionEnabled(),
         );
+    }
+
+    /** Kill switch, read live (never cached). */
+    public static function executionEnabled(): bool
+    {
+        return config('execution.enabled') === true;
     }
 
     public function signatureVerificationAvailable(): bool

@@ -43,7 +43,7 @@
                 <dt>execution</dt>
                 <dd><span class="dot {{ $status->executionPossible() ? 'ok' : 'warn' }}" aria-hidden="true"></span>
                     {{ $status->executionPossible() ? 'enabled' : 'disabled' }}</dd>
-                <dd class="faint">{{ $status->signatureVerificationAvailable ? 'signed, unexpired ALLOW required' : 'signature verification not configured' }}</dd>
+                <dd class="faint">{{ ! $status->executionEnabled ? 'switched off (EXECUTION_ENABLED)' : ($status->signatureVerificationAvailable ? 'signed, unexpired ALLOW required' : 'signature verification not configured') }}</dd>
             </div>
             <div>
                 <dt>mode</dt>

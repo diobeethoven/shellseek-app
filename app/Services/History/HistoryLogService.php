@@ -135,6 +135,7 @@ class HistoryLogService
             ExecutionStatus::TimedOut => Outcome::TimedOut,
             ExecutionStatus::OutputLimitExceeded => Outcome::OutputLimitExceeded,
             ExecutionStatus::Refused => Outcome::ExecutionRefused,
+            ExecutionStatus::Disabled => Outcome::ExecutionDisabled,
             ExecutionStatus::Error => Outcome::ExecutionError,
         };
 

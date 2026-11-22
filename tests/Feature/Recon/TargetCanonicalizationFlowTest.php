@@ -69,6 +69,7 @@ function tcSent(): array
 }
 
 beforeEach(function () {
+    config(['execution.enabled' => true]); // these tests cover the switch-on path
     signIn();
     $data = signingVectors();
     Carbon::setTestNow(Carbon::createFromTimestamp($data['now']));

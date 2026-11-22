@@ -59,6 +59,7 @@ function pUseVerifier(SignatureCheck $answer): void
 }
 
 beforeEach(function () {
+    config(['execution.enabled' => true]); // these tests cover the switch-on path
     Carbon::setTestNow(Carbon::createFromTimestamp(P_ISSUED + 5));
     $this->runner = Mockery::mock(ProcessRunner::class);
     app()->instance(ProcessRunner::class, $this->runner);

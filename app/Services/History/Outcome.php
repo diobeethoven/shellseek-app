@@ -20,6 +20,7 @@ enum Outcome: string
     case TimedOut = 'timed_out';
     case OutputLimitExceeded = 'output_limit_exceeded';
     case ExecutionRefused = 'execution_refused';
+    case ExecutionDisabled = 'execution_disabled';
     case ExecutionError = 'execution_error';
 
     public function label(): string
@@ -38,6 +39,7 @@ enum Outcome: string
             self::TimedOut => 'Timed out',
             self::OutputLimitExceeded => 'Output limit',
             self::ExecutionRefused => 'Execution refused',
+            self::ExecutionDisabled => 'Execution disabled',
             self::ExecutionError => 'Execution error',
         };
     }
@@ -47,7 +49,7 @@ enum Outcome: string
     {
         return match ($this) {
             self::Executed, self::Allowed, self::Authorized => 'ok',
-            self::Warning, self::TimedOut, self::OutputLimitExceeded => 'warn',
+            self::Warning, self::TimedOut, self::OutputLimitExceeded, self::ExecutionDisabled => 'warn',
             self::FailClosed, self::Denied, self::GateRefused, self::ExecutionRefused, self::ExecutionError => 'deny',
             self::InProgress, self::LlmFailed, self::ParseFailed => 'neutral',
         };

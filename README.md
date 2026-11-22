@@ -16,8 +16,10 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 > **Current status (2026-11-22)**
 > - The Scope Enforcer's policy (which tools, actions and flags are ALLOW / WARNING / DENY) is still being
 >   researched. ShellSeek does not depend on its content.
-> - **Execution is disabled** when the signing secret file is missing or insecure. With it, a signed ALLOW
->   from VM 2 **is executed**. The HMAC verifier is ported from the backend's `signing.py`, proven with its
+> - **Execution is disabled** by default: the kill switch `EXECUTION_ENABLED` is off unless it is exactly
+>   `true` in `.env`. While off, requests are still validated and signatures verified, but nothing runs
+>   (outcome `execution_disabled`). It is also disabled when the signing secret file is missing or insecure.
+>   With the switch on and the secret readable, a signed ALLOW from VM 2 **is executed**. The HMAC verifier is ported from the backend's `signing.py`, proven with its
 >   test vectors (`docs/signing/`) and verified against a real VM 2 signature (stage 10A, "dry ALLOW").
 > - **No command has been executed against a lab target yet.** The policy still allows the placeholder
 >   `192.168.100.50`; do not send recon instructions for it until the real lab target replaces it.
@@ -96,7 +98,7 @@ group/other permissions are rejected (fail-closed). The Settings page shows only
 | `config/scope_enforcer.php` | Base URL, timeouts (`SCOPE_ENFORCER_*` in `.env`), fixed `requested_by`, 60 s TTL, 16 KB limit |
 | `config/llm.php` | Ollama URL (must be loopback), model, timeouts, temperature 0 |
 | `config/tools.php` | **Provisional tool catalog**: action, target kind and LLM hint per tool, plus the absolute binary and timeout used for execution. Edit it when the research is final — no code change needed. It is not a policy. |
-| `config/execution.php` | Global max timeout (300 s), output cap, child environment (`PATH`, `LANG` only) |
+| `config/execution.php` / `EXECUTION_ENABLED` | **Kill switch** (default off; only `true` — or Laravel's alias `(true)` — turns it on; anything else keeps it off), global max timeout (300 s), output cap, child environment (`PATH`, `LANG` only) |
 | `APP_TIMEZONE` | Display timezone (default `UTC`; `.env.example` suggests `Asia/Jakarta`) |
 | `HISTORY_MANAGEMENT_ENABLED` | Archive/Delete buttons on the Log page (default `true`; `false` = read-only history) |
 | `HISTORY_STALE_AFTER_SECONDS` | A running request is locked against archive/delete until finished or this old (default `900`) |

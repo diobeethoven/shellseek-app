@@ -12,11 +12,12 @@ final class SystemStatus
         public readonly LlmHealth $llm,
         public readonly bool $signatureVerificationAvailable,
         public readonly int $checkedAt,
+        public readonly bool $executionEnabled = false,
     ) {}
 
     /** True only if a command could actually be validated AND executed right now. */
     public function executionPossible(): bool
     {
-        return $this->scopeEnforcer->healthy && $this->signatureVerificationAvailable;
+        return $this->executionEnabled && $this->scopeEnforcer->healthy && $this->signatureVerificationAvailable;
     }
 }

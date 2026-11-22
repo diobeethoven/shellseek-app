@@ -93,6 +93,7 @@ function rValidSignatures(): void
 }
 
 beforeEach(function () {
+    config(['execution.enabled' => true]); // these tests cover the switch-on path
     signIn();
     Carbon::setTestNow(Carbon::createFromTimestamp(R_NOW));
     Sleep::fake();

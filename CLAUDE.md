@@ -287,6 +287,12 @@ changed) · 11 English README.
   (`SHELLSEEK_VM2_DRY_ALLOW=1`) proved the real HMAC signature verifies with the real secret (issued_at int, TTL 60 s),
   not executed. Report: `docs/integration/stage-10a-results.md`. Findings: scenario 4 target `example.com` is also
   out of scope (two reasons); backend reads `--script default` as positional arg; backend reasons mix ID/EN.
+- [x] Execution kill switch (2026-11-22): `EXECUTION_ENABLED` -> `config('execution.enabled')`, default **off**,
+  only `true` (or Laravel's `(true)`) enables. Checked first in `ExecutionService::run()` (read per call, strict
+  `=== true`); off => `ExecutionStatus::Disabled` / outcome `execution_disabled`, flow still validates and verifies
+  the signature, no process started. Shown on Status/Dashboard/Settings; `SystemStatus::executionPossible()` needs it.
+  Tests that execute opt in with `config(['execution.enabled' => true])`. `.env` is not changed by Claude: Dio sets
+  `EXECUTION_ENABLED=true` on VM 1 only for approved runs (stage 10B) and back to false afterwards.
 - [ ] Stage 10B — real execution (scenarios 1 nmap ALLOW, 2 whois ALLOW, 10 expired/changed) once the policy and lab
   targets are final, with the user's approval. Only a read-only GET /health was done (200 ok, 2026-11-18).
 - [x] Stage 11 — English `README.md` + `docs/architecture.md`, guarded by `tests/Feature/Docs/DocumentationTest.php`

@@ -10,6 +10,8 @@ use Throwable;
 /**
  * Runs a command that already passed the ExecutionGate.
  *
+ * - does nothing at all unless the kill switch execution.enabled is on
+ *   (EXECUTION_ENABLED=true; default off), checked first on every call;
  * - accepts ONLY AuthorizedCommand (no other way in);
  * - binary comes from a fixed allowlist, argv = [binary, ...parameters, target];
  * - no shell, minimal environment, timeout and output cap;
@@ -19,6 +21,9 @@ use Throwable;
  */
 final class ExecutionService
 {
+    public const DISABLED_REASON = 'Execution is disabled on this machine (EXECUTION_ENABLED is not true). '
+        .'The command was validated and authorized but not run.';
+
     public function __construct(
         private readonly ProcessRunner $runner,
         private readonly Config $config,
@@ -29,6 +34,13 @@ final class ExecutionService
         $id = $command->requestId;
 
         try {
+            // Kill switch first: read on every call, strict boolean only.
+            if ($this->config->get('execution.enabled') !== true) {
+                Log::info('execution.disabled', ['request_id' => $id]);
+
+                return ExecutionResult::disabled($id, self::DISABLED_REASON);
+            }
+
             $tool = $this->config->get('tools.'.$command->tool);
             if (! is_array($tool) || ! is_string($tool['binary'] ?? null)) {
                 return $this->refuse($id, 'Tool "'.$command->tool.'" has no configured executable.');

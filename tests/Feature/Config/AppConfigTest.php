@@ -49,6 +49,7 @@ it('keeps the tool catalog provisional and free of policy decisions', function (
 it('executes a newly catalogued tool with the binary from the catalog', function () {
     Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
     config([
+        'execution.enabled' => true,
         'tools.dig' => ['action' => 'dns_lookup', 'target' => 'a domain name', 'binary' => '/usr/bin/env', 'timeout' => 10],
         'execution.working_directory' => sys_get_temp_dir().'/shellseek-catalog-test',
     ]);

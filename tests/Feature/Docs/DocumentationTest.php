@@ -112,7 +112,8 @@ it('states the current limitations honestly', function () {
         ->toContain('does **not** replace the Scope Enforcer')
         ->toContain('not to the machine')
         ->toContain('There are no built-in accounts or default credentials')
-        ->toContain('Laravel 12');
+        ->toContain('Laravel 12')
+        ->toContain('EXECUTION_ENABLED');
 });
 
 it('contains no secret values or pipe-to-shell instructions', function () {

@@ -153,6 +153,7 @@ it('shows no health status in the sidebar and never checks health to render it',
 });
 
 it('shows Scope Enforcer, LLM, execution and fail-closed status on the dashboard', function () {
+    config(['execution.enabled' => true]);
     $this->get('/')->assertOk()
         ->assertSee('id="dash-se">healthy<', false)
         ->assertSee('id="dash-llm">ready<', false)
@@ -473,12 +474,14 @@ it('shows an unhealthy Scope Enforcer (503) and a missing model', function () {
 });
 
 it('shows healthy services but still blocks execution until signatures can be verified', function () {
+    config(['execution.enabled' => true]);
     $this->get('/status')->assertOk()
         ->assertSee('id="se-state">Healthy<', false)
         ->assertSee('Signature verification is not configured, so no command can be executed');
 });
 
 it('reports execution as possible only with a healthy enforcer and an active verifier', function () {
+    config(['execution.enabled' => true]);
     app()->instance(SignatureVerifier::class, new class implements SignatureVerifier
     {
         public function verify(ValidationRequest $command, ValidationResult $result): SignatureCheck
