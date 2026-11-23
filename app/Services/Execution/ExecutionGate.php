@@ -8,6 +8,7 @@ use App\Services\ScopeEnforcer\ValidationRequest;
 use App\Services\ScopeEnforcer\ValidationResult;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
@@ -19,7 +20,8 @@ use Throwable;
  *     (request_id, tool, action, target, parameters incl. order);
  *  3. the authorization uses HMAC-SHA256, lives <= 60 s, is not issued in
  *     the future (beyond clock skew) and has not expired;
- *  4. the SignatureVerifier reports a valid signature over that command.
+ *  4. the SignatureVerifier reports a valid signature over that command;
+ *  5. the authorization has not been used before (one-time use).
  *
  * This class makes no scope decision: it only verifies that the backend's
  * ALLOW is authentic, current and bound to exactly this command.
@@ -91,6 +93,13 @@ final class ExecutionGate
         }
         if ($signature !== SignatureCheck::Valid) {
             return GateDecision::refused(GateRefusal::SignatureInvalid);
+        }
+
+        // 5. one-time use: consume the request_id atomically, only after every other
+        //    check passed. The marker outlives the authorization (plus clock skew).
+        $ttl = max(1, $auth->expiresAt - $now) + (int) $this->config->get('scope_enforcer.clock_skew');
+        if (! Cache::add('gate:used:'.$toExecute->requestId, true, $ttl)) {
+            return GateDecision::refused(GateRefusal::Replayed);
         }
 
         return GateDecision::authorized(new AuthorizedCommand(

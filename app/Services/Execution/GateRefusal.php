@@ -16,6 +16,7 @@ enum GateRefusal: string
     case Expired = 'expired';
     case SignatureUnavailable = 'signature_unavailable';
     case SignatureInvalid = 'signature_invalid';
+    case Replayed = 'replayed';
     case Unexpected = 'unexpected_error';
 
     public function message(): string
@@ -33,6 +34,7 @@ enum GateRefusal: string
             self::Expired => 'The authorization has expired; the command must be validated again.',
             self::SignatureUnavailable => 'The authorization signature cannot be verified (signing verification not configured).',
             self::SignatureInvalid => 'The authorization signature is invalid.',
+            self::Replayed => 'This authorization was already used; the command must be validated again.',
             self::Unexpected => 'Unexpected error while checking the authorization.',
         }.' Not executed.';
     }

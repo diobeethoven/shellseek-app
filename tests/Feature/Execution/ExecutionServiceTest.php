@@ -82,7 +82,7 @@ it('refuses locally unsafe commands without starting anything', function (Closur
         ->and($result->wasStarted())->toBeFalse()
         ->and($result->reason)->not->toBeEmpty();
 })->with([
-    'tool without executable (dig)' => [fn () => null, ['tool' => 'dig']],
+    'tool without executable (amass)' => [fn () => null, ['tool' => 'amass']],
     'binary missing' => [fn () => config(['tools.nmap.binary' => '/nonexistent/nmap']), []],
     'relative binary' => [fn () => config(['tools.nmap.binary' => 'nmap']), []],
     'binary not executable' => [fn () => config(['tools.nmap.binary' => base_path('composer.json')]), []],

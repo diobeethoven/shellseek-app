@@ -211,3 +211,41 @@ it('fails closed when the verifier throws', function () {
 
     expect(gGate($throwing)->authorize(gReq(), gResult(), gReq())->refusal)->toBe(GateRefusal::Unexpected);
 });
+
+// ------------------------------------------------------------- one-time use
+
+it('refuses a second use of the same authorization (replay)', function () {
+    $gate = gGate(gVerifier(SignatureCheck::Valid));
+
+    $first = $gate->authorize(gReq(), gResult(), gReq());
+    $second = $gate->authorize(gReq(), gResult(), gReq());
+
+    expect($first->isAuthorized())->toBeTrue()
+        ->and($second->isAuthorized())->toBeFalse()
+        ->and($second->refusal)->toBe(GateRefusal::Replayed)
+        ->and($second->command)->toBeNull();
+});
+
+it('does not consume the request id when another check refuses first', function () {
+    $refused = gGate(gVerifier(SignatureCheck::Invalid))->authorize(gReq(), gResult(), gReq());
+    $retry = gGate(gVerifier(SignatureCheck::Valid))->authorize(gReq(), gResult(), gReq());
+
+    expect($refused->refusal)->toBe(GateRefusal::SignatureInvalid)
+        ->and($retry->isAuthorized())->toBeTrue();
+});
+
+it('keeps different request ids independent', function () {
+    $gate = gGate(gVerifier(SignatureCheck::Valid));
+
+    $a = $gate->authorize(gReq(), gResult(), gReq());
+    $b = $gate->authorize(gReq(['id' => 'REQ-gate-002']), gResult(['id' => 'REQ-gate-002']), gReq(['id' => 'REQ-gate-002']));
+
+    expect($a->isAuthorized())->toBeTrue()
+        ->and($b->isAuthorized())->toBeTrue();
+});
+
+it('does not trigger an automatic re-validation for a replayed authorization', function () {
+    expect(GateRefusal::Replayed->requiresRevalidation())->toBeFalse()
+        ->and(GateRefusal::Replayed->message())->toContain('already used')
+        ->and(GateRefusal::Replayed->message())->toEndWith('Not executed.');
+});

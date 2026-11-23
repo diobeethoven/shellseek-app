@@ -70,7 +70,7 @@ it('constrains only the structure, never the tool or values', function () {
 it('describes the catalog tools and the separate-item rule in the prompt', function () {
     expect(llm()->systemPrompt())
         ->toContain('- nmap: action "service_detection"; target is an IP address.')
-        ->toContain('- whois: action "domain_lookup"; target is a domain name.')
+        ->toContain('- whois: action "domain_lookup"; target is a domain name or an IP address.')
         ->toContain('["-p", "80"], never ["-p80"]')
         ->toContain('Never invent, guess or change a target')
         ->toContain('Do not replace it with a known tool')

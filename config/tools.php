@@ -33,17 +33,49 @@ return [
     'nmap' => [
         'action' => 'service_detection',
         'target' => 'an IP address',
-        'hint' => 'Ports go as "-p" followed by a comma-separated list, e.g. ["-sV", "-p", "80,443"].',
+        'hint' => 'Use action "service_detection" (always with "-sV") to detect service versions; use action "port_scan" (without "-sV") only to list open ports. Each option and its value are separate list items, e.g. ["-sV", "-p", "80,443"], never joined like "-p80".',
         'binary' => '/usr/bin/nmap',
         'timeout' => 300,
     ],
 
     'whois' => [
         'action' => 'domain_lookup',
-        'target' => 'a domain name',
+        'target' => 'a domain name or an IP address',
         'hint' => 'Usually no parameters: [].',
         'binary' => '/usr/bin/whois',
         'timeout' => 30,
+    ],
+
+    'dig' => [
+        'action' => 'dns_lookup',
+        'target' => 'a domain name',
+        'hint' => 'The record type is "-t" followed by the type as separate items, e.g. ["-t", "MX"]. Usually no parameters: [].',
+        'binary' => '/usr/bin/dig',
+        'timeout' => 30,
+    ],
+
+    'nslookup' => [
+        'action' => 'dns_lookup',
+        'target' => 'a domain name',
+        'hint' => 'Plain form only: parameters [].',
+        'binary' => '/usr/bin/nslookup',
+        'timeout' => 30,
+    ],
+
+    'host' => [
+        'action' => 'dns_lookup',
+        'target' => 'a domain name',
+        'hint' => 'Usually no parameters: [].',
+        'binary' => '/usr/bin/host',
+        'timeout' => 30,
+    ],
+
+    'traceroute' => [
+        'action' => 'trace_route',
+        'target' => 'an IP address or a domain name',
+        'hint' => 'Usually no parameters: [].',
+        'binary' => '/usr/sbin/traceroute',
+        'timeout' => 120,
     ],
 
 ];
