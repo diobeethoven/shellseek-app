@@ -42,7 +42,7 @@ PROMPT;
     private const PROMPT_RULES = <<<'PROMPT'
 Rules:
 - Every option and every value is its own array item: ["-p", "80"], never ["-p80"] and never ["-p 80"].
-- Use the target exactly as the user wrote it. Never invent, guess or change a target. If the user gave no target, use "".
+- Use the target exactly as the user wrote it. Never invent, guess or change a target. If the user gave no target, use "" and never write a placeholder such as <target>.
 - Only add options the user asked for, plus what a tool description above says to include.
 - If the user asks for a tool that is not listed above, use that tool's name in lowercase and a short snake_case action. Do not replace it with a known tool.
 - You do not decide whether the command is allowed. A separate system validates it. Never refuse; just produce the command.
