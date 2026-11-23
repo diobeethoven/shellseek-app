@@ -40,7 +40,7 @@ return [
 
     'whois' => [
         'action' => 'domain_lookup',
-        'target' => 'a domain name or an IP address',
+        'target' => 'a domain name',
         'hint' => 'Usually no parameters: [].',
         'binary' => '/usr/bin/whois',
         'timeout' => 30,

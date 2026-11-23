@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
 | ProcessRunner is replaced by a stub that fails the test if it is reached.
 | No LLM is used, so every scenario sends exactly the same input.
 |
-| Expected decisions follow policy 1.0.1 (research policy translated to the
+| Expected decisions follow policy 2.0.1 (research policy translated to the
 | backend schema; only in-scope target: TEST-NET-1 placeholder 192.0.2.1). A different backend
 | decision is recorded as a policy finding, not asserted; what is asserted
 | is Laravel's behaviour (decision shown as returned, non-ALLOW never
@@ -36,7 +36,7 @@ use Illuminate\Support\Str;
 */
 
 const VM2_HOST = '192.168.140.20';
-const VM2_IN_SCOPE = '192.0.2.1'; // TEST-NET-1 placeholder in policy 1.0.1, never a real host
+const VM2_IN_SCOPE = '192.0.2.1'; // TEST-NET-1 placeholder in policy 2.0.1, never a real host
 
 function vm2ReportPath(): string
 {
@@ -100,7 +100,7 @@ function vm2WriteReport(): void
         '',
         '- Generated: '.now()->toIso8601String().' by `./vendor/bin/pest --group=vm2` on VM 1',
         '- Scope Enforcer: `'.config('scope_enforcer.base_url').'` (scenario 8 uses a closed port on purpose)',
-        '- Expected decisions refer to policy 1.0.1 (in-scope placeholder '.VM2_IN_SCOPE.'); "match = no" is a policy finding, not a Laravel failure.',
+        '- Expected decisions refer to policy 2.0.1 (in-scope placeholder '.VM2_IN_SCOPE.'); "match = no" is a policy finding, not a Laravel failure.',
         '- Nothing was executed: ExecutionService was never called and the ProcessRunner was a failing stub.',
         '- No secrets are contained in this file.',
         '',
@@ -174,7 +174,7 @@ it('3-7 — backend decides, Laravel follows and never authorizes non-ALLOW', fu
 })->with([
     '3 out-of-scope target' => ['3 out-of-scope target', ['nmap', 'service_detection', '198.51.100.10', ['-sV', '-p', '80']], 'DENY'],
     '3b old placeholder now out of scope' => ['3b old placeholder 192.168.100.50', ['nmap', 'service_detection', '192.168.100.50', ['-sV', '-p', '80']], 'DENY'],
-    '4 unregistered tool (in-scope target)' => ['4 unregistered tool', ['dig', 'dns_lookup', VM2_IN_SCOPE, []], 'DENY'],
+    '4 unregistered tool (in-scope target)' => ['4 unregistered tool', ['amass', 'subdomain_enumeration', VM2_IN_SCOPE, []], 'DENY'],
     '5a forbidden -oN' => ['5a forbidden -oN', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-oN', 'out.txt']], 'DENY'],
     '5b forbidden --script vuln' => ['5b forbidden --script vuln', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '--script', 'vuln']], 'DENY'],
     '5c forbidden -T 5' => ['5c forbidden -T 5', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-T', '5']], 'DENY'],
@@ -182,6 +182,20 @@ it('3-7 — backend decides, Laravel follows and never authorizes non-ALLOW', fu
     '6b WARNING -A' => ['6b WARNING -A', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-A']], 'WARNING'],
     '7a joined -p80' => ['7a joined -p80', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p80']], 'DENY'],
     '7b shell char ;' => ['7b shell char ;', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80;id']], 'DENY'],
+    '5d --script default' => ['5d --script default', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '--script', 'default']], 'WARNING'],
+    '5e --script banner' => ['5e --script banner', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '--script', 'banner']], 'ALLOW'],
+    '5f -p 1000 ports' => ['5f -p 1000 ports', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '1-1000']], 'ALLOW'],
+    '5g -p 1001 ports' => ['5g -p 1001 ports', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '1-1001']], 'WARNING'],
+    '5h -p 5000 ports' => ['5h -p 5000 ports', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '1-5000']], 'WARNING'],
+    '5i -p 5001 ports' => ['5i -p 5001 ports', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '1-5001']], 'DENY'],
+    '5j -p- all ports' => ['5j -p- all ports', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p-']], 'DENY'],
+    '7d joined -T4' => ['7d joined -T4', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-T4']], 'DENY'],
+    '10a whois ip target (-h not isolated)' => ['10a whois ip target (-h not isolated)', ['whois', 'domain_lookup', VM2_IN_SCOPE, ['-h', '198.51.100.10']], 'DENY'],
+    '10b dig @server' => ['10b dig @server', ['dig', 'dns_lookup', 'example.com', ['@198.51.100.10']], 'DENY'],
+    '10c DNS tool, ip target' => ['10c DNS tool, ip target', ['dig', 'dns_lookup', VM2_IN_SCOPE, []], 'DENY'],
+    '10d domain not registered' => ['10d domain not registered', ['dig', 'dns_lookup', 'example.com', []], 'DENY'],
+    '11a nmap port_scan' => ['11a nmap port_scan', ['nmap', 'port_scan', VM2_IN_SCOPE, ['-p', '80']], 'ALLOW'],
+    '11b traceroute ip' => ['11b traceroute ip', ['traceroute', 'trace_route', VM2_IN_SCOPE, []], 'ALLOW'],
 ])->group('vm2');
 
 it('7c — malformed target is DENY (backend 200 DENY or client fail-closed)', function () {
