@@ -245,7 +245,9 @@ expected and actual decision, reasons, gate result and LLM latency. Findings fro
 
 Five repeat runs (`docs/integration/llm-e2e-repeat-20261123.md`, 102/102 as expected) produced identical commands for every
 instruction because `temperature` is 0. Limits: one model, one policy and 17 instructions; the repeats show reproducibility on
-this machine, not behaviour of other models or settings.
+this machine, not behaviour of other models or settings. At `SHELLSEEK_LLM_E2E_TEMPERATURE=0.8` (test-only override; five runs,
+`docs/integration/llm-e2e-temp08-20261123.md`) 84/85 decisions were as expected and nothing was executed; the one difference (B3)
+was a command the LLM weakened to an in-policy one, which the enforcer rightly allowed.
 
 ## 13. Limitation: WARNING is never executed
 

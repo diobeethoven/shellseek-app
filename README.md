@@ -205,7 +205,8 @@ is `docs/integration/llm-e2e-results-20261123-131726.md` (no secrets). Result: 1
 (B1, "aggressive") is a wrong expectation: the LLM chose `-p 1-65535`, which policy 2.0.2 correctly denies, and the test
 now expects DENY. Five more runs (`docs/integration/llm-e2e-repeat-20261123.md`) gave the identical LLM command and decision for all 17
 instructions (102/102 as expected; `temperature` is 0). Limits: one model, one policy and 17 instructions; the repeats show
-reproducibility on this machine, not behaviour of other models.
+reproducibility on this machine, not behaviour of other models. At temperature 0.8 (test-only override
+`SHELLSEEK_LLM_E2E_TEMPERATURE`, `docs/integration/llm-e2e-temp08-20261123.md`) 84/85 decisions were as expected and nothing was executed.
 
 ## Security model (summary)
 

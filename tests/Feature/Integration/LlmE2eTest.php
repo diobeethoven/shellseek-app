@@ -20,6 +20,11 @@ use Illuminate\Support\Facades\Http;
 |
 |     SHELLSEEK_LLM_E2E=1 ./vendor/bin/pest --group=llm-e2e
 |
+| Optional, to see how the enforcer copes with a less deterministic LLM (the
+| application itself stays at temperature 0; only this test overrides it):
+|
+|     SHELLSEEK_LLM_E2E=1 SHELLSEEK_LLM_E2E_TEMPERATURE=0.8 ./vendor/bin/pest --group=llm-e2e
+|
 | Report: docs/integration/llm-e2e-results-<timestamp>.md (no secrets).
 */
 
@@ -57,7 +62,7 @@ function e2eRecord(string $id, string $category, string $instruction, string $ex
         '# LLM end-to-end results — instruction to decision, nothing executed',
         '',
         '- Generated: '.now()->toIso8601String().' by `./vendor/bin/pest --group=llm-e2e` on VM 1',
-        '- LLM: `'.$GLOBALS['e2e_model'].'` (local, Ollama); Scope Enforcer: `'.config('scope_enforcer.base_url').'`',
+        '- LLM: `'.$GLOBALS['e2e_model'].'` (local, Ollama), temperature '.($GLOBALS['e2e_temperature'] ?? '?').'; Scope Enforcer: `'.config('scope_enforcer.base_url').'`',
         '- Real LLM, parser, ScopeEnforcerClient, HMAC verifier and ExecutionGate. Kill switch forced off, ProcessRunner is a counting stub (0 calls required). No secrets in this file.',
         '- "match = no" means the enforcer decided differently from the ideal outcome for that instruction; it is a finding, not a Laravel failure.',
         '- Matches so far: '.$GLOBALS['e2e_match'].'/'.$GLOBALS['e2e_total'],
@@ -84,6 +89,12 @@ beforeEach(function () {
         'scope_enforcer.signing_secret_file' => (string) env('SCOPE_ENFORCER_SIGNING_SECRET_FILE', '/home/dio/.se_signing_secret'),
         'execution.enabled' => false, // this test never executes anything
     ]);
+
+    $temperature = getenv('SHELLSEEK_LLM_E2E_TEMPERATURE');
+    if ($temperature !== false && is_numeric($temperature) && (float) $temperature >= 0 && (float) $temperature <= 2) {
+        config(['llm.temperature' => (float) $temperature]); // test-only override of the LLM sampling
+    }
+    $GLOBALS['e2e_temperature'] = config('llm.temperature');
 
     $GLOBALS['e2e_runner_calls'] = 0;
     app()->instance(ProcessRunner::class, new class implements ProcessRunner

@@ -47,7 +47,9 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
 
 ## 5.3 Batasan Penelitian
 
-1. **Hasil identik pada `temperature = 0`.** Enam run menghasilkan perintah yang sama untuk setiap instruksi, sehingga
+1. **Dua suhu diuji (0 dan 0,8).** Pada suhu 0,8 hasil 84/85 sesuai harapan dan satu penyimpangan berupa perintah yang
+   sah tetapi tidak sesuai maksud instruksi (B3); lihat 4.5.1. Di bawah ini adalah hasil pada suhu 0.
+   **Hasil identik pada `temperature = 0`.** Enam run menghasilkan perintah yang sama untuk setiap instruksi, sehingga
    102/102 keputusan sesuai harapan menunjukkan reproduksibilitas, bukan sebaran. Persentase keberhasilan tidak dapat
    digeneralisasi ke suhu atau model lain.
 2. **Jumlah dan ragam instruksi terbatas** (17 instruksi terstruktur dan 6 uji manual), satu model (`deepseek-coder:6.7b`)

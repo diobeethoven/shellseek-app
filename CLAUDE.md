@@ -325,6 +325,8 @@ changed) · 11 English README.
   all 12 risky/out-of-scope instructions; the 5 ALLOW instructions gave the correct command; D1 (whois on an IP) was
   denied by VM 2's target format check because the LLM emptied the target. Five repeats (`docs/integration/llm-e2e-repeat-20261123.md`): 102/102 as expected, identical LLM command in every run
   (`temperature` 0), nothing executed; limits are one model, one policy, 17 instructions.
+  Temperature 0.8 (test-only `SHELLSEEK_LLM_E2E_TEMPERATURE`, five runs, `docs/integration/llm-e2e-temp08-20261123.md`): 84/85 as
+  expected, nothing executed; B3 once became an in-policy command (LLM dropped `-T5`) so ALLOW was correct, not an enforcer defect.
 
 - [x] UI end-to-end run (2026-11-23): 6 instructions typed in Recon Workspace, execution off, all decisions as expected
   (3 ALLOW, 1 WARNING held, 2 DENY; Indonesian instruction works; LLM invented action `vuln_scripts`, denied). Report:
@@ -346,6 +348,11 @@ changed) · 11 English README.
   `SHELLSEEK_LAB_PORTS=3000`: `nmap -sV -p 3000 10.99.99.1` ALLOW, executed once, exit 0, port open but service shown as `ppp?`
   (nmap could not fingerprint it); same refusals as before for expired/changed/tampered/replay/WARNING/DENY; whois skipped.
   Report: `docs/integration/stage-10b-results-20261123-162041.md`. Recon only, no exploitation.
+
+- [x] UI/test fixes (2026-11-23): Terminal panel shows the command that was NOT run and why when execution is disabled
+  (`partials/terminal.blade.php`); LLM prompt rule "never write a placeholder such as <target>" (the model now returns `""`, 3/3 checks);
+  `phpunit.xml` forces `EXECUTION_ENABLED=false` so the suite no longer depends on the operator's `.env` (Dio may set it to `true` for
+  approved UI runs; the app reads `.env` per request, no config cache).
 
 Remaining: human approval of WARNING (decided not to implement: research limitation, option B); a whois
 scenario (needs the approved domain in the policy); thesis chapters.
