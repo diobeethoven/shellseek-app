@@ -240,7 +240,9 @@ approver would also be the requester. The extension point is `WarningApprovalPol
 
 ## Pending (outside this repository)
 
-- Stage 10B is done for nmap on an isolated loopback lab alias. Open: a whois scenario (needs an approved domain in the
-  policy), a DVWA/Juice Shop lab for the thesis demonstration, and an end-to-end run with the local LLM.
+- Stage 10B is done for nmap on an isolated loopback lab alias, including two intentionally vulnerable web apps as
+  targets (DVWA on `10.99.99.1:8081`, OWASP Juice Shop on `10.99.99.1:3000`, rootless Podman containers bound to the lab
+  alias only; recon only, no exploitation). The LLM end-to-end test and a manual UI run are done too. Open: a whois
+  scenario (needs an approved domain in the policy).
 - Human approval of WARNING is a documented research limitation (see "Limitation: WARNING is never executed"); a future
   version needs a backend mechanism (the extension point `WarningApprovalPolicy` exists, disabled).

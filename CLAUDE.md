@@ -187,7 +187,8 @@ changed) · 11 English README.
 ## 9. Open items
 
 - Lab target: a minimal lab is in use (alias `10.99.99.1/32` on `lo` + static web server on port 8080, not Docker, not
-  re-created after a reboot). A DVWA/Juice Shop lab for the thesis demonstration is optional.
+  re-created after a reboot). DVWA (`10.99.99.1:8081`) and Juice Shop (`10.99.99.1:3000`) run as rootless Podman containers
+  bound to the alias; start them again with `podman start dvwa juiceshop` once the alias exists.
 - WARNING: **decided 2026-11-23 (option B): held and never executed — a documented research limitation**, no approval
   flow will be built now (README "Limitation: WARNING is never executed", `docs/architecture.md` §13). A future flow needs a
   backend change (Dio). Dio's `flag_classification.md` says WARNING "may run after confirmation" — mismatch, to be

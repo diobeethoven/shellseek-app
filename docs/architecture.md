@@ -214,7 +214,10 @@ values, `-A`, joined forms, DNS tools, `port_scan`, `traceroute`, ...): 29/29 as
 
 Stage 10B (`tests/Feature/Integration/Vm2ExecutionTest.php`, group `vm2-exec`, opt-in with `SHELLSEEK_10B_APPROVED=1`
 and `SHELLSEEK_LAB_TARGET`) uses the real VM 2, the real signature verification, `ExecutionGate` and `ExecutionService`,
-without the LLM. Lab: the alias `10.99.99.1/32` on the loopback interface with a static web server on port 8080.
+without the LLM. Lab: the alias `10.99.99.1/32` on the loopback interface with a static web server on port 8080, plus two rootless Podman
+containers bound to that alias only (DVWA `10.99.99.1:8081`, OWASP Juice Shop `10.99.99.1:3000`); the policy needs no change
+because the target stays `10.99.99.1` and the port is only a parameter. The scenarios were re-run on both (reports
+`stage-10b-results-20261123-161635.md` and `-162041.md`; nmap recognised Apache on DVWA, `ppp?` on Juice Shop).
 Results (`docs/integration/stage-10b-results-*.md`): one ALLOW is executed (exit 0); an expired authorization, changed
 parameters or target, a tampered signature, WARNING and DENY are not executed; the same authorization used twice is
 refused (`replayed`: the gate marks the `request_id` as used with an atomic `Cache::add`, only after every other check
