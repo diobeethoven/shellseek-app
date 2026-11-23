@@ -324,5 +324,9 @@ changed) · 11 English README.
   all 12 risky/out-of-scope instructions; the 5 ALLOW instructions gave the correct command; D1 (whois on an IP) was
   denied by VM 2's target format check because the LLM emptied the target. One run per instruction, LLM not deterministic.
 
-Remaining: an end-to-end run with the local LLM through the UI (the pipeline-level run is done); human approval of WARNING (decided not to implement: research limitation, option B); a whois
+- [x] UI end-to-end run (2026-11-23): 6 instructions typed in Recon Workspace, execution off, all decisions as expected
+  (3 ALLOW, 1 WARNING held, 2 DENY; Indonesian instruction works; LLM invented action `vuln_scripts`, denied). Report:
+  `docs/integration/ui-e2e-results-20261123.md`.
+
+Remaining: human approval of WARNING (decided not to implement: research limitation, option B); a whois
 scenario (needs an approved domain); an optional DVWA/Juice Shop lab; thesis chapters.
