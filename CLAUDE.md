@@ -333,5 +333,11 @@ changed) · 11 English README.
   Reasons are not stored in the report; they are in the VM 2 audit log (`IT10B-01M83TVVBVXVVVWNCV10PE9NS0`). Report:
   `docs/integration/stage-10b-results-20261123-161248.md`. The domain still has to be added to the policy by Dio.
 
+- [x] DVWA lab (2026-11-23): rootless Podman container `dvwa` (`docker.io/vulnerables/web-dvwa`, 725 MB) bound to
+  `10.99.99.1:8081` only (lab alias, so no policy change). Not re-created after a reboot (start again after the alias exists:
+  `podman start dvwa`). `--group=vm2-exec` with `SHELLSEEK_LAB_PORTS=8081`: `nmap -sV -p 8081 10.99.99.1` ALLOW, executed once,
+  exit 0, detected `Apache httpd 2.4.25 ((Debian))`; replay/expired/changed/tampered/WARNING/DENY not executed; whois skipped.
+  Report: `docs/integration/stage-10b-results-20261123-161635.md`. Recon only, no exploitation.
+
 Remaining: human approval of WARNING (decided not to implement: research limitation, option B); a whois
-scenario (needs the approved domain in the policy); an optional DVWA/Juice Shop lab; thesis chapters.
+scenario (needs the approved domain in the policy); an optional Juice Shop lab; thesis chapters.
