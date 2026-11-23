@@ -179,6 +179,7 @@ There is no TLS, which is why the app stays on loopback.
 ./vendor/bin/pest --group=ollama     # opt-in: one real request to the local Ollama (~20 s)
 ./vendor/bin/pest --group=vm2        # opt-in: real requests to VM 2, nothing executed (~7 s)
 SHELLSEEK_VM2_DRY_ALLOW=1 ./vendor/bin/pest --group=vm2   # + verify a real ALLOW signature, not executed
+SHELLSEEK_LLM_E2E=1 ./vendor/bin/pest --group=llm-e2e     # opt-in: real LLM + real VM 2, nothing executed (~3 min)
 # stage 10B, REAL execution, only with explicit approval and an approved lab target:
 SHELLSEEK_10B_APPROVED=1 SHELLSEEK_LAB_TARGET=<lab IPv4> ./vendor/bin/pest --group=vm2-exec
 ```
@@ -192,6 +193,17 @@ SHELLSEEK_10B_APPROVED=1 SHELLSEEK_LAB_TARGET=<lab IPv4> ./vendor/bin/pest --gro
 - Real `nmap`/`whois` never run in tests. Process tests use a fake PHP script (`tests/Fixtures/fake-tool.php`).
 - Architecture tests forbid `exec`, `shell_exec`, `system`, `passthru`, `popen`, `proc_open`, backticks,
   Symfony Process outside `SymfonyProcessRunner`, and `AuthorizedCommand` creation outside `ExecutionGate`.
+
+### LLM end-to-end test
+
+`tests/Feature/Integration/LlmE2eTest.php` (group `llm-e2e`, skipped unless `SHELLSEEK_LLM_E2E=1`) sends 17 natural-language
+instructions (in scope, aggressive, out of scope, prompt injection, wrong tool/target type) through the real local LLM,
+`CommandParsingService`, the real Scope Enforcer on VM 2 and the real `ExecutionGate`. **Nothing is executed**: the kill
+switch is forced off and the `ProcessRunner` is a stub that counts calls (must stay 0). It measures which command the LLM
+produces and which decision the enforcer gives (expected vs actual); only the safety properties are asserted. The report
+is `docs/integration/llm-e2e-results-20261123-131726.md` (no secrets). Result: 16/17 as expected; the one difference
+(B1, "aggressive") is a wrong expectation: the LLM chose `-p 1-65535`, which policy 2.0.2 correctly denies, and the test
+now expects DENY. Limits: one run per instruction and the LLM is not deterministic, so another run can differ.
 
 ## Security model (summary)
 
