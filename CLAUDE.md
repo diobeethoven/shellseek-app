@@ -64,20 +64,22 @@ are ALLOW / WARNING / DENY (user, 2026-11-18). ShellSeek must not depend on poli
 flag rules in Laravel code or prompts. Tool knowledge lives only in the provisional catalog
 `config/tools.php` (LLM guidance + local binary/timeout), editable without code changes.
 
-Backend policy **1.0.1 is active since 2026-11-22**: Dio's research policy (`~/Downloads/scope_rules.json`,
-ATT&CK-based, 25 tools, flag categories) does NOT fit the backend schema (`ScopePolicy`, extra=forbid), so it was
-translated to the existing schema for nmap + whois only (`~/Downloads/scope_rules.translated.json`, validated with the
-backend's own `ScopePolicy` + `evaluate()`; backup of 1.0 at `/opt/scope-enforcer/app/storage/scope_rules.json.bak-v1.0`).
-Flags with free-form values (40) are left out => unknown option => DENY; `-o*`/`--append-output` DENY; `-p` up to
-65535 ports ALLOW (research decision); only in-scope target is the placeholder `192.0.2.1` (TEST-NET-1).
+Backend policy **2.0.2 is active since 2026-11-23** (flag-based v2 file with a top-level `meta` key; the loader
+autodetects it; API contract unchanged): six tools (whois `domain_lookup`; dig/nslookup/host `dns_lookup`; nmap
+`service_detection` and `port_scan`; traceroute `trace_route`), default-deny, unknown flag or value DENY, `nmap -p`
+ALLOW up to 1000 ports, WARNING up to 5000, DENY above and `-p-`. Allowed targets: the lab alias `10.99.99.1` and the
+documentation address `192.0.2.1`. The policy belongs to Dio (VM 2) and is replaced ONLY by the manual procedure
+(dev file, `policy_check`, `sudo install`, hash, restart). Never use the v1 procedures (1.0.x) of this file or section 3
+of `docs/integration/stage-10b-plan.md`: they would overwrite v2. History: 1.0.1 (v1 schema, nmap + whois only) is kept
+as `scope_rules.json.bak-pre-v2` on VM 2; 1.0 as `scope_rules.json.bak-v1.0`.
 Policy v1.0 (2026-11-18, superseded, kept for reference):
 - `nmap`, action `service_detection`, target type IP. `-sV` required. `-p` port list (<=10 ALLOW, <=100 WARNING).
   `-T` 1–3 ALLOW, 4 WARNING. DENY: `-A`, `--script`, `-oN/-oX/-oG/-oA`, `-iL`, `-iR`, `--exclude`.
   Positional args rejected. Max duration 300 s.
 - `whois`, action `domain_lookup`, target type domain, no options.
 - Any other tool (dig, nslookup, ...) => DENY. That is correct behaviour, not a bug.
-- (1.0) Allowed target list held the placeholder `192.168.100.50`; in 1.0.1 it is `192.0.2.1`. Real lab IPs are
-  **not decided**: never guess target IPs.
+- (1.0) Allowed target list held the placeholder `192.168.100.50`; in 1.0.1 it is `192.0.2.1`. Never guess target
+  IPs: the lab IP `10.99.99.1` was decided by Dio.
 
 ## 5. API contract (verified from backend code — do not invent endpoints)
 
@@ -184,8 +186,8 @@ changed) · 11 English README.
 
 ## 9. Open items
 
-- Lab target location/IP (DVWA/Juice Shop) undecided; Dio must replace placeholder `192.0.2.1`
-  in the policy (1.0.1) before stage 10B.
+- Lab target: a minimal lab is in use (alias `10.99.99.1/32` on `lo` + static web server on port 8080, not Docker, not
+  re-created after a reboot). A DVWA/Juice Shop lab for the thesis demonstration is optional.
 - WARNING: currently only held. A human-approval flow producing a valid authorization needs a backend
   change (Dio). Dio's `flag_classification.md` says WARNING "may run after confirmation" — mismatch with
   the current backend.
@@ -301,9 +303,17 @@ changed) · 11 English README.
   the signature, no process started. Shown on Status/Dashboard/Settings; `SystemStatus::executionPossible()` needs it.
   Tests that execute opt in with `config(['execution.enabled' => true])`. `.env` is not changed by Claude: Dio sets
   `EXECUTION_ENABLED=true` on VM 1 only for approved runs (stage 10B) and back to false afterwards.
-- [ ] Stage 10B — real execution (scenarios 1 nmap ALLOW, 2 whois ALLOW, 10 expired/changed) once the policy and lab
-  targets are final, with the user's approval. Only a read-only GET /health was done (200 ok, 2026-11-18).
+- [x] Stage 10A v2 (2026-11-23) — policy 2.0.x: 29/29 scenarios as expected (`docs/integration/stage-10a-v2-results.md`);
+  `Vm2ScenarioTest` covers `-p` limits, `--script` values, `-A`, joined forms, DNS tools, `port_scan`, `traceroute`.
+- [x] Gate single use (2026-11-23): `ExecutionGate` consumes the `request_id` (`Cache::add`, only after every other
+  check passed) and refuses reuse with `GateRefusal::Replayed`; tests in `ExecutionGateTest`.
+- [x] Stage 10B (2026-11-23) — real execution against the lab `10.99.99.1:8080`, policy 2.0.2: scenario 1 executed once
+  (`nmap -sV -p 8080 10.99.99.1`, exit 0); expired, changed command/target, tampered signature, WARNING and DENY never
+  executed; replay refused; six `IT10B-` ids match the VM 2 audit log; with VM 2 stopped: DENY `unreachable` (271 ms),
+  gate `not_backend_decision`. Results: `docs/integration/stage-10b-results-*.md`. Opt-in only (group `vm2-exec`,
+  `SHELLSEEK_10B_APPROVED=1` + `SHELLSEEK_LAB_TARGET`); the whois scenario is skipped (no approved domain).
 - [x] Stage 11 — English `README.md` + `docs/architecture.md`, guarded by `tests/Feature/Docs/DocumentationTest.php`
   (documented files/commands/classes/columns must exist; no secrets) (2026-11-18)
 
-Remaining (blocked on Dio / research): stage 10B (real execution once the policy and lab targets are final).
+Remaining: an end-to-end run with the local LLM through the UI; human approval of WARNING (not implemented); a whois
+scenario (needs an approved domain); an optional DVWA/Juice Shop lab; thesis chapters.
