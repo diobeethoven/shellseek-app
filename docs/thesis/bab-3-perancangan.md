@@ -1,0 +1,127 @@
+# BAB III — PERANCANGAN DAN IMPLEMENTASI SISTEM
+
+> DRAF 2026-11-23. Disusun dari `docs/architecture.md`, `CLAUDE.md` dan laporan di `docs/integration/`. Penomoran bab,
+> sitasi dan gaya bahasa perlu disesuaikan dengan template kampus. Bagian bertanda **[ISI]** perlu diisi penulis.
+
+## 3.1 Gambaran Umum
+
+Sistem yang dibangun bernama ShellSeek. Pengguna mengetik instruksi dalam bahasa alami (misalnya "pindai port 8080
+pada 10.99.99.1 dan tentukan versi layanannya"). Sebuah LLM lokal menerjemahkannya menjadi perintah terstruktur.
+Keluaran LLM diperlakukan sebagai **tidak tepercaya**: LLM dapat memilih target yang salah, parameter yang terlalu
+agresif, atau tool yang tidak diizinkan. Karena itu setiap perintah wajib diperiksa oleh **Scope Enforcer**, layanan
+independen yang berjalan di mesin virtual terpisah, sebelum boleh dijalankan.
+
+Lingkup sistem adalah *footprinting* dan *scanning* pada lab terisolasi dengan target yang berizin. Sistem tidak
+memiliki fitur eksploitasi.
+
+## 3.2 Pembagian Peran
+
+| Pihak | Boleh | Tidak boleh |
+|---|---|---|
+| LLM (Ollama, `deepseek-coder:6.7b`) | Menghasilkan perintah terstruktur dari instruksi | Menentukan atau mengubah aturan scope, memberi izin |
+| Aplikasi Laravel (VM 1) | Mengatur alur, menampilkan UI, menjalankan perintah yang **sudah diotorisasi**, mencatat riwayat | Memutuskan scope sendiri, menimpa keputusan Scope Enforcer |
+| Scope Enforcer (VM 2) | Satu-satunya sumber keputusan ALLOW/WARNING/DENY dan otorisasi bertanda tangan | Menjalankan tool pentest atau LLM |
+| Pengguna aplikasi | Menjalankan recon, melihat dan mengelola riwayat **miliknya sendiri** | Memengaruhi atau melewati Scope Enforcer |
+
+Pemisahan ini adalah inti rancangan: pihak yang menghasilkan perintah (LLM) bukan pihak yang memutuskan izin, dan
+pihak yang menjalankan perintah (Laravel) bukan pihak yang menerbitkan izin.
+
+## 3.3 Topologi
+
+```
+Browser -> VM 1 (Parrot OS, Host-Only 192.168.140.1)
+             Laravel 12 (Blade), Ollama 127.0.0.1:11434 (hanya lokal), nmap, traceroute, whois
+             ScopeEnforcerClient --HTTP/JSON--> VM 2 (Ubuntu Server 24.04, FastAPI 192.168.140.20:8000)
+```
+
+Port 8000 di VM 2 hanya menerima koneksi dari 192.168.140.1. Ollama hanya mendengarkan pada *loopback*.
+
+**Catatan versi framework.** Dokumen penelitian awal menyebut Laravel 11. Implementasi memakai **Laravel 12** karena
+Laravel 11 tidak lagi menerima perbaikan keamanan (berakhir Maret 2026). Keputusan ini diambil pada 2026-11-18.
+
+## 3.4 Komponen Aplikasi (VM 1)
+
+Arsitektur MVC dengan lapisan layanan (*service layer*), basis data SQLite, tampilan Blade dengan CSS/JS biasa.
+
+| Komponen | Tanggung jawab |
+|---|---|
+| `ReconPipeline` | Mengatur satu permintaan; mencatat setiap langkah sebelum langkah berikutnya |
+| `LlmService` | Memanggil Ollama `/api/chat` dengan skema JSON terstruktur |
+| `CommandParsingService` | Memeriksa **struktur** keluaran LLM saja; tidak memperbaiki apa pun |
+| `TargetCanonicalizer` | Menormalkan target ke bentuk yang sama dengan backend (tanpa keputusan scope) |
+| `ScopeEnforcerClient` | Klien HTTP ke VM 2; setiap kegagalan dianggap DENY |
+| `ExecutionGate` | Memverifikasi keputusan, tanda tangan HMAC, masa berlaku dan kecocokan perintah |
+| `ExecutionService` | Menjalankan perintah terotorisasi sebagai executable + array argumen, tanpa shell |
+| `HistoryLogService` | Mencatat permintaan, keputusan dan hasil; rahasia disamarkan |
+
+## 3.5 Alur Satu Permintaan
+
+1. **Akses.** Permintaan harus melewati autentikasi dan akun aktif.
+2. **Pencatatan.** Instruksi dicatat di `activity_logs`.
+3. **LLM.** Instruksi diterjemahkan menjadi JSON `{tool, action, target, parameters}`. Bila gagal, tidak ada yang dikirim
+   ke VM 2.
+4. **Struktur.** `CommandParsingService` hanya menerima objek JSON dengan tepat empat kunci. Tool yang tidak dikenal
+   tetap dikirim agar backend yang menolaknya.
+5. **Validasi.** `ScopeEnforcerClient` mengirim perintah ke VM 2 tanpa perubahan.
+6. **Keputusan.**
+   - **ALLOW**: lanjut ke `ExecutionGate`, lalu `ExecutionService`.
+   - **WARNING**: ditahan dan tidak dijalankan (lihat 5.4).
+   - **DENY**: tidak dijalankan, alasan ditampilkan.
+7. **Eksekusi.** Hanya setelah gerbang menyatakan sah. Terdapat sakelar pengaman `EXECUTION_ENABLED` yang bawaannya mati.
+8. **Hasil.** Semua tahap tercatat di riwayat dan ditampilkan ke pengguna.
+
+## 3.6 Rancangan Keamanan
+
+### 3.6.1 Default-deny dan fail-closed
+
+Segala sesuatu selain "respons 200 + keputusan ALLOW + `execution_allowed` bernilai true + otorisasi yang valid"
+diperlakukan sebagai DENY. Ini mencakup VM 2 mati, *timeout*, JSON rusak, status 401/413/500 dan tanda tangan yang tidak
+valid. Jika penulisan riwayat gagal, perintah tidak dijalankan.
+
+### 3.6.2 Otorisasi bertanda tangan
+
+Untuk keputusan ALLOW, backend menerbitkan otorisasi berlaku 60 detik, terikat pada perintah yang diperiksa, dengan
+tanda tangan HMAC-SHA256. String kanonik terdiri atas versi, `request_id`, tool, action, target ternormalisasi,
+parameter (JSON), versi kebijakan, `issued_at` dan `expires_at`; setiap bidang diawali panjangnya. Implementasi PHP
+(`CanonicalString`, `HmacSignatureVerifier`) adalah porting dari `signing.py` milik backend dan dibuktikan identik
+byte-per-byte dengan vektor uji backend (`docs/signing/vectors.json`).
+
+### 3.6.3 ExecutionGate
+
+Perintah baru dieksekusi bila semuanya terpenuhi: keputusan asli dari backend dan ALLOW; tool, action, target dan
+parameter **identik** dengan yang diperiksa; masa berlaku belum lewat; tanda tangan valid; dan `request_id` belum pernah
+dipakai (perlindungan *replay*, `Cache::add` atomik). Bila otorisasi kedaluwarsa, perintah yang sama divalidasi ulang
+tepat satu kali dengan `request_id` baru.
+
+### 3.6.4 Eksekusi tanpa shell
+
+`ExecutionService` memakai Symfony Process dengan array argumen. Fungsi shell (`exec`, `shell_exec`, `system`,
+`passthru`, `popen`, `proc_open`, backtick) dilarang dan dijaga oleh tes arsitektur (`tests/Unit/ArchTest.php`). Proses
+anak hanya menerima variabel lingkungan `PATH` dan `LANG`, dengan batas waktu dan batas ukuran keluaran 1 MB.
+
+### 3.6.5 Rahasia dan identitas
+
+Token API dan *signing secret* dibaca hanya dari berkas dengan mode 600 melalui `SecretFileReader`, tidak pernah
+dicetak, dicatat atau di-*commit*. Identitas pengguna aplikasi bersifat lokal (`activity_logs.user_id`) dan tidak pernah
+dikirim ke VM 2; `requested_by` selalu `laravel-app`.
+
+## 3.7 Kebijakan Scope Enforcer
+
+Kebijakan aktif adalah versi **2.0.2** (sejak 2026-11-23), berbasis *flag* dan *default-deny*. Enam tool aktif: whois,
+dig, nslookup, host, nmap (`service_detection` dan `port_scan`) dan traceroute. Parameter atau nilai yang tidak dikenal
+ditolak. Untuk `nmap -p`: sampai 1000 port ALLOW, 1001–5000 WARNING, di atasnya serta `-p-` DENY. Target yang terdaftar
+adalah alias lab `10.99.99.1` dan alamat dokumentasi `192.0.2.1`. Kebijakan adalah milik pengelola backend dan tidak
+direplikasi di kode Laravel; pengetahuan tool di sisi Laravel hanya berupa katalog sementara `config/tools.php`
+(panduan untuk LLM dan nama *binary*).
+
+## 3.8 Lingkungan Uji
+
+Lab minimal: alias `10.99.99.1/32` pada antarmuka *loopback* dengan server web statis di port 8080 (bukan Docker).
+**[ISI]** Spesifikasi VM (RAM, CPU, versi Parrot/Ubuntu/Ollama) dan, bila dibuat, lab DVWA/Juice Shop.
+
+## 3.9 Antarmuka Pengguna
+
+Tampilan *dashboard* gelap, responsif, tanpa CDN eksternal. Menu: Recon Workspace, Dashboard dan Log; halaman Validation
+Results, System Status dan Settings ada di *footer* sidebar. Lencana keputusan: ALLOW hijau, WARNING kuning, DENY merah.
+Bila Scope Enforcer tidak terjangkau, UI menyatakan bahwa kondisi itu "diperlakukan sebagai DENY".
+**[ISI]** Tangkapan layar (Recon Workspace, Log, detail validasi).
