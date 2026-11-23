@@ -243,7 +243,9 @@ expected and actual decision, reasons, gate result and LLM latency. Findings fro
 - D1 (whois on an IP) was denied by the target format validation on VM 2 because the LLM left the target empty.
 - B1 expected WARNING but got DENY (`-p 1-65535` is above the 5000-port limit): a wrong expectation, not an enforcer defect.
 
-Limits: one run per instruction, and the LLM is not deterministic.
+Five repeat runs (`docs/integration/llm-e2e-repeat-20261123.md`, 102/102 as expected) produced identical commands for every
+instruction because `temperature` is 0. Limits: one model, one policy and 17 instructions; the repeats show reproducibility on
+this machine, not behaviour of other models or settings.
 
 ## 13. Limitation: WARNING is never executed
 

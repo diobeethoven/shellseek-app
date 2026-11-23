@@ -39,7 +39,8 @@ lebih kecil, kemampuan mengikuti instruksi lebih terbatas. **[SITASI]** Perbandi
   langsung menimbulkan dampak. **[SITASI]** OWASP Top 10 untuk aplikasi LLM.
 - **Halusinasi dan parameter tak diminta**: model mengarang action (misalnya `vuln_scripts`) atau menambahkan parameter
   (`-p 1-65535`) yang tidak diminta pengguna.
-- **Keluaran tidak deterministik**: instruksi yang sama dapat menghasilkan perintah berbeda.
+- **Keluaran dapat bervariasi**: pada suhu > 0, instruksi yang sama dapat menghasilkan perintah berbeda. Pengujian di sini memakai
+  `temperature = 0`, yang menghasilkan keluaran identik antar-run, tetapi itu tidak menghilangkan risiko isi keluaran yang keliru.
 
 Kesimpulan dari risiko ini: keluaran LLM harus diperlakukan sebagai **masukan tidak tepercaya** (*untrusted input*),
 setara masukan pengguna, dan tidak boleh langsung dieksekusi.

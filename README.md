@@ -203,7 +203,9 @@ switch is forced off and the `ProcessRunner` is a stub that counts calls (must s
 produces and which decision the enforcer gives (expected vs actual); only the safety properties are asserted. The report
 is `docs/integration/llm-e2e-results-20261123-131726.md` (no secrets). Result: 16/17 as expected; the one difference
 (B1, "aggressive") is a wrong expectation: the LLM chose `-p 1-65535`, which policy 2.0.2 correctly denies, and the test
-now expects DENY. Limits: one run per instruction and the LLM is not deterministic, so another run can differ.
+now expects DENY. Five more runs (`docs/integration/llm-e2e-repeat-20261123.md`) gave the identical LLM command and decision for all 17
+instructions (102/102 as expected; `temperature` is 0). Limits: one model, one policy and 17 instructions; the repeats show
+reproducibility on this machine, not behaviour of other models.
 
 ## Security model (summary)
 

@@ -54,7 +54,8 @@ untuk ALLOW menerbitkan otorisasi bertanda tangan yang diverifikasi aplikasi seb
 4. Kebijakan yang dipakai adalah versi 2.0.2 dan isinya belum final; sistem tidak bergantung pada isi kebijakan.
 5. Keputusan WARNING ditahan dan tidak dieksekusi; alur persetujuan manusia tidak diimplementasikan (lihat 5.3.1).
 6. Akun pengguna hanya melindungi aplikasi web, bukan host; tidak ada peran admin.
-7. Setiap instruksi diuji satu kali; LLM tidak deterministik.
+7. LLM diuji pada `temperature = 0` dengan 17 instruksi terstruktur (enam run, hasil identik); model, suhu dan ragam instruksi
+   lain tidak diuji.
 
 ## 1.5 Manfaat Penelitian
 

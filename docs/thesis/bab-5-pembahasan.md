@@ -47,8 +47,9 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
 
 ## 5.3 Batasan Penelitian
 
-1. **Satu kali jalan per instruksi.** LLM tidak deterministik; hasil Bab IV adalah sampel tunggal. Proporsi keberhasilan
-   tidak dapat dinyatakan sebagai persentase yang bermakna tanpa pengulangan.
+1. **Hasil identik pada `temperature = 0`.** Enam run menghasilkan perintah yang sama untuk setiap instruksi, sehingga
+   102/102 keputusan sesuai harapan menunjukkan reproduksibilitas, bukan sebaran. Persentase keberhasilan tidak dapat
+   digeneralisasi ke suhu atau model lain.
 2. **Jumlah dan ragam instruksi terbatas** (17 instruksi terstruktur dan 6 uji manual), satu model (`deepseek-coder:6.7b`)
    dan satu kebijakan (2.0.x). Tidak ada pengujian terhadap model lain atau serangan *prompt injection* yang lebih canggih.
 3. **Kebijakan belum final.** Isi kebijakan (tool dan flag yang ALLOW/WARNING/DENY) masih diteliti; hasil menggambarkan
@@ -77,7 +78,7 @@ peran pengguna, penyetuju sama dengan peminta.
 
 ## 5.4 Saran Pengembangan
 
-1. Jalankan tiap instruksi berulang kali dan laporkan proporsi keputusan per kelompok.
+1. Uji beberapa model dan suhu (`temperature` > 0) untuk melihat variasi perilaku, karena pada `temperature = 0` pengulangan menghasilkan keluaran identik.
 2. Uji beberapa model LLM dan variasi *prompt injection* yang lebih beragam.
 3. Rancang alur persetujuan WARNING dengan otorisasi dari backend (butuh perubahan VM 2).
 4. Lengkapi skenario whois dengan domain yang disetujui dan tambahkan lab DVWA/Juice Shop.

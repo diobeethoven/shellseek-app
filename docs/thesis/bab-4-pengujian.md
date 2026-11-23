@@ -126,8 +126,13 @@ Temuan:
 - D1 (whois ke IP) ditolak oleh validasi format target di VM 2 karena LLM mengosongkan target.
 - Latensi LLM per instruksi sekitar 4,8–11,2 detik.
 
-Keterbatasan: satu kali jalan per instruksi dan LLM tidak deterministik, sehingga hasil menggambarkan perilaku pada
-satu sampel, bukan distribusinya.
+**Pengulangan.** Tes dijalankan lagi lima kali (total enam run, 102 keputusan; `docs/integration/llm-e2e-repeat-20261123.md`).
+Hasilnya **102 dari 102 sesuai harapan** (dengan harapan B1 = DENY), 0 eksekusi. Perintah yang dihasilkan LLM **identik di
+semua run untuk setiap instruksi**, karena model dikonfigurasi dengan `temperature = 0`. Jadi pengulangan menunjukkan hasil
+dapat direproduksi pada mesin ini, bukan variasi perilaku model.
+
+Keterbatasan: hanya satu model, satu kebijakan dan 17 instruksi; reproduksibilitas ini tidak berlaku otomatis untuk model,
+versi Ollama, perangkat keras atau suhu lain.
 
 ## 4.6 Uji Manual melalui Antarmuka Web
 
@@ -153,5 +158,5 @@ Pada baris keempat LLM mengarang action `vuln_scripts` yang tidak terdaftar untu
 - Seluruh instruksi berisiko atau di luar scope dari LLM berhasil dihentikan oleh Scope Enforcer, walau LLM sendiri tidak
   menolak satu pun.
 
-**[ISI]** Bila ingin lebih kuat secara statistik: jalankan tiap instruksi beberapa kali (misalnya 5–10 kali) dan laporkan
-proporsinya, karena LLM tidak deterministik.
+Untuk variasi yang berarti, bandingkan beberapa model atau suhu (`temperature` > 0) dan perluas ragam instruksi; mengulang
+instruksi yang sama pada `temperature = 0` tidak menambah informasi.
