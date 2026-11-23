@@ -339,5 +339,11 @@ changed) · 11 English README.
   exit 0, detected `Apache httpd 2.4.25 ((Debian))`; replay/expired/changed/tampered/WARNING/DENY not executed; whois skipped.
   Report: `docs/integration/stage-10b-results-20261123-161635.md`. Recon only, no exploitation.
 
+- [x] Juice Shop lab (2026-11-23): rootless Podman container `juiceshop` (`docker.io/bkimminich/juice-shop`, 360 MB) bound to
+  `10.99.99.1:3000` only (no policy change). Not re-created after a reboot (`podman start juiceshop`). `--group=vm2-exec` with
+  `SHELLSEEK_LAB_PORTS=3000`: `nmap -sV -p 3000 10.99.99.1` ALLOW, executed once, exit 0, port open but service shown as `ppp?`
+  (nmap could not fingerprint it); same refusals as before for expired/changed/tampered/replay/WARNING/DENY; whois skipped.
+  Report: `docs/integration/stage-10b-results-20261123-162041.md`. Recon only, no exploitation.
+
 Remaining: human approval of WARNING (decided not to implement: research limitation, option B); a whois
-scenario (needs the approved domain in the policy); an optional Juice Shop lab; thesis chapters.
+scenario (needs the approved domain in the policy); thesis chapters.
