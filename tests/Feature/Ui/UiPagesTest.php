@@ -228,6 +228,22 @@ it('renders a stored request as a conversation: instruction, trace, command, ver
         ->and(strpos($html, 'class="tool verdict'))->toBeLessThan(strpos($html, 'class="tool terminal"'));
 });
 
+it('explains an empty terminal when execution is disabled and shows the command that was not run', function () {
+    $log = uiRow([
+        'decision' => 'ALLOW', 'risk_level' => 'LOW', 'execution_allowed' => true, 'reasons' => [],
+        'validation' => ['command_valid' => true, 'target_valid' => true, 'tool_valid' => true, 'parameters_valid' => true],
+        'outcome' => 'execution_disabled', 'stage' => 'execute', 'execution_status' => 'disabled', 'exit_code' => null,
+        'argv' => null, 'stdout' => null,
+    ]);
+
+    $this->get('/recon/'.$log->id)->assertOk()
+        ->assertSee('class="tool terminal"', false)
+        ->assertSee('Nothing was run, so there is no output')
+        ->assertSee('EXECUTION_ENABLED=true')
+        ->assertSee('would have been executed')
+        ->assertDontSee('(no output)');
+});
+
 it('colours the verdict by decision and marks fail-closed as DENY', function (array $row, string $tone, string $badge) {
     $log = uiRow($row);
 
