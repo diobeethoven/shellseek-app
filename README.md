@@ -21,13 +21,15 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 >   (outcome `execution_disabled`). It is also disabled when the signing secret file is missing or insecure.
 >   With the switch on and the secret readable, a signed ALLOW from VM 2 **is executed**. The HMAC verifier is ported from the backend's `signing.py`, proven with its
 >   test vectors (`docs/signing/`) and verified against a real VM 2 signature (stage 10A, "dry ALLOW").
-> - **No command has been executed against a lab target yet.** Active backend policy 1.0.1 (research policy
->   translated to the backend schema) allows only the placeholder `192.0.2.1` (TEST-NET-1, RFC 5737, never a
->   real host) until the lab target is decided.
+> - **Real execution against a lab target was proven in stage 10B** (23 Nov 2026): one `nmap -sV -p 8080 10.99.99.1`
+>   run against an isolated loopback lab alias; everything else was refused at the gate. Active backend policy 2.0.2
+>   (flag-based, default-deny; whois, dig, nslookup, host, nmap, traceroute) allows the lab address `10.99.99.1` and the
+>   documentation address `192.0.2.1` (TEST-NET-1, RFC 5737, never a real host). Each authorization passes the gate only
+>   once (`replayed`).
 > - **WARNING is always held** and never executed.
-> - Stage 10A (real VM 2, no execution) passed under policy 1.0 and again under 1.0.1; results in
->   [docs/integration/](docs/integration/) (one file per run). Stage 10B (real execution) waits for the
->   lab target.
+> - Stage 10A (real VM 2, no execution) passed under policy 1.0, 1.0.1 and 2.0.x (29/29 scenarios as expected under
+>   2.0.x, [stage-10a-v2-results.md](docs/integration/stage-10a-v2-results.md)). Stage 10B (real execution, replay,
+>   fail-closed): `docs/integration/stage-10b-results-*.md`.
 
 ---
 
@@ -177,6 +179,8 @@ There is no TLS, which is why the app stays on loopback.
 ./vendor/bin/pest --group=ollama     # opt-in: one real request to the local Ollama (~20 s)
 ./vendor/bin/pest --group=vm2        # opt-in: real requests to VM 2, nothing executed (~7 s)
 SHELLSEEK_VM2_DRY_ALLOW=1 ./vendor/bin/pest --group=vm2   # + verify a real ALLOW signature, not executed
+# stage 10B, REAL execution, only with explicit approval and an approved lab target:
+SHELLSEEK_10B_APPROVED=1 SHELLSEEK_LAB_TARGET=<lab IPv4> ./vendor/bin/pest --group=vm2-exec
 ```
 
 - Every test runs with `Http::preventStrayRequests()`: nothing can reach VM 2, Ollama or the internet
@@ -213,7 +217,7 @@ SHELLSEEK_VM2_DRY_ALLOW=1 ./vendor/bin/pest --group=vm2   # + verify a real ALLO
 
 ## Pending (outside this repository)
 
-- Approved lab target(s), replacing the placeholder `192.0.2.1` in backend policy 1.0.1 →
-  stage 10B (real execution: nmap ALLOW, whois ALLOW, expired authorization / changed command).
+- Stage 10B is done for nmap on an isolated loopback lab alias. Open: a whois scenario (needs an approved domain in the
+  policy), a DVWA/Juice Shop lab for the thesis demonstration, and an end-to-end run with the local LLM.
 - A backend mechanism for human approval of WARNING (the extension point `WarningApprovalPolicy` exists,
   disabled).

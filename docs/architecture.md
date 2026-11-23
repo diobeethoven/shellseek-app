@@ -81,7 +81,7 @@ If writing the history fails at any point, the pipeline stops (`history_error`) 
 | Client, HTTP | any status ≠ 200 (401, 413, 500, 3xx, …), redirects never followed | DENY |
 | Client, body | invalid JSON, not an object, missing/mistyped field, unknown decision, `request_id` mismatch | DENY |
 | Client, consistency | ALLOW without `execution_allowed`/authorization; WARNING/DENY with them; bad algorithm/signature format | DENY |
-| Gate | not a backend ALLOW, command or `request_id` differs, TTL > 60 s, issued in the future (> 5 s skew), expired, signature not valid | not executed |
+| Gate | not a backend ALLOW, command or `request_id` differs, TTL > 60 s, issued in the future (> 5 s skew), expired, already used (replay), signature not valid | not executed |
 | Execution | kill switch off (`EXECUTION_ENABLED` not `true`) → outcome `execution_disabled`; tool not in catalog, binary missing/relative, target empty or starting with `-`, NUL byte, root, expired just before start | not executed |
 
 Retry policy (client): at most **one** retry, only when the TCP connection was never established
@@ -192,10 +192,35 @@ database, activate accounts or run tools directly. No password reset (offline, n
 `tests/Feature/Integration/Vm2ScenarioTest.php` (group `vm2`, excluded by `phpunit.xml`) sends fixed
 commands to the real VM 2 through `ScopeEnforcerClient` and `ExecutionGate` only. `ExecutionService` is
 never called and the `ProcessRunner` is a stub that fails the test if reached, so nothing is executed.
-Scenarios: health, out-of-scope target, unregistered tool, forbidden flags (`-A`, `--script`), WARNING flag
+Scenarios: health, out-of-scope target, unregistered tool, forbidden flags (`-oN`, `--script vuln`, `-T 5`), WARNING flag
 (`-T 4`), malformed input (joined `-p80`, shell character, target with a space), unreachable enforcer (closed
 port), wrong token (401), and an opt-in "dry ALLOW" (`SHELLSEEK_VM2_DRY_ALLOW=1`) that verifies a real
 signature with the real signing secret. Results: one file per run in `docs/integration/` (`stage-10a-results.md` = policy 1.0;
 `stage-10a-results-<timestamp>.md` = later runs, e.g. policy 1.0.1). Expected
 decisions refer to the provisional policy; a different decision is recorded as a policy finding, while
 Laravel's behaviour (follow the decision, never authorize non-ALLOW, fail closed) is asserted.
+
+## 11. Policy 2.0.x and stage 10B
+
+Backend policy 2.0.2 is flag-based and default-deny (the API contract is unchanged). Six tools are active: whois
+(`domain_lookup`, domain targets), dig/nslookup/host (`dns_lookup`, domain targets), nmap (`service_detection` with
+`-sV`, and `port_scan`; ip targets) and traceroute (`trace_route`, ip or domain). Other researched tools are not compiled
+and are always DENY. The Laravel catalog (`config/tools.php`) only holds the action name, the target kind, a format hint
+and the binary; it never decides.
+
+Stage 10A was re-run against policy 2.0.x with 29 scenarios (`-p` limits 1000/1001/5000/5001 and `-p-`, `--script`
+values, `-A`, joined forms, DNS tools, `port_scan`, `traceroute`, ...): 29/29 as expected
+(`docs/integration/stage-10a-v2-results.md`).
+
+Stage 10B (`tests/Feature/Integration/Vm2ExecutionTest.php`, group `vm2-exec`, opt-in with `SHELLSEEK_10B_APPROVED=1`
+and `SHELLSEEK_LAB_TARGET`) uses the real VM 2, the real signature verification, `ExecutionGate` and `ExecutionService`,
+without the LLM. Lab: the alias `10.99.99.1/32` on the loopback interface with a static web server on port 8080.
+Results (`docs/integration/stage-10b-results-*.md`): one ALLOW is executed (exit 0); an expired authorization, changed
+parameters or target, a tampered signature, WARNING and DENY are not executed; the same authorization used twice is
+refused (`replayed`: the gate marks the `request_id` as used with an atomic `Cache::add`, only after every other check
+passed). The six `IT10B-` request ids match the backend audit log (policy 2.0.2). With the enforcer stopped, a
+validation returns DENY (`unreachable`, 271 ms measured with the application's configuration) and the gate refuses
+(`not_backend_decision`): fail-closed.
+
+Limits: the single-use marker was proven within one process (array cache in the tests); the application uses the
+database cache. The whois scenario is skipped (no approved domain). Human approval of WARNING is not implemented.

@@ -18,6 +18,8 @@
             <group>ollama</group>
             <!-- Real requests to the Scope Enforcer on VM 2 (stage 10A): run explicitly with the group option "vm2" -->
             <group>vm2</group>
+            <!-- REAL execution against the approved lab target (stage 10B): explicit approval via environment, see docs/integration/stage-10b-plan.md -->
+            <group>vm2-exec</group>
         </exclude>
     </groups>
     <source>
