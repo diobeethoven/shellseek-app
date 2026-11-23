@@ -328,5 +328,10 @@ changed) · 11 English README.
   (3 ALLOW, 1 WARNING held, 2 DENY; Indonesian instruction works; LLM invented action `vuln_scripts`, denied). Report:
   `docs/integration/ui-e2e-results-20261123.md`.
 
+- [x] whois attempt (2026-11-23, run by Dio): `--group=vm2-exec` with `SHELLSEEK_LAB_DOMAIN=example.com`: whois got DENY (policy 2.0.2),
+  gate `not_allow`, not executed, so no query left the lab; other 10B scenarios unchanged (nmap and replay executed once each).
+  Reasons are not stored in the report; they are in the VM 2 audit log (`IT10B-01M83TVVBVXVVVWNCV10PE9NS0`). Report:
+  `docs/integration/stage-10b-results-20261123-161248.md`. The domain still has to be added to the policy by Dio.
+
 Remaining: human approval of WARNING (decided not to implement: research limitation, option B); a whois
-scenario (needs an approved domain); an optional DVWA/Juice Shop lab; thesis chapters.
+scenario (needs the approved domain in the policy); an optional DVWA/Juice Shop lab; thesis chapters.
