@@ -143,7 +143,7 @@ row that vanished mid-run as a write failure, so the pipeline never executes wit
 | Extension | Today | How to enable |
 |---|---|---|
 | HMAC verification | `HmacSignatureVerifier` (active once the signing secret file is readable) | Re-run the vector tests whenever the backend's `signing.py` changes |
-| WARNING approval | `WarningApprovalPolicy` bound to `DisabledWarningApproval` | Needs a backend mechanism that issues a signed authorization; must still pass the gate |
+| WARNING approval | `WarningApprovalPolicy` bound to `DisabledWarningApproval` | Not planned (research limitation, decided 2026-11-23, option B). Would need a backend mechanism that issues a signed authorization; must still pass the gate |
 | Tools | `config/tools.php` (nmap, whois, provisional) | Add/edit entries; no code change |
 
 ## 8. Access control (accounts)
@@ -241,3 +241,14 @@ expected and actual decision, reasons, gate result and LLM latency. Findings fro
 - B1 expected WARNING but got DENY (`-p 1-65535` is above the 5000-port limit): a wrong expectation, not an enforcer defect.
 
 Limits: one run per instruction, and the LLM is not deterministic.
+
+## 13. Limitation: WARNING is never executed
+
+WARNING is held and never executed (decision 2026-11-23, option B). The backend issues an `authorization` only for
+ALLOW, the contract has no approval endpoint, and Laravel must not create authorizations. `DisabledWarningApproval`
+stays bound; the UI says "Human approval for WARNING is not available in this version". For execution a WARNING behaves
+like a DENY but remains visible with its reasons. Thesis consequence: the WARNING tier is evidenced as a classification
+(policy 2.0.x, stages 10A/10B, LLM end-to-end), not as an approval workflow, and Dio's note that WARNING "may run after
+confirmation" is not implemented. A future flow needs a VM 2 change (approval endpoint or signed approved WARNING, with a
+new signature marker and test vectors) plus ownership, single-use and TTL checks on VM 1; without roles the approver
+equals the requester.

@@ -227,9 +227,20 @@ now expects DENY. Limits: one run per instruction and the LLM is not determinist
   research design, using only Laravel's built-in session guard, hashing, rate limiter and password rule
   (no Breeze, Jetstream or Fortify).
 
+## Limitation: WARNING is never executed
+
+Decision (2026-11-23, option B): a WARNING is shown with its reasons and **never executed**, by anyone, in this version.
+Only the Scope Enforcer can issue a signed authorization and it does so for ALLOW only; ShellSeek must not sign anything
+itself, and the backend has no approval endpoint. For execution WARNING therefore behaves like DENY, but it stays
+visible and reviewable (held, with reasons). Consequences for the thesis: the WARNING tier is proven as a
+*classification* (policy 2.0.x, stage 10A/10B and the LLM end-to-end test), not as an approval workflow, and the
+research note "WARNING may run after confirmation" is deliberately not implemented. A future approval flow would need
+a backend change on VM 2 (an approval endpoint or signed authorization for approved WARNINGs); without admin roles the
+approver would also be the requester. The extension point is `WarningApprovalPolicy` (bound to `DisabledWarningApproval`).
+
 ## Pending (outside this repository)
 
 - Stage 10B is done for nmap on an isolated loopback lab alias. Open: a whois scenario (needs an approved domain in the
   policy), a DVWA/Juice Shop lab for the thesis demonstration, and an end-to-end run with the local LLM.
-- A backend mechanism for human approval of WARNING (the extension point `WarningApprovalPolicy` exists,
-  disabled).
+- Human approval of WARNING is a documented research limitation (see "Limitation: WARNING is never executed"); a future
+  version needs a backend mechanism (the extension point `WarningApprovalPolicy` exists, disabled).

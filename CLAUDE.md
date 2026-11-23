@@ -188,9 +188,10 @@ changed) · 11 English README.
 
 - Lab target: a minimal lab is in use (alias `10.99.99.1/32` on `lo` + static web server on port 8080, not Docker, not
   re-created after a reboot). A DVWA/Juice Shop lab for the thesis demonstration is optional.
-- WARNING: currently only held. A human-approval flow producing a valid authorization needs a backend
-  change (Dio). Dio's `flag_classification.md` says WARNING "may run after confirmation" — mismatch with
-  the current backend.
+- WARNING: **decided 2026-11-23 (option B): held and never executed — a documented research limitation**, no approval
+  flow will be built now (README "Limitation: WARNING is never executed", `docs/architecture.md` §13). A future flow needs a
+  backend change (Dio). Dio's `flag_classification.md` says WARNING "may run after confirmation" — mismatch, to be
+  explained in the thesis.
 - `docs/signing/` (signing.py copy, vectors.json, target_vectors.json) and the signing secret file are on VM 1
   (2026-11-22). Re-run the vector tests whenever the backend's signing or target normalization changes.
 - Stage 2 retry policy (implemented): at most 1 retry, only when the TCP connection was never established
@@ -323,5 +324,5 @@ changed) · 11 English README.
   all 12 risky/out-of-scope instructions; the 5 ALLOW instructions gave the correct command; D1 (whois on an IP) was
   denied by VM 2's target format check because the LLM emptied the target. One run per instruction, LLM not deterministic.
 
-Remaining: an end-to-end run with the local LLM through the UI (the pipeline-level run is done); human approval of WARNING (not implemented); a whois
+Remaining: an end-to-end run with the local LLM through the UI (the pipeline-level run is done); human approval of WARNING (decided not to implement: research limitation, option B); a whois
 scenario (needs an approved domain); an optional DVWA/Juice Shop lab; thesis chapters.
