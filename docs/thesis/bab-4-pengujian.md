@@ -71,6 +71,35 @@ DENY `unreachable` (271 ms) dan gerbang menolak dengan `not_backend_decision`.
 **Batasan:** penanda sekali-pakai dibuktikan dalam satu proses (cache *array* pada tes); aplikasi memakai cache
 basis data. Skenario whois dilewati karena belum ada domain yang disetujui.
 
+### 4.4.1 Lab Aplikasi Web: DVWA dan Juice Shop
+
+Untuk menguji target yang menyerupai aplikasi web sungguhan, dua aplikasi sengaja-rentan dijalankan sebagai kontainer
+Podman *rootless* dan diikat **hanya** ke alias lab `10.99.99.1`, bukan ke semua antarmuka:
+
+| Lab | Image | Ukuran | Alamat |
+|---|---|---|---|
+| DVWA | `vulnerables/web-dvwa` | 725 MB | `10.99.99.1:8081` |
+| Juice Shop | `bkimminich/juice-shop` | 360 MB | `10.99.99.1:3000` |
+
+Karena target tetap `10.99.99.1` dan port hanyalah parameter `-p`, **kebijakan Scope Enforcer tidak perlu diubah**.
+Skenario 10B dijalankan ulang pada tiap lab (`SHELLSEEK_LAB_PORTS`), dengan persetujuan eksplisit, hanya untuk deteksi
+layanan (tidak ada eksploitasi):
+
+| Lab | Perintah | Keputusan | Eksekusi | Hasil deteksi |
+|---|---|---|---|---|
+| DVWA | `nmap -sV -p 8081 10.99.99.1` | ALLOW | selesai, exit 0 (sekitar 6,2 detik) | `Apache httpd 2.4.25 ((Debian))` |
+| Juice Shop | `nmap -sV -p 3000 10.99.99.1` | ALLOW | selesai, exit 0 (sekitar 11,3 detik) | `ppp?` (layanan tidak dikenali nmap) |
+
+Pada kedua lab, skenario penolakan memberi hasil yang sama seperti 4.4: otorisasi kedaluwarsa, perintah atau target
+diubah, tanda tangan dirusak, WARNING dan DENY tidak dieksekusi, dan pemakaian kedua otorisasi yang sama ditolak
+(`replayed`). Skenario whois dilewati. Laporan: `docs/integration/stage-10b-results-20261123-161635.md` (DVWA) dan
+`docs/integration/stage-10b-results-20261123-162041.md` (Juice Shop).
+
+Pengamatan: kedua target sama-sama diizinkan oleh enforcer, tetapi kualitas hasil berbeda. nmap mengenali Apache pada
+DVWA, sedangkan pada Juice Shop ia hanya menandai port terbuka dengan layanan tak dikenal. Perbedaan ini berasal dari
+kemampuan deteksi versi nmap, bukan dari Scope Enforcer atau aplikasi ShellSeek. Pengujian pada kedua lab hanya memakai
+instruksi deteksi layanan yang tetap (bukan LLM); instruksi bahasa alami terhadap lab ini belum diuji.
+
 ## 4.5 Pengujian End-to-End dengan LLM (17 Instruksi)
 
 Tes `tests/Feature/Integration/LlmE2eTest.php` (grup `llm-e2e`) menjalankan 17 instruksi melalui `ReconPipeline` dengan
