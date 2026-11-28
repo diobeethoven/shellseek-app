@@ -1,6 +1,6 @@
 # ShellSeek – frontend contract (confirmation flow)
 
-For whoever builds the Blade/CSS/JS (Aisa). Everything below is implemented and tested
+For whoever builds the Blade/CSS/JS. Everything below is implemented and tested
 (`tests/Feature/Recon/ConfirmationFlowTest.php`). The backend never executes anything when a command is created: the
 user always chooses **Execute / Edit / Cancel** first.
 

@@ -69,8 +69,9 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
    - `WARNING` → `warning`, held; allowed actions `edit`, `cancel` only.
    - `DENY` → `denied`; allowed actions `edit`, `cancel` only.
    - Any transport/HTTP/schema problem → `fail_closed` (decision DENY, origin `fail_closed`); `edit`, `cancel` only.
-   The reasons are always shown. `reason_details` and `checks` (new, optional fields from VM 2) are **display only**:
-   they are read leniently (missing or malformed → ignored), never decide anything and are not part of the signature.
+   The reasons are always shown. `reason_details` and `checks` (sent by VM 2 since the structured-reasons release, also for ALLOW) are **display only**:
+   they are still read leniently (missing or malformed → ignored, so an older backend keeps working), never decide anything
+   and are not part of the signature.
    If an ALLOW has no reasons at all, the UI says "No detailed reasons from the Scope Enforcer." instead of inventing one.
 5. **Redirect** to `/recon/{id}` (or JSON for `Accept: application/json`). The user now chooses:
    - **Execute** (`POST /recon/pending/{id}/execute`, ALLOW only, else 403):

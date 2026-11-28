@@ -370,5 +370,10 @@ changed) · 11 English README.
   leniently (display only). Minimal form partial `recon/partials/actions.blade.php`; contract in `docs/frontend-contract.md`.
   Existing tests that assumed auto-execution now press Execute; the kill switch and gate are unchanged. Not done: WARNING approval.
 
+- [x] Structured reasons (2026-11-28): VM 2 (Dio) now sends `reason_details` and `checks` in every 200 response, ALLOW included
+  (703 backend tests, applied to `/opt` by Dio; history logger keeps `reason_codes` only). VM 1 is unchanged and still reads them
+  leniently (display only). `--group=vm2` re-run: 28 passed, 1 skipped (`docs/integration/stage-10a-results-20261128-233006.md`);
+  ALLOW shown in the UI with the checks, result reported by Dio as expected.
+
 Remaining: human approval of WARNING (decided not to implement: research limitation, option B); a whois
 scenario (needs the approved domain in the policy); thesis chapters.
