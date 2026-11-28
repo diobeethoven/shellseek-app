@@ -65,7 +65,7 @@ pada berkas yang hanya dapat diubah administrator backend.
 
 | Keputusan | Arti | Dieksekusi |
 |---|---|---|
-| ALLOW | Risiko rendah, sesuai kebijakan; backend menerbitkan otorisasi | Ya, setelah gerbang |
+| ALLOW | Risiko rendah, sesuai kebijakan; backend menerbitkan otorisasi | Ya, setelah gerbang dan pilihan Execute oleh pengguna |
 | WARNING | Risiko sedang, perlu peninjauan manusia | Tidak (batasan penelitian) |
 | DENY | Melanggar batas | Tidak |
 

@@ -48,19 +48,28 @@ untuk ALLOW menerbitkan otorisasi bertanda tangan yang diverifikasi aplikasi seb
 ## 1.4 Batasan Masalah
 
 1. Lingkup hanya *footprinting* dan *scanning* (nmap, traceroute, whois, dig, nslookup, host); **tidak ada fitur eksploitasi**.
-2. Pengujian pada lab terisolasi dengan target berizin: alias `10.99.99.1` (server web statis, port 8080) dan alamat
-   dokumentasi `192.0.2.1`.
+2. Pengujian pada lab terisolasi dengan target berizin: alias `10.99.99.1` (server web statis pada port 8080, DVWA pada
+   port 8081, dan OWASP Juice Shop pada port 3000) dan alamat dokumentasi `192.0.2.1`.
 3. LLM yang diuji satu model lokal (`deepseek-coder:6.7b` melalui Ollama).
 4. Kebijakan yang dipakai adalah versi 2.0.2 dan isinya belum final; sistem tidak bergantung pada isi kebijakan.
 5. Keputusan WARNING ditahan dan tidak dieksekusi; alur persetujuan manusia tidak diimplementasikan (lihat 5.3.1).
 6. Akun pengguna hanya melindungi aplikasi web, bukan host; tidak ada peran admin.
-7. LLM diuji pada `temperature = 0` dengan 17 instruksi terstruktur (enam run, hasil identik); model, suhu dan ragam instruksi
-   lain tidak diuji.
+7. LLM diuji pada dua suhu (0 dan 0,8) dengan 17 instruksi terstruktur; model lain dan ragam instruksi yang lebih luas
+   tidak diuji.
 
 ## 1.5 Manfaat Penelitian
 
-**[ISI]** Manfaat teoretis (kontribusi pola pemisahan antara penghasil perintah dan penegak scope) dan manfaat praktis
-(penguji dapat memakai LLM lokal dengan batas wewenang yang dapat diaudit; riwayat setiap keputusan tercatat).
+**Manfaat teoretis.** Penelitian ini memperlihatkan pola pemisahan wewenang antara penghasil perintah (LLM), penegak scope
+independen (*Scope Enforcer*), dan pelaksana (aplikasi), dengan keluaran LLM diperlakukan sebagai masukan tidak tepercaya.
+Pengujian menunjukkan bahwa penegakan scope dapat diletakkan di luar model: LLM lokal yang tidak pernah menolak instruksi
+tetap tidak menghasilkan eksekusi di luar scope. Penelitian ini juga mendokumentasikan rancangan otorisasi bertanda tangan
+(terikat pada perintah, berlaku 60 detik, sekali pakai) yang dapat dijadikan acuan untuk sistem agen lain yang
+menjalankan perintah.
+
+**Manfaat praktis.** Penguji dapat memakai LLM lokal, sehingga instruksi dan informasi target tidak meninggalkan
+lingkungan lab, dengan batas wewenang yang dapat diaudit: setiap permintaan, keputusan, alasan, dan hasil eksekusi
+tercatat. Pengguna selalu melihat perintah persis beserta alasannya sebelum memilih Execute, Edit, atau Cancel. Kebijakan
+dapat diubah oleh administrator backend tanpa mengubah kode aplikasi.
 
 ## 1.6 Metodologi Singkat
 
