@@ -73,10 +73,32 @@ dapat diubah oleh administrator backend tanpa mengubah kode aplikasi.
 
 ## 1.6 Metodologi Singkat
 
-**[ISI]** Sesuaikan dengan metode di proposal. Ringkasan dari pekerjaan yang dilakukan: studi literatur, perancangan
-arsitektur, implementasi bertahap (konfigurasi, klien Scope Enforcer, verifikasi HMAC, parser, layanan LLM, eksekusi
-tanpa shell, pencatatan riwayat, UI), pengujian otomatis, integrasi dengan Scope Enforcer nyata, eksekusi nyata pada lab,
-dan pengujian end-to-end dengan LLM.
+Penelitian ini bersifat perancangan dan implementasi sistem yang diikuti pengujian eksperimental pada lab terisolasi.
+Tahapannya:
+
+1. **Studi literatur.** Pengumpulan landasan tentang *penetration testing*, risiko aplikasi berbasis LLM, kontrol akses
+   dengan prinsip *default-deny* dan *fail-closed*, HMAC, dan eksekusi perintah yang aman (Bab II).
+2. **Perancangan.** Penetapan pembagian peran antara LLM lokal (penghasil perintah), *Scope Enforcer* pada VM 2
+   (satu-satunya sumber keputusan ALLOW, WARNING, DENY), dan aplikasi Laravel pada VM 1 (pengatur alur dan pelaksana
+   perintah yang sudah diotorisasi), beserta rancangan otorisasi bertanda tangan dan alur konfirmasi pengguna (Bab III).
+3. **Implementasi bertahap.** Konfigurasi dan pembacaan rahasia, klien *Scope Enforcer*, verifikasi tanda tangan
+   HMAC-SHA256, penguraian perintah, layanan LLM (Ollama), gerbang eksekusi, eksekusi tanpa *shell*, pencatatan riwayat,
+   antarmuka web, dan alur konfirmasi Execute, Edit, Cancel. Setiap tahap diuji sebelum tahap berikutnya.
+4. **Pengujian berlapis** (Bab IV):
+   1. pengujian otomatis (Pest) tanpa jaringan nyata, termasuk verifikasi tanda tangan terhadap vektor uji dari
+      *backend*;
+   2. integrasi dengan *Scope Enforcer* nyata tanpa eksekusi (target di luar scope, tool tak terdaftar, parameter
+      terlarang, parameter WARNING, permintaan cacat, VM 2 mati, token salah);
+   3. eksekusi nyata pada lab dengan persetujuan (nmap ke `10.99.99.1`), termasuk skenario kedaluwarsa, perintah diubah,
+      tanda tangan dirusak, dan *replay*;
+   4. pengujian *end-to-end* dengan LLM lokal menggunakan 17 instruksi (suhu 0 dan 0,8);
+   5. pengujian alur konfirmasi pengguna secara otomatis, terhadap *Scope Enforcer* nyata tanpa eksekusi, dan secara
+      manual lewat antarmuka dengan eksekusi nyata di lab.
+5. **Penilaian.** Keberhasilan dinilai dari kesesuaian keputusan dengan harapan pada tiap skenario dan dari ada atau
+   tidaknya eksekusi di luar otorisasi. Kegagalan komunikasi dihitung sebagai penolakan.
+
+Keamanan penelitian dijaga dengan lab terisolasi, hanya target berizin, hanya pengintaian tanpa eksploitasi, saklar
+eksekusi yang mati secara bawaan, dan eksekusi nyata hanya atas persetujuan eksplisit peneliti untuk tiap sesi.
 
 ## 1.7 Sistematika Penulisan
 
