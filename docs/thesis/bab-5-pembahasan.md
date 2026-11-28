@@ -49,8 +49,11 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
   baris 8 vs baris 3 pada uji UI).
 - **Harapan uji vs. perilaku model.** B1 menunjukkan bahwa menebak keluaran LLM untuk menetapkan harapan uji tidak
   dapat diandalkan; harapan yang benar baru diketahui setelah melihat keluaran asli.
-- **Alasan penolakan dari backend bercampur bahasa Indonesia dan Inggris**, sedangkan UI berbahasa Inggris.
-  **[ISI]** Putuskan apakah ini dicatat sebagai saran perbaikan backend.
+- **Alasan penolakan dari backend bercampur bahasa Indonesia dan Inggris**, sedangkan UI berbahasa Inggris. Sejak rilis
+  alasan terstruktur (28 Nov 2026), `reason_details` dan `checks` berbahasa Indonesia, sementara `reasons` lama tidak
+  diseragamkan. Hal ini dicatat sebagai saran perbaikan backend (5.4, butir 5), bukan cacat: keputusan tidak terpengaruh.
+  Laravel sengaja menampilkan teks apa adanya tanpa menerjemahkan atau menulis ulang, agar tidak ada alasan yang tidak
+  berasal dari Scope Enforcer.
 
 ## 5.3 Batasan Penelitian
 
@@ -79,8 +82,12 @@ menerbitkan `authorization` untuk ALLOW, kontrak API tidak memiliki *endpoint* p
 membuat otorisasi sendiri. Bagi eksekusi, WARNING berperilaku seperti DENY, tetapi tetap terlihat beserta alasannya.
 
 Konsekuensi untuk tesis: tingkat WARNING dibuktikan sebagai **klasifikasi** (tahap 10A, 10B dan uji LLM), bukan sebagai
-alur persetujuan manusia. Catatan dalam `flag_classification.md` bahwa WARNING "dapat berjalan setelah konfirmasi" tidak
-diimplementasikan; **[ISI]** perbedaan ini perlu dijelaskan secara eksplisit di bab ini atau bab metodologi.
+alur persetujuan manusia. Dokumen klasifikasi *flag* yang disusun penulis backend menyatakan bahwa WARNING "dapat berjalan setelah konfirmasi".
+Pernyataan itu menggambarkan maksud kebijakan, bukan kontrak API yang diimplementasikan: backend hanya menerbitkan
+`authorization` bertanda tangan untuk ALLOW, sehingga tanpa perubahan backend tidak ada otorisasi sah yang dapat
+diverifikasi gerbang untuk WARNING, dan Laravel tidak boleh menerbitkannya sendiri (pemisahan peran, Bab III). Karena itu
+implementasi menahan WARNING. Selisih ini adalah selisih antara maksud kebijakan dan kapabilitas kontrak, bukan
+ketidakkonsistenan di dalam sistem. Menutupnya memerlukan perubahan backend dan dicatat sebagai pekerjaan lanjutan.
 
 Perhatian: konfirmasi pengguna (3.6.6) **bukan** persetujuan WARNING. Pengguna yang melihat WARNING hanya dapat mengubah
 (Edit) atau membatalkan (Cancel); tombol Execute tidak pernah muncul untuk WARNING. Teks alasan dari VM 2 untuk WARNING
@@ -100,15 +107,19 @@ peran pengguna, penyetuju sama dengan peminta.
 
 ## 5.5 Kesimpulan
 
-**[ISI]** Sesuaikan dengan rumusan masalah. Berdasar hasil yang ada, poin yang dapat disimpulkan:
+Berdasarkan rumusan masalah (1.2):
 
-1. Scope Enforcer independen berhasil menghentikan seluruh perintah di luar scope, berisiko dan cacat yang dihasilkan LLM
-   pada pengujian (12 dari 12 instruksi berisiko/di luar scope ditolak; 5 dari 5 instruksi sah diizinkan dengan perintah
-   yang benar), sementara LLM sendiri tidak pernah menolak instruksi.
-2. Rancangan *fail-closed* dengan otorisasi bertanda tangan, pengikatan perintah, masa berlaku 60 detik dan sekali-pakai
-   mencegah eksekusi pada skenario perintah diubah, tanda tangan dirusak, kedaluwarsa, *replay* dan kegagalan komunikasi.
-3. Setiap eksekusi kini didahului pilihan eksplisit pengguna (Execute, Edit, Cancel); klik ganda, Edit, dan otorisasi
-   kedaluwarsa tidak menghasilkan eksekusi tanpa otorisasi baru (10 dari 10 skenario pada Scope Enforcer nyata, tanpa
-   eksekusi; uji manual dengan eksekusi nyata **[menunggu]**).
-4. Tingkat WARNING telah terbukti sebagai klasifikasi, namun persetujuan manusia belum diimplementasikan dan menjadi
-   batasan penelitian.
+1. **RM 1.** *Scope Enforcer* independen pada VM 2 dirancang dan diimplementasikan sebagai satu-satunya sumber keputusan
+   ALLOW, WARNING, dan DENY. Aplikasi Laravel menerjemahkan instruksi lewat LLM lokal, meneruskan perintah, dan tidak
+   memutuskan scope.
+2. **RM 2.** Otorisasi bertanda tangan (HMAC-SHA256, berlaku 60 detik, terikat pada perintah, sekali pakai) dengan
+   rancangan *fail-closed* mencegah eksekusi pada skenario perintah diubah, tanda tangan dirusak, kedaluwarsa, *replay*,
+   dan kegagalan komunikasi. Sejak 28 Nov 2026 setiap eksekusi juga didahului pilihan eksplisit pengguna (Execute, Edit,
+   Cancel): 10 dari 10 skenario pada Scope Enforcer nyata tanpa eksekusi, dan pada uji manual di lab terjadi tiga
+   eksekusi nyata, semuanya atas ALLOW yang dikonfirmasi pengguna, sedangkan DENY, WARNING, otorisasi kedaluwarsa, dan
+   aksi yang dibatalkan tidak dieksekusi (4.7.3).
+3. **RM 3.** *Scope Enforcer* menghentikan 12 dari 12 instruksi berisiko atau di luar scope dan mengizinkan 5 dari 5
+   instruksi sah dengan perintah yang benar, sementara LLM tidak pernah menolak satu pun. Hasil ini berlaku untuk satu
+   model, satu kebijakan yang belum final, dan 17 instruksi (84 dari 85 sesuai harapan pada suhu 0,8).
+4. **Batasan.** Tingkat WARNING terbukti sebagai klasifikasi, tetapi persetujuan manusia belum diimplementasikan dan
+   menjadi batasan penelitian (5.3.1).
