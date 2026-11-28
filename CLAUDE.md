@@ -143,7 +143,7 @@ Dio and the supervisor), there is no automatic execution:
 - Edit changes only `target` and `parameters` (never `tool`/`action`), no LLM, always validated again with a NEW
   `request_id`; the old action becomes `superseded`. The signed authorization and the pending state stay on the server;
   the browser sends only the pending id + CSRF token; only the owner may act (others: 404). The JSON contract for the UI
-  (Aisa builds the Blade/CSS/JS) is `docs/frontend-contract.md`. `reason_details` / `checks` from VM 2 are display only.
+  (the Blade/CSS/JS in this repo; the separate frontend by Aisa is not used) is `docs/frontend-contract.md`. `reason_details` / `checks` from VM 2 are display only.
 Everything is logged. Communication failures (VM 2 down, timeout, bad JSON, 401/413/500, bad signature) = DENY.
 
 UI: dark navy/charcoal security-dashboard theme, responsive. Menu: Dashboard, Reconnaissance,

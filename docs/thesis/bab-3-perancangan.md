@@ -168,6 +168,6 @@ nmap 7.95. Spesifikasi VM 2 (Ubuntu 24.04; RAM, CPU, versi Python dan FastAPI): 
 Tampilan *dashboard* gelap, responsif, tanpa CDN eksternal. Menu: Recon Workspace, Dashboard dan Log; halaman Validation
 Results, System Status dan Settings ada di *footer* sidebar. Lencana keputusan: ALLOW hijau, WARNING kuning, DENY merah.
 Bila Scope Enforcer tidak terjangkau, UI menyatakan bahwa kondisi itu "diperlakukan sebagai DENY".
-Setelah validasi, halaman hasil menampilkan tombol Execute, Edit, dan Cancel sesuai keputusan (bagian 3.6.6); tampilan
-fungsional minimalnya akan diganti oleh antarmuka rancangan Aisa.
+Setelah validasi, halaman hasil menampilkan tombol Execute, Edit, dan Cancel sesuai keputusan (bagian 3.6.6); antarmuka
+ini dibangun dengan Blade, CSS dan JavaScript biasa dalam aplikasi yang sama.
 **[ISI]** Tangkapan layar (Recon Workspace, Log, detail validasi).
