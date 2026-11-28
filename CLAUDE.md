@@ -375,5 +375,8 @@ changed) · 11 English README.
   leniently (display only). `--group=vm2` re-run: 28 passed, 1 skipped (`docs/integration/stage-10a-results-20261128-233006.md`);
   ALLOW shown in the UI with the checks, result reported by Dio as expected.
 
-Remaining: human approval of WARNING (decided not to implement: research limitation, option B); a whois
-scenario (needs the approved domain in the policy); thesis chapters.
+- [x] whois scenario closed as a limitation (2026-11-29, user decision): no approved domain in policy 2.0.2 and whois would query public
+  registries, so it was never executed (only the DENY attempt of 2026-11-23). Documented in thesis chapters IV and V.
+
+Remaining: human approval of WARNING (decided not to implement: research limitation, option B); thesis chapters I and II
+(citations, related-work table, methodology: need the author's sources and proposal).
