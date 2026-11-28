@@ -22,7 +22,12 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
 | Component | Location | Responsibility |
 |---|---|---|
 | `ChatController` | `app/Http/Controllers` | `GET/POST /recon`, `GET /recon/{log}`; Post/Redirect/Get to the stored result |
-| `ReconPipeline` | `app/Services/Recon` | Orchestrates one request; records each step before the next |
+| `ReconPipeline` | `app/Services/Recon` | `prepare()`: LLM → parse → Scope Enforcer → pending action; records each step before the next; **never executes** |
+| `ActionHold` | `app/Services/Recon` | Validates a command with the Scope Enforcer and stores the answer as a `PendingAction` (first request, edit, re-validation); never calls the gate or the executor |
+| `ConfirmationService` | `app/Services/Recon` | The user's choice on a pending action: `execute` (claim → `ExecutionGate` → `ExecutionService`), `edit`, `cancel` |
+| `PendingActionController` / `EditPendingActionRequest` | `app/Http/Controllers`, `app/Http/Requests` | `POST /recon/pending/{pending}/execute|edit|cancel`, `GET /recon/pending/{pending}`; owner only (404 otherwise); JSON or redirect |
+| `ActionPresenter` | `app/Services/Recon` | The JSON contract of these routes ([frontend-contract.md](frontend-contract.md)); never contains the authorization |
+| `PendingAction` / `PendingStatus` | `app/Models`, `app/Enums` | Server-side state of a validated command, including the stored signed authorization (hidden) |
 | `LlmService` | `app/Services/Llm` | Ollama `/api/chat`, structure-only JSON schema, loopback guard |
 | `CommandParsingService` | `app/Services/Command` | LLM text → `ValidationRequest` (structure only, no fixing); Laravel-owned `request_id` |
 | `ScopeEnforcerClient` | `app/Services/ScopeEnforcer` | HTTP client to VM 2; strict response schema; every failure → DENY |
@@ -58,19 +63,41 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
    **Canonical target** – `TargetCanonicalizer` rewrites only the target into the exact form the backend
    signs (`192.168.100.0/255.255.255.0` → `192.168.100.0/24`, `Example.COM` → `example.com`); unrecognised
    input is kept as-is. `target_original` keeps the LLM's value; `target` is what is sent, signed and executed.
-4. **Validate** – `ScopeEnforcerClient::validate()` sends the command unchanged.
-   - `WARNING` → `warning`, held.
-   - `DENY` → `denied`.
-   - Any transport/HTTP/schema problem → `fail_closed` (decision DENY, origin `fail_closed`).
-5. **Gate** – `ExecutionGate::authorize(validated, result, toExecute)`. If the only problem is an
-   expired authorization, the identical command is validated **once** more under a new `request_id`
-   (`revalidated`, `original_request_id`). The gate result is recorded **before** execution.
-6. **Execute** – `ExecutionService::run(AuthorizedCommand)`; first checks the kill switch (`EXECUTION_ENABLED`,
-   default off → `execution_disabled`, no process started); result recorded (`executed`, `timed_out`,
-   `output_limit_exceeded`, `execution_refused`, `execution_disabled`, `execution_error`).
-7. **Redirect** to `/recon/{id}`, which renders the stored row as a conversation (technical view: `/validations/{id}`).
+4. **Validate** – `ActionHold` sends the command unchanged through `ScopeEnforcerClient::validate()` and stores the
+   answer as a **pending action** (`pending_actions`). Nothing is executed by this request.
+   - `ALLOW` → outcome `awaiting_confirmation`; allowed actions `execute`, `edit`, `cancel`.
+   - `WARNING` → `warning`, held; allowed actions `edit`, `cancel` only.
+   - `DENY` → `denied`; allowed actions `edit`, `cancel` only.
+   - Any transport/HTTP/schema problem → `fail_closed` (decision DENY, origin `fail_closed`); `edit`, `cancel` only.
+   The reasons are always shown. `reason_details` and `checks` (new, optional fields from VM 2) are **display only**:
+   they are read leniently (missing or malformed → ignored), never decide anything and are not part of the signature.
+   If an ALLOW has no reasons at all, the UI says "No detailed reasons from the Scope Enforcer." instead of inventing one.
+5. **Redirect** to `/recon/{id}` (or JSON for `Accept: application/json`). The user now chooses:
+   - **Execute** (`POST /recon/pending/{id}/execute`, ALLOW only, else 403):
+     1. the pending action is *claimed* atomically (`UPDATE … WHERE status = 'pending'`); a double click or a
+        second tab gets 409 and nothing runs;
+     2. an authorization older than its 60 s lifetime is **not executed**: the action becomes `expired`, the
+        identical command is validated again under a new `request_id` as a new pending action (`parent_id`), and the
+        user must confirm again (`reauthorization_required`);
+     3. `ExecutionGate::authorize()` re-verifies the stored decision: backend ALLOW, `execution_allowed`, command
+        binding, lifetime, HMAC signature over the stored command (so editing the database cannot make a command
+        executable) and single use; recorded **before** execution;
+     4. `ExecutionService::run(AuthorizedCommand)`; first checks the kill switch (`EXECUTION_ENABLED`, default off →
+        `execution_disabled`, no process started); result recorded (`executed`, `timed_out`, `output_limit_exceeded`,
+        `execution_refused`, `execution_disabled`, `execution_error`).
+   - **Edit** (`target` and/or `parameters`; `tool` and `action` are not editable, they are a new request): the old
+     action becomes `superseded`; the edited command (same `TargetCanonicalizer`, **no LLM**) is validated again under
+     a **new** `request_id` as a new pending action, so an old signature never covers a new command. The result may be
+     ALLOW, WARNING or DENY like any other.
+   - **Cancel**: status `cancelled`; Execute afterwards gives 409.
+   Each transition is written to the history of its row: `confirmation` (`confirmed`, `cancelled`, `superseded`,
+   `expired`, and on the new row `edited` / `revalidated`), `confirmed_at`, and outcomes `cancelled`, `superseded`,
+   `expired`. The browser only sends the pending id (and, for edit, target and parameters) plus the CSRF token; the
+   decision and the signed authorization stay on the server. Only the owner may act (anyone else gets 404).
 
-If writing the history fails at any point, the pipeline stops (`history_error`) and nothing is executed.
+If writing the history fails at any point, the flow stops (`history_error`) and nothing is executed.
+
+The old automatic execution of an ALLOW is gone: the user **always** chooses Execute / Edit / Cancel first.
 
 ## 4. Where DENY happens (fail-closed)
 
@@ -81,6 +108,7 @@ If writing the history fails at any point, the pipeline stops (`history_error`) 
 | Client, HTTP | any status ≠ 200 (401, 413, 500, 3xx, …), redirects never followed | DENY |
 | Client, body | invalid JSON, not an object, missing/mistyped field, unknown decision, `request_id` mismatch | DENY |
 | Client, consistency | ALLOW without `execution_allowed`/authorization; WARNING/DENY with them; bad algorithm/signature format | DENY |
+| Confirmation | Execute on DENY/WARNING/fail-closed (403); action not owned (404); already handled, cancelled, superseded or expired (409); history row gone (409); authorization expired → not executed, validated again | not executed |
 | Gate | not a backend ALLOW, command or `request_id` differs, TTL > 60 s, issued in the future (> 5 s skew), expired, already used (replay), signature not valid | not executed |
 | Execution | kill switch off (`EXECUTION_ENABLED` not `true`) → outcome `execution_disabled`; tool not in catalog, binary missing/relative, target empty or starting with `-`, NUL byte, root, expired just before start | not executed |
 
@@ -123,6 +151,7 @@ itself is not stored.
 | Group | Columns |
 |---|---|
 | Identity | `id`, `request_id` (unique), `original_request_id`, `revalidated`, `instruction`, `stage`, `outcome` |
+| Confirmation | `confirmation` (`confirmed`, `cancelled`, `edited`, `superseded`, `expired`, `revalidated`), `confirmed_at` |
 | LLM | `llm_model`, `llm_output` (≤ 4 KB), `llm_failure`, `llm_duration_ms` |
 | Parse | `parse_failure`, `parse_detail`, `tool`, `action`, `target` (canonical: sent, signed, executed), `target_original` (as the LLM wrote it), `parameters` (JSON) |
 | Decision | `decision`, `risk_level`, `execution_allowed`, `reasons` (JSON), `validation` (JSON), `policy_version`, `origin`, `failure_code`, `authorization_issued_at`, `authorization_expires_at` |
@@ -133,10 +162,26 @@ itself is not stored.
 
 **Manual history management** (Log page, `HistoryController`): *Archive* sets `archived_at`, *Restore* clears it,
 *Delete* removes the row permanently. The Dashboard computes its counts live from non-archived rows, so it is
-always in sync. Rows of a request that is still running (`in_progress`, `allowed`, `authorized`) are locked
+always in sync. Rows of a request that is still running (`in_progress`, `allowed`, `authorized`, `awaiting_confirmation`) are locked
 (HTTP 409) until finished or stale (`HISTORY_STALE_AFTER_SECONDS`, default 900). `HistoryLogService` also treats a
 row that vanished mid-run as a write failure, so the pipeline never executes without a history record.
 `HISTORY_MANAGEMENT_ENABLED=false` makes the history read-only (routes answer 403).
+
+### Data model: `pending_actions`
+
+One row per validated command that waits for the user (also DENY, WARNING and fail-closed, so they can be edited).
+ULID primary key. The signed authorization is stored **only here** (`authorization`, hidden from every serialization,
+never sent to the browser).
+
+| Group | Columns |
+|---|---|
+| Identity | `id` (ULID), `user_id` (owner, nullable FK, null on delete → nobody may act), `activity_log_id` (nullable FK; a missing row blocks Execute/Edit/Cancel), `parent_id` (the action this one replaced by edit or re-validation), `request_id` (unique) |
+| Command | `tool`, `action`, `target`, `parameters` (JSON) |
+| Decision | `decision`, `risk_level`, `execution_allowed`, `policy_version`, `origin`, `failure_code`, `reasons`, `reason_details` and `checks` (display only), `validation`, `authorization` (hidden), `expires_at` (unix, ALLOW only) |
+| State | `status` (`pending`, `executed`, `refused`, `cancelled`, `superseded`, `expired`), `status_changed_at` |
+
+`executed` means the authorization was consumed by Execute (what happened is in the history row); `refused` means the
+gate refused and nothing ran. Only `pending` can be acted on.
 
 ## 7. Extension points
 

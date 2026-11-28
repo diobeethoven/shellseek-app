@@ -283,7 +283,42 @@ final class ScopeEnforcerClient
             $validation,
             $data['policy_version'],
             $authorization,
+            self::displayEntries($data['reason_details'] ?? null, ['code', 'severity', 'field', 'message']),
+            self::displayEntries($data['checks'] ?? null, ['code', 'field', 'message']),
         );
+    }
+
+    /**
+     * reason_details / checks are DISPLAY ONLY. They are read leniently: a
+     * missing field (older backend) gives null, anything malformed is dropped
+     * and never causes fail-closed or influences a decision.
+     *
+     * @param  list<string>  $keys
+     * @return list<array<string, string>>|null
+     */
+    private static function displayEntries(mixed $raw, array $keys): ?array
+    {
+        if (! is_array($raw) || ! array_is_list($raw)) {
+            return null;
+        }
+
+        $entries = [];
+        foreach (array_slice($raw, 0, 50) as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $entry = [];
+            foreach ($keys as $key) {
+                if (is_string($item[$key] ?? null)) {
+                    $entry[$key] = mb_substr($item[$key], 0, 300);
+                }
+            }
+            if (isset($entry['message']) || isset($entry['code'])) {
+                $entries[] = $entry;
+            }
+        }
+
+        return $entries;
     }
 
     private function failClosed(string $requestId, FailureCode $code, ?string $detail = null): ValidationResult

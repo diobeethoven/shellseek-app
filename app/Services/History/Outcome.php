@@ -22,6 +22,10 @@ enum Outcome: string
     case ExecutionRefused = 'execution_refused';
     case ExecutionDisabled = 'execution_disabled';
     case ExecutionError = 'execution_error';
+    case AwaitingConfirmation = 'awaiting_confirmation';
+    case Cancelled = 'cancelled';
+    case Superseded = 'superseded';
+    case Expired = 'expired';
 
     public function label(): string
     {
@@ -41,6 +45,10 @@ enum Outcome: string
             self::ExecutionRefused => 'Execution refused',
             self::ExecutionDisabled => 'Execution disabled',
             self::ExecutionError => 'Execution error',
+            self::AwaitingConfirmation => 'Awaiting confirmation',
+            self::Cancelled => 'Cancelled',
+            self::Superseded => 'Superseded by an edit',
+            self::Expired => 'Authorization expired',
         };
     }
 
@@ -48,20 +56,21 @@ enum Outcome: string
     public function tone(): string
     {
         return match ($this) {
-            self::Executed, self::Allowed, self::Authorized => 'ok',
+            self::Executed, self::Allowed, self::Authorized, self::AwaitingConfirmation => 'ok',
             self::Warning, self::TimedOut, self::OutputLimitExceeded, self::ExecutionDisabled => 'warn',
             self::FailClosed, self::Denied, self::GateRefused, self::ExecutionRefused, self::ExecutionError => 'deny',
-            self::InProgress, self::LlmFailed, self::ParseFailed => 'neutral',
+            self::InProgress, self::LlmFailed, self::ParseFailed, self::Cancelled, self::Superseded, self::Expired => 'neutral',
         };
     }
 
     /**
      * True once the pipeline can no longer write to the row. InProgress,
-     * Allowed (gate pending) and Authorized (execution pending) are still
+     * Allowed (gate pending), Authorized (execution pending) and
+     * AwaitingConfirmation (user has not chosen yet) are still
      * running, so such rows cannot be archived or deleted.
      */
     public function isFinal(): bool
     {
-        return ! in_array($this, [self::InProgress, self::Allowed, self::Authorized], true);
+        return ! in_array($this, [self::InProgress, self::Allowed, self::Authorized, self::AwaitingConfirmation], true);
     }
 }

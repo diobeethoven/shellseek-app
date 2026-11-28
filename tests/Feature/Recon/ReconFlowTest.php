@@ -144,9 +144,9 @@ it('does not execute an ALLOW when the signing secret file is missing', function
     rFake(rLlm(R_CMD), rSe(rBody('ALLOW')));
     $this->runner->shouldNotReceive('run');
 
-    $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])
+    $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])->assertOk()->assertSee('ALLOW');
+    $this->followingRedirects()->post(route('pending.execute', onlyPending()))
         ->assertOk()
-        ->assertSee('ALLOW')
         ->assertSee('signature cannot be verified');
 
     $log = ActivityLog::sole();
@@ -156,20 +156,40 @@ it('does not execute an ALLOW when the signing secret file is missing', function
         ->and($log->execution_status)->toBeNull();
 });
 
-it('executes an authentic ALLOW exactly once with the validated argv', function () {
+it('executes an authentic ALLOW only after Execute, exactly once, with the validated argv', function () {
     rValidSignatures();
     rFake(rLlm(R_CMD), rSe(rBody('ALLOW')));
-    $this->runner->shouldReceive('run')->once()
-        ->withArgs(fn (array $argv) => $argv === ['/usr/bin/nmap', '-sV', '-p', '80,443', '192.168.100.50'])
-        ->andReturn(new ProcessOutcome(0, '80/tcp open http (stub)', '', 321, false, false));
+    $calls = 0;
+    $this->runner->shouldReceive('run')->andReturnUsing(function (array $argv) use (&$calls) {
+        $calls++;
+        expect($argv)->toBe(['/usr/bin/nmap', '-sV', '-p', '80,443', '192.168.100.50']);
 
+        return new ProcessOutcome(0, '80/tcp open http (stub)', '', 321, false, false);
+    });
+
+    // prepare: validated and held, NOT executed
     $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])
+        ->assertOk()
+        ->assertSee('Nothing has been executed')
+        ->assertSee('Execute');
+    expect($calls)->toBe(0)
+        ->and(ActivityLog::sole()->outcome)->toBe('awaiting_confirmation')
+        ->and(ActivityLog::sole()->execution_status)->toBeNull();
+
+    $pending = onlyPending();
+    $this->followingRedirects()->post(route('pending.execute', $pending))
         ->assertOk()
         ->assertSee('Command executed.')
         ->assertSee('80/tcp open http (stub)');
+    expect($calls)->toBe(1);
+
+    // a second click (or a second tab) never runs it again
+    $this->postJson(route('pending.execute', $pending))->assertStatus(409);
+    expect($calls)->toBe(1);
 
     $log = ActivityLog::sole();
     expect($log->outcome)->toBe('executed')
+        ->and($log->confirmation)->toBe('confirmed')
         ->and($log->stdout)->toBe('80/tcp open http (stub)')
         ->and($log->argv)->toBe(['/usr/bin/nmap', '-sV', '-p', '80,443', '192.168.100.50']);
 });
@@ -293,51 +313,69 @@ it('escapes untrusted LLM output in the page', function () {
 
 // ---------------------------------------------------------- re-validation
 
-it('re-validates an expired ALLOW once under a new request id and then executes', function () {
-    rValidSignatures();
-    rFake(rLlm(R_CMD), rSe(
-        rBody('ALLOW', ['authorization' => ['issued_at' => R_NOW - 120, 'expires_at' => R_NOW - 60, 'algorithm' => 'HMAC-SHA256', 'signature' => str_repeat('11', 32)]]),
-        rBody('ALLOW'),
-    ));
-    $this->runner->shouldReceive('run')->once()->andReturn(new ProcessOutcome(0, 'ok', '', 1, false, false));
+const R_EXPIRED_AUTH = ['issued_at' => R_NOW - 120, 'expires_at' => R_NOW - 60, 'algorithm' => 'HMAC-SHA256', 'signature' => '11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'.'11'];
 
-    $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])->assertOk()->assertSee('validated again');
+it('re-validates an expired ALLOW on Execute under a new request id and runs nothing until confirmed again', function () {
+    rValidSignatures();
+    rFake(rLlm(R_CMD), rSe(rBody('ALLOW', ['authorization' => R_EXPIRED_AUTH]), rBody('ALLOW')));
+    $calls = 0;
+    $this->runner->shouldReceive('run')->andReturnUsing(function () use (&$calls) {
+        $calls++;
+
+        return new ProcessOutcome(0, 'ok', '', 1, false, false);
+    });
+
+    $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])->assertOk();
+    $old = onlyPending();
+
+    $this->followingRedirects()->post(route('pending.execute', $old))->assertOk()->assertSee('validated again');
+    expect($calls)->toBe(0);
 
     $sent = rSeRequests();
     expect($sent)->toHaveCount(2)
         ->and($sent[1]->data()['request_id'])->not->toBe($sent[0]->data()['request_id'])
         ->and(array_diff_key($sent[1]->data(), ['request_id' => 1]))->toBe(array_diff_key($sent[0]->data(), ['request_id' => 1]));
 
-    $log = ActivityLog::sole();
-    expect($log->revalidated)->toBeTrue()
-        ->and($log->original_request_id)->toBe($sent[0]->data()['request_id'])
-        ->and($log->request_id)->toBe($sent[1]->data()['request_id'])
-        ->and($log->outcome)->toBe('executed');
+    $new = onlyPending();
+    expect($new->id)->not->toBe($old->id)
+        ->and($new->parent_id)->toBe($old->id)
+        ->and($new->status)->toBe('pending')
+        ->and($old->refresh()->status)->toBe('expired');
+    $this->postJson(route('pending.execute', $old))->assertStatus(409); // the old one is gone for good
+
+    // the user confirms the NEW authorization
+    $this->followingRedirects()->post(route('pending.execute', $new))->assertOk()->assertSee('Command executed.');
+    expect($calls)->toBe(1)
+        ->and(ActivityLog::count())->toBe(2)
+        ->and(ActivityLog::find($old->activity_log_id)->outcome)->toBe('expired')
+        ->and(ActivityLog::find($new->activity_log_id)->confirmation)->toBe('confirmed');
 });
 
-it('re-validates at most once and refuses if the new authorization is expired too', function () {
+it('never executes with an expired authorization: every Execute only re-validates', function () {
     rValidSignatures();
-    $expired = rBody('ALLOW', ['authorization' => ['issued_at' => R_NOW - 120, 'expires_at' => R_NOW - 60, 'algorithm' => 'HMAC-SHA256', 'signature' => str_repeat('11', 32)]]);
+    $expired = rBody('ALLOW', ['authorization' => R_EXPIRED_AUTH]);
     rFake(rLlm(R_CMD), rSe($expired, $expired, $expired));
     $this->runner->shouldNotReceive('run');
 
-    $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])->assertOk()->assertSee('has expired');
+    $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])->assertOk();
+    $this->followingRedirects()->post(route('pending.execute', onlyPending()))->assertOk()->assertSee('validated again');
+    $this->followingRedirects()->post(route('pending.execute', onlyPending()))->assertOk()->assertSee('validated again');
 
-    expect(rSeRequests())->toHaveCount(2)
-        ->and(ActivityLog::sole()->gate_refusal)->toBe('expired');
+    expect(rSeRequests())->toHaveCount(3);
 });
 
-it('stops if the re-validation is no longer ALLOW', function () {
+it('offers no Execute when the re-validation is no longer ALLOW', function () {
     rValidSignatures();
-    rFake(rLlm(R_CMD), rSe(
-        rBody('ALLOW', ['authorization' => ['issued_at' => R_NOW - 120, 'expires_at' => R_NOW - 60, 'algorithm' => 'HMAC-SHA256', 'signature' => str_repeat('11', 32)]]),
-        rBody('DENY'),
-    ));
+    rFake(rLlm(R_CMD), rSe(rBody('ALLOW', ['authorization' => R_EXPIRED_AUTH]), rBody('DENY')));
     $this->runner->shouldNotReceive('run');
 
-    $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])->assertOk()->assertSee('DENY');
+    $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])->assertOk();
+    $this->followingRedirects()->post(route('pending.execute', onlyPending()))->assertOk()->assertSee('DENY');
 
-    expect(ActivityLog::sole()->outcome)->toBe('denied');
+    $new = onlyPending();
+    expect($new->decision)->toBe('DENY')
+        ->and(ActivityLog::find($new->activity_log_id)->outcome)->toBe('denied');
+    $this->postJson(route('pending.execute', $new))->assertForbidden();
 });
 
 // ----------------------------------------------------------------- history
@@ -362,8 +400,10 @@ it('never executes when the gate result cannot be recorded', function () {
     app()->instance(HistoryLogService::class, $history);
     $this->runner->shouldNotReceive('run');
 
-    $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])
-        ->assertOk()
+    $this->followingRedirects()->post('/recon', ['instruction' => R_INSTRUCTION])->assertOk();
+    $this->postJson(route('pending.execute', onlyPending()))
+        ->assertStatus(500)
+        ->assertJsonPath('status', 'history_error')
         ->assertSee('For safety nothing was executed');
 });
 

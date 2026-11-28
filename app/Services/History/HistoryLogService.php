@@ -9,6 +9,7 @@ use App\Services\Execution\ExecutionStatus;
 use App\Services\Execution\GateDecision;
 use App\Services\Llm\LlmResult;
 use App\Services\ScopeEnforcer\Decision;
+use App\Services\ScopeEnforcer\ValidationRequest;
 use App\Services\ScopeEnforcer\ValidationResult;
 use Throwable;
 
@@ -38,6 +39,60 @@ class HistoryLogService
             'stage' => 'llm',
             'outcome' => Outcome::InProgress->value,
         ]);
+    }
+
+    /**
+     * A new row for a follow-up of an earlier row: an edit or a re-validation
+     * after the authorization expired. It has its own request_id and its own
+     * Scope Enforcer decision; the instruction is copied for context.
+     */
+    public function startFollowUp(ActivityLog $parent, string $stage, string $confirmation, ?int $userId): ActivityLog
+    {
+        return $this->write((new ActivityLog)->forceFill(['user_id' => $userId]), [
+            'instruction' => $this->text($parent->instruction, self::MAX_TEXT_BYTES),
+            'stage' => $stage,
+            'outcome' => Outcome::InProgress->value,
+            'confirmation' => $confirmation,
+            'confirmed_at' => now(),
+            'llm_model' => $parent->llm_model,
+        ]);
+    }
+
+    /** The command of a follow-up row (no LLM or parser involved). */
+    public function recordCommand(ActivityLog $log, ValidationRequest $request, string $originalTarget): ActivityLog
+    {
+        return $this->write($log, [
+            'request_id' => $request->requestId,
+            'tool' => $this->text($request->tool, self::MAX_TEXT_BYTES),
+            'action' => $this->text($request->action, self::MAX_TEXT_BYTES),
+            'target' => $this->text($request->target, self::MAX_TEXT_BYTES),
+            'target_original' => $this->text($originalTarget, self::MAX_TEXT_BYTES),
+            'parameters' => $this->masker->maskArray($request->parameters),
+        ]);
+    }
+
+    /** An ALLOW is stored as a pending action; nothing runs until the user confirms. */
+    public function recordAwaitingConfirmation(ActivityLog $log): ActivityLog
+    {
+        return $this->write($log, [
+            'stage' => 'confirm',
+            'outcome' => Outcome::AwaitingConfirmation->value,
+        ]);
+    }
+
+    /**
+     * The user's choice (confirmed | cancelled | superseded | expired). The
+     * outcome is only changed when one is given.
+     */
+    public function recordConfirmation(ActivityLog $log, string $confirmation, ?Outcome $outcome = null): ActivityLog
+    {
+        $attributes = ['confirmation' => $confirmation, 'confirmed_at' => now()];
+        if ($outcome !== null) {
+            $attributes['stage'] = 'confirm';
+            $attributes['outcome'] = $outcome->value;
+        }
+
+        return $this->write($log, $attributes);
     }
 
     public function recordLlm(ActivityLog $log, LlmResult $result): ActivityLog

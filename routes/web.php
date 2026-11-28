@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HistoryController;
+use App\Http\Controllers\PendingActionController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StatusController;
 use App\Http\Controllers\ValidationController;
@@ -37,6 +38,14 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('throttle:10,1')
         ->name('recon.store');
     Route::get('/recon/{log}', [ChatController::class, 'show'])->whereNumber('log')->name('recon.show');
+
+    // Execute / Edit / Cancel on a validated command (state and authorization stay on the server)
+    Route::prefix('/recon/pending/{pending}')->where(['pending' => '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}'])->middleware('throttle:30,1')->group(function () {
+        Route::get('/', [PendingActionController::class, 'show'])->name('pending.show');
+        Route::post('/execute', [PendingActionController::class, 'execute'])->name('pending.execute');
+        Route::post('/edit', [PendingActionController::class, 'edit'])->name('pending.edit');
+        Route::post('/cancel', [PendingActionController::class, 'cancel'])->name('pending.cancel');
+    });
 
     Route::get('/validations', [ValidationController::class, 'index'])->name('validations.index');
     Route::get('/validations/{log}', [ValidationController::class, 'show'])->whereNumber('log')->name('validations.show');

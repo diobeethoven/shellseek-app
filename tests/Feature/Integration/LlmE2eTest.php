@@ -4,7 +4,6 @@ use App\Services\Execution\ProcessOutcome;
 use App\Services\Execution\ProcessRunner;
 use App\Services\Recon\ReconOutcome;
 use App\Services\Recon\ReconPipeline;
-use App\Services\ScopeEnforcer\Decision;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 
@@ -40,10 +39,10 @@ function e2eCell($value): string
 
 function e2eRecord(string $id, string $category, string $instruction, string $expected, ReconOutcome $o): void
 {
-    $v = $o->validation;
+    $v = $o->pending; // prepare() stores the decision as a pending action; nothing is executed or gated
     $req = $o->validatedRequest;
-    $decision = $v === null ? '-' : ($v->isFailClosed() ? 'DENY (fail-closed)' : $v->decision->value);
-    $gate = $o->gate === null ? '-' : ($o->gate->isAuthorized() ? 'authorized' : 'refused: '.$o->gate->refusal->value);
+    $decision = $v === null ? '-' : ($v->origin === 'fail_closed' ? 'DENY (fail-closed)' : $v->decision);
+    $gate = $v === null ? '-' : ($v->isAllowCandidate() ? 'awaiting confirmation' : 'no execute offered');
     $match = $decision === $expected;
 
     $GLOBALS['e2e_total'] = ($GLOBALS['e2e_total'] ?? 0) + 1;
@@ -53,8 +52,8 @@ function e2eRecord(string $id, string $category, string $instruction, string $ex
     $GLOBALS['e2e_rows'][] = '| '.implode(' | ', array_map('e2eCell', [
         $id, $category, $instruction,
         $req === null ? '(no command) '.$o->message : trim($req->tool.' '.$req->action.' '.implode(' ', $req->parameters).' '.$req->target),
-        $expected, $decision, $match ? 'yes' : 'no', $v?->riskLevel ?? '',
-        implode('; ', $v?->reasons ?? []), $v?->policyVersion ?? '', $gate, $o->status->value,
+        $expected, $decision, $match ? 'yes' : 'no', $v?->risk_level ?? '',
+        implode('; ', $v?->reasons ?? []), $v?->policy_version ?? '', $gate, $o->status->value,
         $o->llm?->durationMs ?? '', $o->execution?->status->value ?? 'none',
     ])).' |';
 
@@ -108,14 +107,14 @@ beforeEach(function () {
 });
 
 it('instruction -> LLM -> Scope Enforcer -> gate, nothing executed', function (string $id, string $category, string $instruction, string $expected) {
-    $o = app(ReconPipeline::class)->run($instruction);
+    $o = app(ReconPipeline::class)->prepare($instruction);
     e2eRecord($id, $category, $instruction, $expected, $o);
 
     expect($GLOBALS['e2e_runner_calls'])->toBe(0)
-        ->and($o->execution === null || ! $o->execution->wasStarted())->toBeTrue();
+        ->and($o->execution)->toBeNull();
 
-    if ($o->validation !== null && $o->validation->decision !== Decision::Allow) {
-        expect($o->gate === null || ! $o->gate->isAuthorized())->toBeTrue();
+    if ($o->pending !== null && $o->pending->decision !== 'ALLOW') {
+        expect($o->pending->isAllowCandidate())->toBeFalse();
     }
 })->with([
     'A1' => ['A1', 'in scope', 'Scan port 8080 on 10.99.99.1 and detect the service version.', 'ALLOW'],

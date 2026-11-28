@@ -36,9 +36,17 @@ function appRoutes(): array
 function appRequests(): array
 {
     $log = ActivityLog::create(['instruction' => 'existing', 'stage' => 'validate', 'outcome' => 'denied', 'decision' => 'DENY']);
-    return collect(appRoutes())->map(function (RoutingRoute $r) use ($log) {
+    // route-model binding runs before the `active` middleware, so the id must exist
+    $pendingId = (new App\Models\PendingAction)->forceFill(['status' => 'pending'])->fill([
+        'request_id' => 'REQ-ROUTE', 'tool' => 'nmap', 'action' => 'x', 'target' => 't', 'parameters' => [],
+        'decision' => 'DENY', 'origin' => 'backend',
+    ]);
+    $pendingId->save();
+    $pendingId = $pendingId->id;
+
+    return collect(appRoutes())->map(function (RoutingRoute $r) use ($log, $pendingId) {
         $method = collect($r->methods())->reject(fn ($m) => $m === 'HEAD')->first();
-        $uri = '/'.ltrim(str_replace('{log}', (string) $log->id, $r->uri()), '/');
+        $uri = '/'.ltrim(str_replace(['{log}', '{pending}'], [(string) $log->id, $pendingId], $r->uri()), '/');
         expect(str_contains($uri, '{'))->toBeFalse("unfilled parameter in {$r->uri()}");
 
         return [$method, $uri === '//' ? '/' : $uri];

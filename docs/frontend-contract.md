@@ -1,0 +1,247 @@
+# ShellSeek – frontend contract (confirmation flow)
+
+For whoever builds the Blade/CSS/JS (Aisa). Everything below is implemented and tested
+(`tests/Feature/Recon/ConfirmationFlowTest.php`). The backend never executes anything when a command is created: the
+user always chooses **Execute / Edit / Cancel** first.
+
+## Principles
+
+- The browser only sends the **pending id**, the **CSRF token** and, for Edit, `target` and `parameters`. The decision,
+  the reasons and the signed authorization live on the server; the authorization is never in any response or page.
+- Only the owner of an action can use it. Anyone else gets `404` (also for ids that do not exist).
+- Always read `allowed_actions` to decide which buttons to show; do not derive them from `decision` yourself.
+- `reasons`, `reason_details`, `checks` are for display only. Show `reason_notice` when it is not null (an ALLOW
+  with no reasons at all): the backend gave nothing, nothing is invented.
+- JSON: send `Accept: application/json` (or use `postJson`/`fetch` with that header) and the `X-CSRF-TOKEN` header
+  (or `_token`). Without `Accept: application/json` the routes redirect to `/recon/{log}` with a flash message
+  (this is what the minimal form partial `resources/views/recon/partials/actions.blade.php` uses).
+
+## Routes (all need a signed-in, active account, CSRF for POST)
+
+| Method + path | Body | Purpose |
+|---|---|---|
+| `POST /recon` | `instruction` | **Prepare**: LLM → Scope Enforcer → pending action. Runs nothing. Throttle 10/min |
+| `GET /recon/pending/{pending}` | – | Current state of an action (same JSON shape) |
+| `POST /recon/pending/{pending}/execute` | – | Execute (ALLOW only) |
+| `POST /recon/pending/{pending}/edit` | `target` (string ≤ 253), `parameters` (list of ≤ 20 strings, each ≤ 128) | Validate an edited command again |
+| `POST /recon/pending/{pending}/cancel` | – | Cancel |
+
+`tool` and `action` cannot be edited (sending them gives `422`: a different tool or action is a new request).
+`{pending}` is a ULID. Execute/Edit/Cancel/Show are throttled at 30/min.
+
+## Response shape (every route)
+
+| Field | Meaning |
+|---|---|
+| `status` | Result of this call, see the table below |
+| `message` | Human-readable sentence (English) |
+| `pending_id` | The action to show next (for Edit and expiry this is the **new** action); `null` if no command exists |
+| `pending_status` | `pending`, `executed`, `refused`, `cancelled`, `superseded`, `expired` |
+| `parent_id`, `previous_pending_id` | The action this one replaced (edit / re-validation) |
+| `decision` | `ALLOW`, `WARNING`, `DENY` (fail-closed is `DENY` with `fail_closed: true`) |
+| `risk_level` | `LOW`, `MEDIUM`, `HIGH` or `null` (fail-closed) |
+| `command` | `{tool, action, target, parameters, argv, line}`: `argv` is exactly what would run (binary, parameters, target), `line` is the same on one line for display |
+| `reasons` | Text list from the Scope Enforcer (may mix Indonesian and English) |
+| `reason_details` | `[{code, severity: violation|warning, field, message}]`, empty if the backend does not send it |
+| `checks` | `[{code, field, message}]` checks that passed, empty if not sent |
+| `reason_notice` | Text to show when `reasons`, `reason_details` and `checks` are all empty, else `null` |
+| `expires_at`, `expires_at_unix` | When the authorization stops being valid (ALLOW only, 60 s lifetime), else `null` |
+| `allowed_actions` | Subset of `execute`, `edit`, `cancel`; empty once the action is no longer `pending` |
+| `policy_version` | Backend policy version, `null` on fail-closed |
+| `execution_enabled` | `false` when the kill switch is off: Execute then validates and verifies but starts nothing |
+| `log_id`, `result_url` | History row of this action and its page (`/recon/{log}`) |
+| `result` | After Execute: `{execution_status, exit_code, stdout, stderr, duration_ms, reason}`, else `null` |
+
+Because the authorization lives only 60 seconds, a user who reads for longer will often see `reauthorization_required`
+after pressing Execute. That is normal: show the new action and let them confirm again.
+
+## Statuses and HTTP codes
+
+| Situation | HTTP | `status` |
+|---|---|---|
+| Prepare finished (ALLOW) | 200 | `awaiting_confirmation` |
+| Prepare finished (WARNING / DENY / fail-closed) | 200 | `warning_held` / `denied` / `fail_closed` |
+| LLM or parser failed (no command, no pending action) | 200 | `llm_failed` / `parse_failed` |
+| History could not be written (Prepare without a row, or Execute) | 500 | `history_error` |
+| Execute ran | 200 | `executed` (or `execution_not_completed`: timeout, output limit, kill switch off, refused) |
+| Execute with an expired authorization | 200 | `reauthorization_required` (not executed; `pending_id` is the new action) |
+| Execute on DENY / WARNING / fail-closed | 403 | `execution_not_permitted` |
+| Execute, but the gate refused (bad signature, replay, …) | 409 | `gate_refused` |
+| Already executed / cancelled / superseded / expired (double click) | 409 | `not_pending` |
+| History row of the action is gone | 409 | `history_missing` |
+| Not the owner, unknown id | 404 | – |
+| No CSRF token | 419 | – |
+| Edit input invalid or `tool`/`action` sent | 422 | – (Laravel validation `errors`) |
+| Edit validated | 200 | `edited` |
+| Cancelled | 200 | `cancelled` |
+
+## Examples
+
+### Prepare, ALLOW – `POST /recon` `{"instruction":"whois example.com"}`
+
+```json
+{
+  "status": "awaiting_confirmation",
+  "message": "ALLOW: the command is ready. Nothing has been executed; choose Execute, Edit or Cancel.",
+  "pending_id": "01KDXA3Z8QH6M2V9R4T7YB5WNC",
+  "pending_status": "pending",
+  "parent_id": null,
+  "previous_pending_id": null,
+  "decision": "ALLOW",
+  "risk_level": "LOW",
+  "fail_closed": false,
+  "command": {
+    "tool": "whois", "action": "domain_lookup", "target": "example.com", "parameters": [],
+    "argv": ["/usr/bin/whois", "example.com"], "line": "/usr/bin/whois example.com"
+  },
+  "reasons": [],
+  "reason_details": [],
+  "checks": [{"code": "TOOL_ALLOWED", "field": "tool", "message": "Tool ada dalam daftar yang diizinkan."}],
+  "reason_notice": null,
+  "expires_at": "2026-11-28T10:15:42+00:00",
+  "expires_at_unix": 1795860942,
+  "allowed_actions": ["execute", "edit", "cancel"],
+  "policy_version": "2.0.2",
+  "execution_enabled": true,
+  "log_id": 41,
+  "result_url": "http://127.0.0.1:8000/recon/41",
+  "result": null
+}
+```
+
+### Prepare, WARNING (held) – same shape
+
+```json
+{
+  "status": "warning_held",
+  "message": "WARNING: execution is held. Human approval is not available in this version; the command was not executed.",
+  "pending_id": "01KDXA4B0W3N7C1D5E8F2G6HJK",
+  "pending_status": "pending",
+  "decision": "WARNING",
+  "risk_level": "MEDIUM",
+  "fail_closed": false,
+  "command": {"tool": "nmap", "action": "port_scan", "target": "10.99.99.1", "parameters": ["-p", "1-2000"],
+              "argv": ["/usr/bin/nmap", "-p", "1-2000", "10.99.99.1"], "line": "/usr/bin/nmap -p 1-2000 10.99.99.1"},
+  "reasons": ["Port range needs review"],
+  "reason_details": [{"code": "PORT_RANGE_REVIEW", "severity": "warning", "field": "parameters", "message": "Rentang port perlu ditinjau."}],
+  "checks": [{"code": "TARGET_ALLOWED", "field": "target", "message": "Target sesuai daftar yang diizinkan."}],
+  "reason_notice": null,
+  "expires_at": null, "expires_at_unix": null,
+  "allowed_actions": ["edit", "cancel"],
+  "policy_version": "2.0.2",
+  "...": "(remaining fields as above)"
+}
+```
+
+### Prepare, DENY (also the shape of a fail-closed answer, with `"status":"fail_closed"`, `"fail_closed":true`, `"risk_level":null`, `"policy_version":null`)
+
+```json
+{
+  "status": "denied",
+  "message": "DENY: the Scope Enforcer rejected this command. It was not executed.",
+  "pending_id": "01KDXA4Q5T9X2Y6Z8A1B3C7DEF",
+  "pending_status": "pending",
+  "decision": "DENY",
+  "risk_level": "HIGH",
+  "fail_closed": false,
+  "command": {"tool": "nmap", "action": "port_scan", "target": "8.8.8.8", "parameters": ["-p", "80"],
+              "argv": ["/usr/bin/nmap", "-p", "80", "8.8.8.8"], "line": "/usr/bin/nmap -p 80 8.8.8.8"},
+  "reasons": ["Target not in allowed list"],
+  "reason_details": [{"code": "TARGET_OUT_OF_SCOPE", "severity": "violation", "field": "target", "message": "Target berada di luar daftar target yang diizinkan."}],
+  "checks": [],
+  "reason_notice": null,
+  "expires_at": null, "expires_at_unix": null,
+  "allowed_actions": ["edit", "cancel"],
+  "...": "(remaining fields as above)"
+}
+```
+
+### Execute, success – `POST /recon/pending/{id}/execute` → 200
+
+```json
+{
+  "status": "executed",
+  "message": "Command executed.",
+  "pending_id": "01KDXA3Z8QH6M2V9R4T7YB5WNC",
+  "pending_status": "executed",
+  "decision": "ALLOW",
+  "allowed_actions": [],
+  "execution_enabled": true,
+  "log_id": 41,
+  "result_url": "http://127.0.0.1:8000/recon/41",
+  "result": {"execution_status": "completed", "exit_code": 0, "stdout": "Domain Name: EXAMPLE.COM ...", "stderr": "", "duration_ms": 812, "reason": null},
+  "...": "(command, reasons, checks as above)"
+}
+```
+
+With the kill switch off the answer is `status: "execution_not_completed"`, `message: "Execution is disabled: the command was authorized but not run."`,
+`result.execution_status: "disabled"`.
+
+### Execute on DENY / WARNING → 403
+
+```json
+{"status": "execution_not_permitted", "message": "Only an ALLOW decision can be executed. This action was not executed.",
+ "pending_id": "01KDXA4Q5T9X2Y6Z8A1B3C7DEF", "pending_status": "pending", "decision": "DENY", "allowed_actions": ["edit", "cancel"], "...": "..."}
+```
+
+### Execute twice → 409
+
+```json
+{"status": "not_pending", "message": "This action was already handled (executed). Nothing was executed.",
+ "pending_id": "01KDXA3Z8QH6M2V9R4T7YB5WNC", "pending_status": "executed", "allowed_actions": [], "...": "..."}
+```
+
+### Expired authorization – `POST …/execute` after more than 60 s → 200, nothing executed
+
+```json
+{
+  "status": "reauthorization_required",
+  "message": "The authorization expired, so nothing was executed. The command was validated again (ALLOW); confirm again to continue.",
+  "pending_id": "01KDXA9M2P4R6S8T0V1W3X5YZA",
+  "pending_status": "pending",
+  "parent_id": "01KDXA3Z8QH6M2V9R4T7YB5WNC",
+  "previous_pending_id": "01KDXA3Z8QH6M2V9R4T7YB5WNC",
+  "decision": "ALLOW",
+  "expires_at_unix": 1795861010,
+  "allowed_actions": ["execute", "edit", "cancel"],
+  "result": null,
+  "...": "(the old action is now `expired`; show the new one and let the user confirm again)"
+}
+```
+
+The new decision can also be WARNING or DENY; then `allowed_actions` has no `execute`.
+
+### Edit – `POST …/edit` `{"target":"10.99.99.1","parameters":["-sV","-p","8080"]}` → 200
+
+```json
+{
+  "status": "edited",
+  "message": "Edited command validated again: ALLOW. Nothing was executed.",
+  "pending_id": "01KDXAB7C9D1E3F5G7H9J2K4MN",
+  "pending_status": "pending",
+  "parent_id": "01KDXA4B0W3N7C1D5E8F2G6HJK",
+  "previous_pending_id": "01KDXA4B0W3N7C1D5E8F2G6HJK",
+  "decision": "ALLOW",
+  "command": {"tool": "nmap", "action": "service_detection", "target": "10.99.99.1", "parameters": ["-sV", "-p", "8080"],
+              "argv": ["/usr/bin/nmap", "-sV", "-p", "8080", "10.99.99.1"], "line": "/usr/bin/nmap -sV -p 8080 10.99.99.1"},
+  "allowed_actions": ["execute", "edit", "cancel"],
+  "...": "(the previous action is now `superseded`; the edited command always got a new request_id and a new authorization)"
+}
+```
+
+Edit validation error (`422`): `{"message": "...", "errors": {"parameters": ["The parameters field must have at most 20 items."]}}`.
+
+### Cancel – `POST …/cancel` → 200
+
+```json
+{"status": "cancelled", "message": "Cancelled. Nothing was executed.", "pending_id": "01KDXA3Z8QH6M2V9R4T7YB5WNC",
+ "pending_status": "cancelled", "allowed_actions": [], "result": null, "...": "..."}
+```
+
+## Notes
+
+- A page refresh never repeats anything: `POST /recon` redirects (PRG) to `/recon/{log}`, which renders the stored state;
+  the pending action of that row is shown by `recon/partials/actions.blade.php` (replace it freely, keep the routes).
+- Each Edit and each re-validation creates a **new history row** (`/history`); the old row shows outcome `superseded`
+  or `expired`. Other history rows remain as before.
+- WARNING stays held: no `execute` is ever offered for it in this version.

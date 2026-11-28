@@ -113,7 +113,8 @@ it('sends, verifies and executes the canonical target example.com for Example.CO
         ->withArgs(fn (array $argv) => $argv === ['/usr/bin/whois', 'example.com'])
         ->andReturn(new ProcessOutcome(0, 'Domain Name: EXAMPLE.COM (stub)', '', 12, false, false));
 
-    $this->followingRedirects()->post('/recon', ['instruction' => 'whois Example.COM'])
+    $this->followingRedirects()->post('/recon', ['instruction' => 'whois Example.COM'])->assertOk();
+    $this->followingRedirects()->post(route('pending.execute', onlyPending()))
         ->assertOk()
         ->assertSee('Command executed.')
         ->assertSee('Target as written')
@@ -138,6 +139,7 @@ it('refuses an ALLOW whose signature was made for another target', function (Clo
     $this->runner->shouldNotReceive('run');
 
     $this->followingRedirects()->post('/recon', ['instruction' => 'whois Example.COM'])->assertOk();
+    $this->followingRedirects()->post(route('pending.execute', onlyPending()))->assertOk();
 
     $log = ActivityLog::sole();
     expect($log->decision)->toBe('ALLOW')
@@ -180,6 +182,7 @@ it('never executes WARNING or DENY even with a valid HMAC verifier', function (s
     $this->runner->shouldNotReceive('run');
 
     $this->followingRedirects()->post('/recon', ['instruction' => 'whois Example.COM'])->assertOk();
+    $this->postJson(route('pending.execute', onlyPending()))->assertForbidden();
 
     expect(ActivityLog::sole()->outcome)->toBe($outcome)
         ->and(tcSent()[0]['target'])->toBe('example.com');

@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Services\Recon;
+
+use App\Enums\PendingStatus;
+use App\Models\ActivityLog;
+use App\Models\PendingAction;
+use App\Services\Command\RequestIdGenerator;
+use App\Services\Command\TargetCanonicalizer;
+use App\Services\Execution\ExecutionGate;
+use App\Services\Execution\ExecutionService;
+use App\Services\Execution\ExecutionStatus;
+use App\Services\History\HistoryLogService;
+use App\Services\History\HistoryWriteException;
+use App\Services\History\Outcome;
+use App\Services\ScopeEnforcer\ValidationRequest;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * The user's choice on a pending action: Execute, Edit or Cancel.
+ *
+ * Laravel decides nothing about scope here. Execute needs a stored backend
+ * ALLOW and still goes through the ExecutionGate (signature, expiry, binding,
+ * single use) and the ExecutionService (kill switch). An action is claimed
+ * atomically (pending -> other state) BEFORE anything else happens, so a
+ * double click or a second tab can never run it twice.
+ *
+ * Ownership is checked by the controller.
+ */
+class ConfirmationService
+{
+    public function __construct(
+        private readonly HistoryLogService $history,
+        private readonly ActionHold $hold,
+        private readonly ExecutionGate $gate,
+        private readonly ExecutionService $executor,
+        private readonly RequestIdGenerator $ids,
+        private readonly TargetCanonicalizer $targets,
+    ) {}
+
+    public function execute(PendingAction $pending): ActionResult
+    {
+        try {
+            if (! $pending->isPending()) {
+                return ActionResult::error(409, 'not_pending', 'This action was already handled ('.$pending->status.'). Nothing was executed.', $pending);
+            }
+            if (! $pending->isAllowCandidate()) {
+                return ActionResult::error(403, 'execution_not_permitted', 'Only an ALLOW decision can be executed. This action was not executed.', $pending);
+            }
+            $log = $pending->activityLog;
+            if ($log === null) {
+                return ActionResult::error(409, 'history_missing', 'The history record of this action no longer exists. For safety nothing was executed.', $pending);
+            }
+
+            // An authorization lives 60 s: after that it is never executed, the
+            // command is validated again and the user must confirm again.
+            if ($pending->isExpired()) {
+                return $this->reauthorize($pending, $log);
+            }
+
+            if (! $pending->claim(PendingStatus::Executed)) {
+                return ActionResult::error(409, 'not_pending', 'This action was already handled. Nothing was executed.', $pending->refresh());
+            }
+
+            $this->history->recordConfirmation($log, 'confirmed');
+
+            $request = $pending->toValidationRequest();
+            $gate = $this->gate->authorize($request, $pending->toValidationResult(), $request);
+            $this->history->recordGate($log, $gate);
+            if (! $gate->isAuthorized()) {
+                $pending->markRefused();
+
+                return new ActionResult(409, 'gate_refused', $gate->refusal->message(), 'deny', $pending, $log->refresh());
+            }
+
+            $execution = $this->executor->run($gate->command);
+            $this->history->recordExecution($log, $execution);
+
+            $completed = $execution->status === ExecutionStatus::Completed;
+            $message = match ($execution->status) {
+                ExecutionStatus::Completed => 'Command executed.',
+                ExecutionStatus::TimedOut => 'Command stopped: timeout reached.',
+                ExecutionStatus::OutputLimitExceeded => 'Command stopped: output limit reached.',
+                ExecutionStatus::Disabled => 'Execution is disabled: the command was authorized but not run.',
+                default => (string) ($execution->reason ?? 'Command was not executed.'),
+            };
+
+            return new ActionResult(
+                200, $completed ? ReconStatus::Executed->value : ReconStatus::ExecutionNotCompleted->value,
+                $message, $completed ? 'ok' : 'warn', $pending, $log->refresh(),
+            );
+        } catch (Throwable $e) {
+            return $this->failure($e, $pending);
+        }
+    }
+
+    /**
+     * Change target and/or parameters. tool and action cannot be edited (that
+     * would be a new request). The result is ALWAYS validated again, under a
+     * new request_id, so an old signature can never cover the new command.
+     *
+     * @param  list<string>  $parameters
+     */
+    public function edit(PendingAction $pending, string $target, array $parameters): ActionResult
+    {
+        try {
+            if (! $pending->isPending()) {
+                return ActionResult::error(409, 'not_pending', 'This action was already handled ('.$pending->status.'). It cannot be edited.', $pending);
+            }
+            $log = $pending->activityLog;
+            if ($log === null) {
+                return ActionResult::error(409, 'history_missing', 'The history record of this action no longer exists. For safety nothing was done.', $pending);
+            }
+            if (! $pending->claim(PendingStatus::Superseded)) {
+                return ActionResult::error(409, 'not_pending', 'This action was already handled. It cannot be edited.', $pending->refresh());
+            }
+            $this->history->recordConfirmation($log, 'superseded', Outcome::Superseded);
+
+            $request = new ValidationRequest(
+                $this->ids->generate(), $pending->tool, $pending->action, $this->targets->canonicalize($target), $parameters,
+            );
+            $newLog = $this->history->startFollowUp($log, 'edit', 'edited', $pending->user_id);
+            $this->history->recordCommand($newLog, $request, $target);
+            $new = $this->hold->validateAndHold($newLog, $request, $pending->user_id, $pending);
+
+            return new ActionResult(200, 'edited', 'Edited command validated again: '.$new->decision.'. Nothing was executed.', $this->toneFor($new), $new, $newLog->refresh(), $pending);
+        } catch (Throwable $e) {
+            return $this->failure($e, $pending);
+        }
+    }
+
+    public function cancel(PendingAction $pending): ActionResult
+    {
+        try {
+            if (! $pending->isPending()) {
+                return ActionResult::error(409, 'not_pending', 'This action was already handled ('.$pending->status.'). It cannot be cancelled.', $pending);
+            }
+            $log = $pending->activityLog;
+            if ($log === null) {
+                return ActionResult::error(409, 'history_missing', 'The history record of this action no longer exists. For safety nothing was done.', $pending);
+            }
+            if (! $pending->claim(PendingStatus::Cancelled)) {
+                return ActionResult::error(409, 'not_pending', 'This action was already handled.', $pending->refresh());
+            }
+            $this->history->recordConfirmation($log, 'cancelled', Outcome::Cancelled);
+
+            return new ActionResult(200, 'cancelled', 'Cancelled. Nothing was executed.', 'neutral', $pending, $log->refresh());
+        } catch (Throwable $e) {
+            return $this->failure($e, $pending);
+        }
+    }
+
+    /** Expired authorization: not executed; identical command validated again as a new pending action. */
+    private function reauthorize(PendingAction $pending, ActivityLog $log): ActionResult
+    {
+        if (! $pending->claim(PendingStatus::Expired)) {
+            return ActionResult::error(409, 'not_pending', 'This action was already handled. Nothing was executed.', $pending->refresh());
+        }
+        $this->history->recordConfirmation($log, 'expired', Outcome::Expired);
+
+        $request = new ValidationRequest(
+            $this->ids->generate(), $pending->tool, $pending->action, $pending->target, $pending->parameters ?? [],
+        );
+        $newLog = $this->history->startFollowUp($log, 'revalidate', 'revalidated', $pending->user_id);
+        $this->history->recordCommand($newLog, $request, (string) ($log->target_original ?? $pending->target));
+        $new = $this->hold->validateAndHold($newLog, $request, $pending->user_id, $pending);
+
+        return new ActionResult(
+            200, 'reauthorization_required',
+            'The authorization expired, so nothing was executed. The command was validated again ('.$new->decision.'); confirm again to continue.',
+            'warn', $new, $newLog->refresh(), $pending,
+        );
+    }
+
+    private function toneFor(PendingAction $pending): string
+    {
+        return match ($pending->decision) {
+            'ALLOW' => 'ok',
+            'WARNING' => 'warn',
+            default => 'deny',
+        };
+    }
+
+    private function failure(Throwable $e, PendingAction $pending): ActionResult
+    {
+        if ($e instanceof HistoryWriteException) {
+            return ActionResult::error(500, 'history_error', 'Activity history could not be written. For safety nothing was executed.', $pending);
+        }
+
+        Log::error('recon.confirmation_error', ['exception' => $e::class]);
+
+        return ActionResult::error(500, 'error', 'Unexpected error. Nothing was executed.', $pending);
+    }
+}

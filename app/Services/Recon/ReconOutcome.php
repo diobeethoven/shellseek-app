@@ -2,6 +2,7 @@
 
 namespace App\Services\Recon;
 
+use App\Models\PendingAction;
 use App\Services\Command\ParseResult;
 use App\Services\Execution\ExecutionResult;
 use App\Services\Execution\GateDecision;
@@ -26,5 +27,6 @@ final class ReconOutcome
         public readonly ?GateDecision $gate = null,
         public readonly ?ExecutionResult $execution = null,
         public readonly bool $warningApprovalEnabled = false,
+        public readonly ?PendingAction $pending = null,
     ) {}
 }

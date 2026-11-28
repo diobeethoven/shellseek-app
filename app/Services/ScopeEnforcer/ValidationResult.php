@@ -33,6 +33,9 @@ final class ValidationResult
         public readonly ?Authorization $authorization,
         public readonly string $origin,
         public readonly ?FailureCode $failureCode,
+        /** Display only (never used for a decision); null when the backend did not send it. */
+        public readonly ?array $reasonDetails = null,
+        public readonly ?array $checks = null,
     ) {}
 
     /**
@@ -48,10 +51,13 @@ final class ValidationResult
         array $validation,
         string $policyVersion,
         ?Authorization $authorization,
+        ?array $reasonDetails = null,
+        ?array $checks = null,
     ): self {
         return new self(
             $requestId, $decision, $riskLevel, $executionAllowed, $reasons,
             $validation, $policyVersion, $authorization, self::ORIGIN_BACKEND, null,
+            $reasonDetails, $checks,
         );
     }
 
@@ -96,6 +102,8 @@ final class ValidationResult
             'validation' => $this->validation,
             'policy_version' => $this->policyVersion,
             'authorization' => $this->authorization?->toArray(),
+            'reason_details' => $this->reasonDetails,
+            'checks' => $this->checks,
             'origin' => $this->origin,
             'failure_code' => $this->failureCode?->value,
         ];

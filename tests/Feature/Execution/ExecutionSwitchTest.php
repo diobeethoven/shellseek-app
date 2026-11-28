@@ -153,6 +153,7 @@ it('treats any non-boolean config value as off in the service itself', function 
     $this->runner->shouldNotReceive('run');
 
     $this->followingRedirects()->post('/recon', ['instruction' => 'whois example.com'])->assertOk();
+    $this->followingRedirects()->post(route('pending.execute', onlyPending()))->assertOk();
 
     expect(ActivityLog::sole()->outcome)->toBe('execution_disabled');
 })->with(['string true' => 'true', 'int 1' => 1, 'null' => null, 'false' => false]);
@@ -163,7 +164,8 @@ it('validates, verifies the real signature and authorizes, but never executes wh
     swRecon();
     $this->runner->shouldNotReceive('run');
 
-    $this->followingRedirects()->post('/recon', ['instruction' => 'whois example.com'])
+    $this->followingRedirects()->post('/recon', ['instruction' => 'whois example.com'])->assertOk();
+    $this->followingRedirects()->post(route('pending.execute', onlyPending()))
         ->assertOk()
         ->assertSee('Execution is disabled: the command was authorized but not run.')
         ->assertSee(ExecutionService::DISABLED_REASON);
@@ -184,6 +186,7 @@ it('still never executes DENY or WARNING when the switch is on', function (strin
     $this->runner->shouldNotReceive('run');
 
     $this->followingRedirects()->post('/recon', ['instruction' => 'whois example.com'])->assertOk();
+    $this->postJson(route('pending.execute', onlyPending()))->assertForbidden(); // Execute is refused for DENY and WARNING
 
     expect(ActivityLog::sole()->outcome)->toBe($outcome);
 })->with([['DENY', 'denied'], ['WARNING', 'warning']]);
@@ -195,7 +198,8 @@ it('executes an authorized command only when the switch is on', function () {
         ->withArgs(fn (array $argv) => $argv === ['/usr/bin/whois', 'example.com'])
         ->andReturn(new App\Services\Execution\ProcessOutcome(0, 'stub', '', 5, false, false));
 
-    $this->followingRedirects()->post('/recon', ['instruction' => 'whois example.com'])->assertOk()->assertSee('Command executed.');
+    $this->followingRedirects()->post('/recon', ['instruction' => 'whois example.com'])->assertOk();
+    $this->followingRedirects()->post(route('pending.execute', onlyPending()))->assertOk()->assertSee('Command executed.');
 
     expect(ActivityLog::sole()->outcome)->toBe('executed');
 });

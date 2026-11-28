@@ -33,6 +33,7 @@
                 @include('partials.command')
                 @include('partials.validation')
                 @include('partials.terminal')
+                @include('recon.partials.actions')
             </article>
         </div>
     </div>

@@ -11,6 +11,7 @@ enum ReconStatus: string
     case Denied = 'denied';
     case WarningHeld = 'warning_held';
     case GateRefused = 'gate_refused';
+    case AwaitingConfirmation = 'awaiting_confirmation';
     case Executed = 'executed';
     case ExecutionNotCompleted = 'execution_not_completed';
     case Error = 'error';
@@ -19,7 +20,7 @@ enum ReconStatus: string
     public function tone(): string
     {
         return match ($this) {
-            self::Executed => 'ok',
+            self::Executed, self::AwaitingConfirmation => 'ok',
             self::WarningHeld, self::ExecutionNotCompleted => 'warn',
             self::FailClosed, self::Denied, self::GateRefused => 'deny',
             self::HistoryError, self::LlmFailed, self::ParseFailed, self::Error => 'neutral',

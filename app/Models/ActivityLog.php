@@ -6,6 +6,7 @@ use App\Services\History\Outcome;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * History of one user request. Written only through HistoryLogService
@@ -32,7 +33,13 @@ class ActivityLog extends Model
             'authorization_issued_at' => 'integer',
             'authorization_expires_at' => 'integer',
             'archived_at' => 'datetime',
+            'confirmed_at' => 'datetime',
         ];
+    }
+
+    public function pendingAction(): HasOne
+    {
+        return $this->hasOne(PendingAction::class);
     }
 
     /** Local account that made the request (null for rows from before login existed). */

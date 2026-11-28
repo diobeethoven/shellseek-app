@@ -26,6 +26,10 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 >   (flag-based, default-deny; whois, dig, nslookup, host, nmap, traceroute) allows the lab address `10.99.99.1` and the
 >   documentation address `192.0.2.1` (TEST-NET-1, RFC 5737, never a real host). Each authorization passes the gate only
 >   once (`replayed`).
+> - **Nothing runs without the user's confirmation** (since 2026-11-28): a validated command is stored as a pending
+>   action and the user always chooses **Execute / Edit / Cancel** (ALLOW), or **Edit / Cancel** (WARNING, DENY, fail-closed).
+>   Execute still goes through the ExecutionGate and the kill switch; an authorization older than 60 s is never executed but
+>   validated again and must be confirmed again. See [docs/frontend-contract.md](docs/frontend-contract.md).
 > - **WARNING is always held** and never executed.
 > - Stage 10A (real VM 2, no execution) passed under policy 1.0, 1.0.1 and 2.0.x (29/29 scenarios as expected under
 >   2.0.x, [stage-10a-v2-results.md](docs/integration/stage-10a-v2-results.md)). Stage 10B (real execution, replay,
@@ -52,8 +56,13 @@ instruction ─▶ LLM (127.0.0.1:11434) ─▶ structure check ─▶ canonical
             ALLOW                     WARNING              DENY        unreachable / timeout / 401 /
               │                     held, shown        reasons shown   413 / 500 / bad JSON / bad schema
               ▼                                                          => treated as DENY
-     ExecutionGate: signature, expiry (≤ 60 s), exact command match
-              │   expired? -> re-validate once with a new request_id
+     pending action stored on the server (decision, reasons, signed authorization) -- nothing has run yet
+              │
+              ▼   the user chooses
+     Execute (ALLOW only) / Edit (target, parameters -> validated again, new request_id) / Cancel
+              │   Execute: authorization older than 60 s? -> not executed, validated again, confirm again
+              ▼
+     ExecutionGate: signature, expiry (≤ 60 s), exact command match, single use
               ▼
      ExecutionService: argv array, no shell, timeout, 1 MB output cap
 ```
@@ -212,6 +221,9 @@ reproducibility on this machine, not behaviour of other models. At temperature 0
 
 - **Default-deny, fail-closed** at every step. Anything other than *HTTP 200 + ALLOW +
   `execution_allowed: true` + valid authorization* is DENY.
+- **User confirmation**: nothing is executed by the request that created the command. Execute needs a stored ALLOW,
+  is claimed atomically (a double click runs once), is owner-only and CSRF-protected; DENY, WARNING and fail-closed
+  can only be edited or cancelled. The signed authorization never leaves the server.
 - **Execution** requires a backend ALLOW whose HMAC-SHA256 authorization is valid, unexpired (≤ 60 s) and
   bound to the identical `tool`, `action`, `target` and `parameters`.
 - **One target string**: the target is canonicalized once (as the backend normalizes it), so the target

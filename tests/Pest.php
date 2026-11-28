@@ -64,3 +64,12 @@ function removeSigningSecret(?string $dir): void
         @rmdir($dir);
     }
 }
+
+/**
+ * The pending action created by the last POST /recon (prepare). Nothing has
+ * been executed at that point; the user still has to choose Execute.
+ */
+function onlyPending(): App\Models\PendingAction
+{
+    return App\Models\PendingAction::query()->latest('created_at')->latest('id')->firstOrFail();
+}

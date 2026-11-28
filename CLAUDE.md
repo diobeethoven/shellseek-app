@@ -122,7 +122,8 @@ Laravel 12, Blade + plain CSS/JS (no SPA, no external CDN), MVC + service layer,
 
 | Component | Responsibility |
 |---|---|
-| `ChatController` | Flow from user input to result |
+| `ChatController` | Prepare: user input to validated, pending command |
+| `ConfirmationService` / `PendingActionController` | Execute / Edit / Cancel on a pending action (owner only, atomic claim, gate before execution) |
 | `LlmService` | Talk to Ollama (127.0.0.1:11434), request structured JSON |
 | `CommandParsingService` | LLM output -> backend request shape; Laravel creates `request_id`, `requested_by = laravel-app` |
 | `ScopeEnforcerClient` | HTTP client to VM 2; timeouts, limited retry, every failure = DENY |
@@ -131,11 +132,18 @@ Laravel 12, Blade + plain CSS/JS (no SPA, no external CDN), MVC + service layer,
 | `HistoryLogService` | Record request, decision, result; secrets masked |
 
 Flow: (`auth` + `active` middleware; guests/inactive users never reach the pipeline) -> instruction -> LLM JSON `{"tool","action","target","parameters":[...]}` -> validate structure only
-(never "fix" it to pass; unknown tools are still sent so the backend DENYs them) -> Scope Enforcer ->
-- ALLOW -> ExecutionGate -> ExecutionService -> show result. If > 60 s since issue, re-validate first.
-- WARNING -> held, show reasoning. Not executed (backend issues no authorization for WARNING). Keep an
+(never "fix" it to pass; unknown tools are still sent so the backend DENYs them) -> Scope Enforcer -> **pending action**
+(stored on the server, `pending_actions`; nothing runs yet). Since 2026-11-28 the user ALWAYS chooses (design approved by
+Dio and the supervisor), there is no automatic execution:
+- ALLOW -> Execute / Edit / Cancel. Execute -> atomic claim -> ExecutionGate -> ExecutionService -> show result. If the
+  authorization is > 60 s old: NOT executed; validated again as a new pending action; the user confirms again.
+- WARNING -> reasons shown, held, only Edit / Cancel. Not executed (backend issues no authorization for WARNING). Keep an
   extension point for human approval, **disabled**.
-- DENY -> not executed, show reasons.
+- DENY (and fail-closed) -> reasons shown, only Edit / Cancel (Edit = validate again).
+- Edit changes only `target` and `parameters` (never `tool`/`action`), no LLM, always validated again with a NEW
+  `request_id`; the old action becomes `superseded`. The signed authorization and the pending state stay on the server;
+  the browser sends only the pending id + CSRF token; only the owner may act (others: 404). The JSON contract for the UI
+  (Aisa builds the Blade/CSS/JS) is `docs/frontend-contract.md`. `reason_details` / `checks` from VM 2 are display only.
 Everything is logged. Communication failures (VM 2 down, timeout, bad JSON, 401/413/500, bad signature) = DENY.
 
 UI: dark navy/charcoal security-dashboard theme, responsive. Menu: Dashboard, Reconnaissance,
@@ -147,8 +155,8 @@ unreachable show clearly that it is "treated as DENY".
 ## 7. Security rules (always)
 
 - Default-deny and fail-closed everywhere. Never add a path that bypasses the Scope Enforcer or ExecutionGate.
-- Execute only if ALLOW + `execution_allowed` true + valid signature + not expired + command identical
-  (tool, action, target, parameters).
+- Execute only if the user chose Execute on a stored ALLOW + `execution_allowed` true + valid signature + not expired +
+  not used + command identical (tool, action, target, parameters).
 - No shell: no `exec`, `shell_exec`, `system`, `passthru`, `popen`, `proc_open`, backticks, or free-form
   command strings. Symfony Process with an argument array only (enforced by `tests/Unit/ArchTest.php`).
 - Secrets are read only from files configured in `config/scope_enforcer.php`:
@@ -353,6 +361,14 @@ changed) · 11 English README.
   (`partials/terminal.blade.php`); LLM prompt rule "never write a placeholder such as <target>" (the model now returns `""`, 3/3 checks);
   `phpunit.xml` forces `EXECUTION_ENABLED=false` so the suite no longer depends on the operator's `.env` (Dio may set it to `true` for
   approved UI runs; the app reads `.env` per request, no config cache).
+
+- [x] Phase 1 — user confirmation (2026-11-28): `POST /recon` only prepares (`ReconPipeline::prepare`, no execution);
+  `pending_actions` (ULID, owner, decision, stored authorization hidden, status `pending|executed|refused|cancelled|superseded|expired`,
+  `parent_id`) + `activity_logs.confirmation/confirmed_at`; `ConfirmationService` execute/edit/cancel behind
+  `POST /recon/pending/{pending}/{execute|edit|cancel}` (404 not owner, 403 DENY/WARNING execute, 409 already handled, 419 no CSRF,
+  422 bad edit; expired -> 200 `reauthorization_required` + new pending). `ValidationResult` reads optional `reason_details`/`checks`
+  leniently (display only). Minimal form partial `recon/partials/actions.blade.php`; contract in `docs/frontend-contract.md`.
+  Existing tests that assumed auto-execution now press Execute; the kill switch and gate are unchanged. Not done: WARNING approval.
 
 Remaining: human approval of WARNING (decided not to implement: research limitation, option B); a whois
 scenario (needs the approved domain in the policy); thesis chapters.
