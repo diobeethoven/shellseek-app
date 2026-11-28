@@ -46,6 +46,69 @@
         });
     });
 
+    // ------------------------------------------------------------ confirmation card
+    document.documentElement.classList.add('js');
+    document.querySelectorAll('[data-confirm-card]').forEach(function (card) {
+        var panel = card.querySelector('[data-edit-panel]');
+        var toggles = card.querySelectorAll('[data-edit-toggle]');
+        var execute = card.querySelector('[data-execute]');
+
+        function setEdit(open) {
+            if (!panel) { return; }
+            panel.classList.toggle('is-open', open);
+            card.querySelectorAll('[data-edit-toggle][aria-expanded]').forEach(function (t) {
+                t.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+            if (open) {
+                var first = panel.querySelector('input, textarea');
+                if (first) { first.focus(); }
+                panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }
+        toggles.forEach(function (t) {
+            t.addEventListener('click', function () { setEdit(!panel.classList.contains('is-open')); });
+        });
+
+        // one click per action: lock the card while the request is in flight
+        card.querySelectorAll('[data-confirm-form]').forEach(function (f) {
+            f.addEventListener('submit', function (e) {
+                if (card.classList.contains('is-busy')) { e.preventDefault(); return; }
+                card.classList.add('is-busy');
+            });
+        });
+
+        card.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && panel && panel.classList.contains('is-open')) { setEdit(false); }
+        });
+        document.addEventListener('keydown', function (e) {
+            var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || ''));
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && execute && !(typing && panel && panel.contains(e.target))) {
+                e.preventDefault();
+                execute.form.requestSubmit();
+            }
+        });
+
+        // approval-window countdown (seconds left are computed by the server, so clock skew does not matter)
+        var timer = card.querySelector('[data-timer]');
+        var left = parseInt(card.getAttribute('data-remaining'), 10);
+        if (timer && !isNaN(left)) {
+            var total = parseInt(card.getAttribute('data-window'), 10) || 60;
+            var bar = timer.querySelector('[data-timer-bar]');
+            var text = timer.querySelector('[data-timer-text]');
+            timer.hidden = false;
+            var tick = function () {
+                bar.style.width = Math.max(0, Math.min(100, (left / total) * 100)) + '%';
+                timer.classList.toggle('is-low', left > 0 && left <= 15);
+                timer.classList.toggle('is-expired', left <= 0);
+                text.textContent = left > 0
+                    ? 'Approval valid for ' + left + ' s'
+                    : 'Approval expired. Execute will validate the command again and ask you to confirm once more.';
+                if (left > 0) { left -= 1; setTimeout(tick, 1000); }
+            };
+            tick();
+        }
+    });
+
     // ------------------------------------------------------------ composer
     var form = document.querySelector('[data-recon-form]');
     if (!form) { return; }

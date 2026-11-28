@@ -1,48 +1,78 @@
-{{-- Minimal functional controls for a pending action (plain POST forms, no JS). Aisa's UI can replace
-     this partial; the JSON contract is in docs/frontend-contract.md. The authorization never reaches the browser. --}}
+{{-- Confirmation card for a pending action. Plain POST forms work without JS; public/js/app.js adds the countdown,
+     inline Edit panel, double-submit guard and keyboard shortcuts. The JSON contract is docs/frontend-contract.md.
+     The signed approval never reaches the browser. --}}
 @if (isset($pending) && $pending)
     @php
         $allowed = app(\App\Services\Recon\ActionPresenter::class)->allowedActions($pending);
         $notice = ($pending->reasons ?? []) === [] && ($pending->reason_details ?? []) === [] && ($pending->checks ?? []) === []
             ? \App\Services\Recon\ActionPresenter::NO_DETAILS_NOTICE : null;
+        $tone = match ($pending->decision) { 'ALLOW' => 'ok', 'WARNING' => 'warn', default => 'deny' };
+        $open = $allowed !== [];
+        $remaining = $pending->expires_at ? max(0, $pending->expires_at - time()) : null;
+        $cmdline = trim($pending->tool.' '.implode(' ', $pending->parameters ?? []).' '.$pending->target);
     @endphp
-    <section class="pending-action" aria-label="Confirmation" data-pending-id="{{ $pending->id }}" data-pending-status="{{ $pending->status }}">
-        <h3>{{ $pending->decision }}@if ($pending->risk_level) · risk {{ $pending->risk_level }}@endif · {{ $pending->status }}</h3>
+    <section class="confirm tone-{{ $tone }}{{ $open ? '' : ' is-closed' }}" aria-label="Confirmation" data-confirm-card
+             data-pending-id="{{ $pending->id }}" data-pending-status="{{ $pending->status }}"
+             @if ($open && $remaining !== null) data-remaining="{{ $remaining }}" data-window="60" @endif>
+        <header class="confirm-head">
+            <span class="confirm-title">
+                @if ($open && $pending->decision === 'ALLOW') Confirm before running
+                @elseif ($open) Not runnable as it stands
+                @else Closed @endif
+            </span>
+            <span class="badge badge-{{ strtolower($pending->decision) }}">{{ $pending->decision }}</span>
+            @if ($pending->risk_level)<span class="risk risk-{{ $pending->risk_level }}">risk {{ $pending->risk_level }}</span>@endif
+            <span class="confirm-status">{{ $pending->status }}</span>
+        </header>
 
-        @foreach ($pending->reason_details ?? [] as $detail)
-            <p class="reason">{{ $detail['severity'] ?? 'reason' }}: {{ $detail['message'] ?? $detail['code'] ?? '' }}</p>
-        @endforeach
-        @foreach ($pending->checks ?? [] as $check)
-            <p class="check">passed: {{ $check['message'] ?? $check['code'] ?? '' }}</p>
-        @endforeach
-        @if ($notice)<p class="muted">{{ $notice }}</p>@endif
+        <pre class="cmdline confirm-cmd"><span class="prompt" aria-hidden="true">$ </span>{{ $cmdline }}</pre>
 
-        @if ($allowed !== [])
-            @if ($pending->expires_at)<p class="muted">Authorization expires at {{ date('H:i:s', $pending->expires_at) }}; after that it is validated again and must be confirmed again.</p>@endif
+        @if (($pending->reason_details ?? []) !== [] || ($pending->checks ?? []) !== [])
+            <ul class="confirm-list">
+                @foreach ($pending->reason_details ?? [] as $detail)
+                    <li class="is-{{ ($detail['severity'] ?? '') === 'warning' ? 'warn' : 'bad' }}"><span aria-hidden="true">{{ ($detail['severity'] ?? '') === 'warning' ? '!' : '×' }}</span> {{ $detail['message'] ?? $detail['code'] ?? '' }}</li>
+                @endforeach
+                @foreach ($pending->checks ?? [] as $check)
+                    <li class="is-good"><span aria-hidden="true">✓</span> {{ $check['message'] ?? $check['code'] ?? '' }}</li>
+                @endforeach
+            </ul>
+        @endif
+        @if ($notice)<p class="muted confirm-note">{{ $notice }}</p>@endif
 
-            @if (in_array('execute', $allowed, true))
-                <form method="POST" action="{{ route('pending.execute', $pending) }}" class="inline-form">
-                    @csrf
-                    <button class="btn btn-sm" type="submit">Execute</button>
-                </form>
+        @if ($open)
+            @if ($remaining !== null)
+                <div class="confirm-timer" data-timer hidden>
+                    <div class="confirm-bar"><i data-timer-bar></i></div>
+                    <span data-timer-text></span>
+                </div>
+                <noscript><p class="muted confirm-note">Approval valid until {{ date('H:i:s', $pending->expires_at) }}; after that the command is validated again and must be confirmed again.</p></noscript>
             @endif
 
-            <details>
-                <summary>Edit</summary>
-                <form method="POST" action="{{ route('pending.edit', $pending) }}">
+            <div class="confirm-actions">
+                @if (in_array('execute', $allowed, true))
+                    <form method="POST" action="{{ route('pending.execute', $pending) }}" data-confirm-form>
+                        @csrf
+                        <button class="btn" type="submit" data-execute>Execute <kbd>⌘↵</kbd></button>
+                    </form>
+                @endif
+                <button class="btn btn-ghost" type="button" data-edit-toggle aria-expanded="false" aria-controls="edit-{{ $pending->id }}">Edit</button>
+                <form method="POST" action="{{ route('pending.cancel', $pending) }}" data-confirm-form>
                     @csrf
-                    <label>Target <input type="text" name="target" maxlength="253" value="{{ $pending->target }}" required></label>
-                    <label>Parameters (one per line)
-                        <textarea name="parameters_text" rows="4">{{ implode("\n", $pending->parameters ?? []) }}</textarea>
-                    </label>
-                    <p class="muted">tool and action cannot be changed. The edited command is validated again by the Scope Enforcer.</p>
-                    <button class="btn btn-ghost btn-sm" type="submit">Validate edited command</button>
+                    <button class="btn btn-ghost btn-danger" type="submit">Cancel</button>
                 </form>
-            </details>
+            </div>
 
-            <form method="POST" action="{{ route('pending.cancel', $pending) }}" class="inline-form">
+            <form method="POST" action="{{ route('pending.edit', $pending) }}" class="confirm-edit" id="edit-{{ $pending->id }}" data-edit-panel data-confirm-form>
                 @csrf
-                <button class="btn btn-ghost btn-sm" type="submit">Cancel</button>
+                <label>Target <input type="text" name="target" maxlength="253" value="{{ $pending->target }}" required spellcheck="false" autocomplete="off"></label>
+                <label>Parameters <span class="faint">(one per line)</span>
+                    <textarea name="parameters_text" rows="{{ max(3, count($pending->parameters ?? []) + 1) }}" spellcheck="false">{{ implode("\n", $pending->parameters ?? []) }}</textarea>
+                </label>
+                <p class="muted confirm-note">Tool and action cannot be changed. The edited command is checked again by the Scope Enforcer.</p>
+                <div class="confirm-actions">
+                    <button class="btn" type="submit">Validate edited command</button>
+                    <button class="btn btn-ghost" type="button" data-edit-toggle>Close <kbd>Esc</kbd></button>
+                </div>
             </form>
         @endif
     </section>
