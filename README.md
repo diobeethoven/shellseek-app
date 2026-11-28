@@ -189,6 +189,7 @@ There is no TLS, which is why the app stays on loopback.
 ./vendor/bin/pest --group=vm2        # opt-in: real requests to VM 2, nothing executed (~7 s)
 SHELLSEEK_VM2_DRY_ALLOW=1 ./vendor/bin/pest --group=vm2   # + verify a real ALLOW signature, not executed
 SHELLSEEK_LLM_E2E=1 ./vendor/bin/pest --group=llm-e2e     # opt-in: real LLM + real VM 2, nothing executed (~3 min)
+SHELLSEEK_VM2_CONFIRM=1 ./vendor/bin/pest --group=vm2-confirm  # opt-in: Execute/Edit/Cancel against the real VM 2, nothing executed (~1 s)
 # stage 10B, REAL execution, only with explicit approval and an approved lab target:
 SHELLSEEK_10B_APPROVED=1 SHELLSEEK_LAB_TARGET=<lab IPv4> ./vendor/bin/pest --group=vm2-exec
 ```

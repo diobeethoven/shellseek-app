@@ -20,6 +20,8 @@
             <group>vm2</group>
             <!-- REAL execution against the approved lab target (stage 10B): explicit approval via environment, see docs/integration/stage-10b-plan.md -->
             <group>vm2-exec</group>
+            <!-- Confirmation flow against the real Scope Enforcer, nothing executed: run explicitly with the group option "vm2-confirm" -->
+            <group>vm2-confirm</group>
         </exclude>
     </groups>
     <source>
