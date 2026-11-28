@@ -160,7 +160,8 @@ Lab: alias `10.99.99.1/32` pada antarmuka *loopback* dengan server web statis di
 (`10.99.99.1:8081`) dan OWASP Juice Shop (`10.99.99.1:3000`) sebagai kontainer Podman *rootless* yang hanya terikat ke
 alias itu. Hanya untuk pengintaian, tanpa eksploitasi. Lab tidak dibuat ulang otomatis setelah *reboot* (alias harus
 dibuat lebih dulu, lalu `podman start dvwa juiceshop`).
-**[ISI]** Spesifikasi VM (RAM, CPU, versi Parrot/Ubuntu/Ollama).
+Spesifikasi VM 1 (Parrot Security 7.4, kernel 7.1.13): 16 vCPU, RAM 15 GiB, PHP 8.4.28, Laravel 12.73.0, Ollama 0.40.6 dan
+nmap 7.95. Spesifikasi VM 2 (Ubuntu 24.04; RAM, CPU, versi Python dan FastAPI): **[ISI]**.
 
 ## 3.9 Antarmuka Pengguna
 
