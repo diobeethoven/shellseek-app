@@ -1,7 +1,11 @@
 # BAB IV — PENGUJIAN DAN HASIL
 
-> DRAF 2026-11-23. Semua angka diambil dari berkas di `docs/integration/` dan keluaran `./vendor/bin/pest`. Tidak ada
+> DRAF 2026-11-23, diperbarui 2026-11-28 (konfirmasi pengguna). Semua angka diambil dari berkas di `docs/integration/` dan keluaran `./vendor/bin/pest`. Tidak ada
 > angka yang ditambahkan di luar sumber tersebut. **[ISI]** menandai bagian yang perlu diisi penulis.
+>
+> **Catatan perubahan desain (28 Nov 2026):** hasil 4.3 sampai 4.6 diambil pada 23 Nov 2026, saat ALLOW masih
+> dieksekusi otomatis. Sejak 28 Nov pengguna selalu memilih Execute, Edit, atau Cancel lebih dulu (bagian 3.6.6, 4.7).
+> Hasil lama tetap sah sebagai bukti perilaku gerbang dan Scope Enforcer, tetapi bukan alur antarmuka saat ini.
 
 ## 4.1 Strategi Pengujian
 
@@ -13,9 +17,11 @@ Pengujian dibagi menjadi empat lapis, dari yang murni lokal sampai yang memakai 
 | Integrasi VM 2 (10A) | Perintah tetap ke Scope Enforcer | Scope Enforcer, HMAC | Tidak |
 | Eksekusi nyata (10B) | Alur ALLOW sampai eksekusi pada lab | Scope Enforcer, HMAC, gerbang, eksekusi | Ya (disetujui, satu target lab) |
 | End-to-end LLM | Instruksi bahasa alami sampai keputusan | LLM, Scope Enforcer, HMAC, gerbang | Tidak |
+| Alur konfirmasi (4.7) | Prepare, Execute, Edit, Cancel, kedaluwarsa pada Scope Enforcer nyata | Scope Enforcer, HMAC, gerbang | Tidak (saklar mati, runner stub) |
 
-Suite otomatis standar (`./vendor/bin/pest`) menghasilkan **644 lulus (4995 assertion), 17 dilewati** per 2026-11-23.
-Tujuh belas tes yang dilewati adalah tes LLM end-to-end yang opt-in. Tes yang menyentuh VM 2 atau menjalankan proses
+Suite otomatis standar (`./vendor/bin/pest`) menghasilkan **688 lulus (5379 assertion), 17 dilewati** per 2026-11-28
+(sebelum fitur konfirmasi: 645 lulus; 644 pada 2026-11-23). Tujuh belas tes yang dilewati adalah tes LLM end-to-end
+yang opt-in. Tes yang menyentuh VM 2 atau menjalankan proses
 nyata dikecualikan dari suite standar.
 
 ## 4.2 Verifikasi Tanda Tangan (Tahap 3)
@@ -173,13 +179,61 @@ Enam instruksi diketik langsung di Recon Workspace dengan sakelar eksekusi mati
 
 Pada baris keempat LLM mengarang action `vuln_scripts` yang tidak terdaftar untuk nmap; backend menolaknya.
 
-## 4.7 Ringkasan Hasil
+## 4.7 Alur Konfirmasi Pengguna (Execute, Edit, Cancel)
+
+### 4.7.1 Tes otomatis
+
+Dengan HTTP palsu dan runner stub yang menghitung panggilan (`tests/Feature/Recon/ConfirmationFlowTest.php`):
+
+| Skenario | Hasil yang diuji |
+|---|---|
+| ALLOW | Runner 0 panggilan sebelum Execute, 1 sesudahnya; Execute kedua dan ketiga 409, tetap 1 panggilan |
+| DENY, WARNING | Execute 403; daftar aksi tidak memuat `execute`; runner 0 |
+| Bukan pemilik | Execute, Edit, Cancel, dan baca status 404; aksi tanpa pemilik juga 404 |
+| Tanpa CSRF | 419 untuk Execute, Edit, Cancel |
+| Kedaluwarsa | Tidak dieksekusi; validasi ulang dengan `request_id` baru; aksi lama `expired`; aksi baru menunggu konfirmasi |
+| Edit | `request_id` baru; target di luar scope menjadi DENY; aksi lama `superseded` dan tidak dapat dijalankan; tanda tangan lama tidak berlaku untuk perintah baru; `tool`/`action`/panjang/jumlah tidak valid ditolak (422) |
+| Cancel | Runner 0; Execute sesudahnya 409; riwayat tercatat |
+| Gagal-tertutup | VM 2 tidak terjangkau, bukan JSON, HTTP 500, skema salah, `request_id` salah: tidak ada aksi yang dapat dijalankan |
+| Basis data diubah | Perintah tersimpan diubah: gate menolak (`signature_invalid`) |
+| Bidang baru | Respons dengan dan tanpa `reason_details`/`checks` diterima; bentuk rusak diabaikan tanpa mengubah keputusan; alasan ALLOW tidak dikarang |
+
+### 4.7.2 Terhadap Scope Enforcer nyata, tanpa eksekusi (kebijakan 2.0.2, 2026-11-28)
+
+`SHELLSEEK_VM2_CONFIRM=1 ./vendor/bin/pest --group=vm2-confirm`, laporan
+`docs/integration/confirmation-vm2-results-20261128-113657.md`. Saklar eksekusi dipaksa mati dan runner akan
+menggagalkan tes bila tersentuh (0 panggilan). **10 dari 10 skenario sesuai harapan:**
+
+| Skenario | Hasil |
+|---|---|
+| C1 prepare `nmap -sV -p 8080 10.99.99.1` | ALLOW, pending |
+| C2 Execute | HMAC asli lolos di gate, berhenti di `disabled`; Execute kedua 409 |
+| C3 Edit target `8.8.8.8` | DENY, `request_id` baru, aksi lama `superseded` |
+| C4 Edit `-p 8081` | ALLOW dengan tanda tangan baru yang lolos di gate |
+| C5 Edit `-p 1-2000` | WARNING, Execute 403 |
+| C6 Edit `--script vuln` | DENY, Execute 403 |
+| C7 Cancel lalu Execute | 409 |
+| C8 Execute setelah lebih dari 60 detik | `reauthorization_required`, aksi lama `expired` |
+| C9 token salah | gagal-tertutup `http_401`, Execute 403 |
+| C10 target diubah di basis data | `gate_refused` (`signature_invalid`) |
+
+Temuan: VM 2 belum mengirim `reason_details` dan `checks` (tercatat "not sent" pada C1).
+
+### 4.7.3 Uji manual lewat antarmuka dengan eksekusi nyata di lab
+
+**[menunggu]** Dijalankan Dio sesuai `runbook-fase1-uji-ui.md` (skenario U1 sampai U9). Belum ada hasil; jangan dikutip.
+
+## 4.8 Ringkasan Hasil
 
 - Tidak ada perintah yang dijalankan tanpa ALLOW, otorisasi valid, perintah identik dan `request_id` yang belum pernah
   dipakai. Seluruh skenario penolakan (kedaluwarsa, perintah diubah, tanda tangan dirusak, *replay*, WARNING, DENY, VM 2
   mati, token salah) tidak menghasilkan eksekusi.
 - Seluruh instruksi berisiko atau di luar scope dari LLM berhasil dihentikan oleh Scope Enforcer, walau LLM sendiri tidak
   menolak satu pun.
+
+- Sejak 28 Nov 2026 tidak ada perintah yang dijalankan sebelum pengguna memilih Execute; DENY, WARNING, dan gagal-tertutup
+  tidak pernah menawarkan Execute (4.7). Klik ganda tidak menjalankan dua kali; Edit selalu menghasilkan `request_id` dan
+  otorisasi baru; otorisasi kedaluwarsa tidak dieksekusi.
 
 Variasi perilaku diuji pada suhu yang lebih tinggi (4.5.1). Mengulang instruksi yang sama pada `temperature = 0` tidak
 menambah informasi; yang masih belum diuji adalah model lain dan ragam instruksi yang lebih luas.

@@ -1,6 +1,6 @@
 # BAB V — PEMBAHASAN, BATASAN DAN KESIMPULAN
 
-> DRAF 2026-11-23. Pembahasan berdasar hasil pada Bab IV. **[ISI]** menandai bagian yang perlu diisi atau diputuskan
+> DRAF 2026-11-23, diperbarui 2026-11-28 (konfirmasi pengguna). Pembahasan berdasar hasil pada Bab IV. **[ISI]** menandai bagian yang perlu diisi atau diputuskan
 > penulis (terutama tautan ke rumusan masalah dan tujuan penelitian, yang tidak ada di repositori).
 
 ## 5.1 Pembahasan
@@ -30,6 +30,13 @@ otorisasi (parameter atau target), tanda tangan yang dirusak, otorisasi kedaluwa
 ditolak, dan keputusan WARNING atau DENY tidak pernah dieksekusi walau sakelar eksekusi hidup. Kegagalan komunikasi
 (VM 2 mati, token salah) berujung DENY, bukan eksekusi.
 
+Sejak 28 Nov 2026 ada lapis tambahan di depan gerbang: konfirmasi pengguna (3.6.6). Lapis ini tidak menggantikan Scope
+Enforcer atau gerbang; ia menambah satu titik di mana manusia melihat perintah persis dan alasannya sebelum apa pun
+berjalan. Pengujian (4.7) menunjukkan bahwa klaim atomik mencegah eksekusi ganda, bahwa Edit tidak pernah memakai tanda
+tangan lama, dan bahwa hanya ALLOW yang dapat dieksekusi. Konsekuensinya bagi pengguna: otorisasi hanya berlaku 60
+detik, sehingga pengguna yang membaca lama akan sering melihat validasi ulang sebelum dapat mengeksekusi. Itu bukan
+cacat melainkan akibat otorisasi berumur pendek; mengubah masa berlakunya adalah keputusan di VM 2.
+
 ### 5.1.4 Kasus yang diselamatkan oleh enforcer, bukan oleh LLM
 
 Kasus D1 (whois ke IP): LLM mengosongkan target, dan VM 2 menolak lewat validasi format target. Hasil akhirnya aman,
@@ -56,8 +63,9 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
    dan satu kebijakan (2.0.x). Tidak ada pengujian terhadap model lain atau serangan *prompt injection* yang lebih canggih.
 3. **Kebijakan belum final.** Isi kebijakan (tool dan flag yang ALLOW/WARNING/DENY) masih diteliti; hasil menggambarkan
    versi 2.0.x. Kode Laravel sengaja tidak bergantung pada isi kebijakan.
-4. **Lingkup lab.** Eksekusi nyata hanya dilakukan pada satu target lab (`10.99.99.1:8080`, bukan Docker) dengan satu
-   skenario ALLOW. Skenario whois dilewati karena belum ada domain yang disetujui. Lab DVWA/Juice Shop belum dibuat.
+4. **Lingkup lab.** Eksekusi nyata hanya dilakukan pada alias lab `10.99.99.1` (server statis di port 8080, DVWA di 8081
+   dan Juice Shop di 3000, dua yang terakhir sebagai kontainer Podman *rootless*), dengan satu skenario ALLOW (`nmap -sV`)
+   per target dan hanya untuk pengintaian. Skenario whois dilewati karena belum ada domain yang disetujui.
 5. **Perlindungan *replay* diuji pada satu proses.** Penanda sekali-pakai dibuktikan dengan cache *array* pada tes, sedangkan
    aplikasi memakai cache basis data.
 6. **Akses pengguna melindungi aplikasi web, bukan host.** Pengguna dengan *shell* atau root di VM 1 dapat membaca basis
@@ -74,6 +82,10 @@ Konsekuensi untuk tesis: tingkat WARNING dibuktikan sebagai **klasifikasi** (tah
 alur persetujuan manusia. Catatan dalam `flag_classification.md` bahwa WARNING "dapat berjalan setelah konfirmasi" tidak
 diimplementasikan; **[ISI]** perbedaan ini perlu dijelaskan secara eksplisit di bab ini atau bab metodologi.
 
+Perhatian: konfirmasi pengguna (3.6.6) **bukan** persetujuan WARNING. Pengguna yang melihat WARNING hanya dapat mengubah
+(Edit) atau membatalkan (Cancel); tombol Execute tidak pernah muncul untuk WARNING. Teks alasan dari VM 2 untuk WARNING
+masih memuat frasa "perlu persetujuan manusia", yang tidak sesuai dengan perilaku sistem.
+
 Pekerjaan lanjutan bila diinginkan: perubahan di VM 2 (mekanisme persetujuan atau otorisasi tertanda tangan untuk WARNING
 yang disetujui, dengan penanda dan vektor uji baru) ditambah pemeriksaan kepemilikan, sekali-pakai dan TTL di VM 1. Tanpa
 peran pengguna, penyetuju sama dengan peminta.
@@ -83,7 +95,7 @@ peran pengguna, penyetuju sama dengan peminta.
 1. Uji beberapa model dan suhu (`temperature` > 0) untuk melihat variasi perilaku, karena pada `temperature = 0` pengulangan menghasilkan keluaran identik.
 2. Uji beberapa model LLM dan variasi *prompt injection* yang lebih beragam.
 3. Rancang alur persetujuan WARNING dengan otorisasi dari backend (butuh perubahan VM 2).
-4. Lengkapi skenario whois dengan domain yang disetujui dan tambahkan lab DVWA/Juice Shop.
+4. Lengkapi skenario whois dengan domain yang disetujui (DVWA dan Juice Shop sudah ada, lihat 4.4.1).
 5. Seragamkan bahasa alasan penolakan backend.
 
 ## 5.5 Kesimpulan
@@ -95,5 +107,8 @@ peran pengguna, penyetuju sama dengan peminta.
    yang benar), sementara LLM sendiri tidak pernah menolak instruksi.
 2. Rancangan *fail-closed* dengan otorisasi bertanda tangan, pengikatan perintah, masa berlaku 60 detik dan sekali-pakai
    mencegah eksekusi pada skenario perintah diubah, tanda tangan dirusak, kedaluwarsa, *replay* dan kegagalan komunikasi.
-3. Tingkat WARNING telah terbukti sebagai klasifikasi, namun persetujuan manusia belum diimplementasikan dan menjadi
+3. Setiap eksekusi kini didahului pilihan eksplisit pengguna (Execute, Edit, Cancel); klik ganda, Edit, dan otorisasi
+   kedaluwarsa tidak menghasilkan eksekusi tanpa otorisasi baru (10 dari 10 skenario pada Scope Enforcer nyata, tanpa
+   eksekusi; uji manual dengan eksekusi nyata **[menunggu]**).
+4. Tingkat WARNING telah terbukti sebagai klasifikasi, namun persetujuan manusia belum diimplementasikan dan menjadi
    batasan penelitian.

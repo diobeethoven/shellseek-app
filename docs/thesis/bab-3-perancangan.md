@@ -1,6 +1,6 @@
 # BAB III — PERANCANGAN DAN IMPLEMENTASI SISTEM
 
-> DRAF 2026-11-23. Disusun dari `docs/architecture.md`, `CLAUDE.md` dan laporan di `docs/integration/`. Penomoran bab,
+> DRAF 2026-11-23, diperbarui 2026-11-28 (konfirmasi pengguna). Disusun dari `docs/architecture.md`, `CLAUDE.md` dan laporan di `docs/integration/`. Penomoran bab,
 > sitasi dan gaya bahasa perlu disesuaikan dengan template kampus. Bagian bertanda **[ISI]** perlu diisi penulis.
 
 ## 3.1 Gambaran Umum
@@ -63,12 +63,15 @@ Arsitektur MVC dengan lapisan layanan (*service layer*), basis data SQLite, tamp
 4. **Struktur.** `CommandParsingService` hanya menerima objek JSON dengan tepat empat kunci. Tool yang tidak dikenal
    tetap dikirim agar backend yang menolaknya.
 5. **Validasi.** `ScopeEnforcerClient` mengirim perintah ke VM 2 tanpa perubahan.
-6. **Keputusan.**
-   - **ALLOW**: lanjut ke `ExecutionGate`, lalu `ExecutionService`.
-   - **WARNING**: ditahan dan tidak dijalankan (lihat 5.4).
-   - **DENY**: tidak dijalankan, alasan ditampilkan.
-7. **Eksekusi.** Hanya setelah gerbang menyatakan sah. Terdapat sakelar pengaman `EXECUTION_ENABLED` yang bawaannya mati.
-8. **Hasil.** Semua tahap tercatat di riwayat dan ditampilkan ke pengguna.
+6. **Keputusan dan aksi tertunda.** Jawaban VM 2 disimpan di server sebagai *aksi tertunda* (`pending_actions`).
+   Permintaan ini **tidak menjalankan apa pun**. Alasan keputusan selalu ditampilkan.
+   - **ALLOW**: pengguna memilih **Execute**, **Edit**, atau **Cancel**.
+   - **WARNING**: ditahan dan tidak dijalankan (lihat 5.3.1); hanya Edit dan Cancel.
+   - **DENY** dan gagal-tertutup: tidak dapat dijalankan; hanya Edit (validasi ulang) dan Cancel.
+7. **Konfirmasi.** Pengguna selalu memilih lebih dulu (bagian 3.6.6). Tidak ada eksekusi otomatis.
+8. **Eksekusi.** Hanya setelah Execute dipilih dan gerbang menyatakan sah. Terdapat sakelar pengaman
+   `EXECUTION_ENABLED` yang bawaannya mati.
+9. **Hasil.** Semua tahap tercatat di riwayat dan ditampilkan ke pengguna.
 
 ## 3.6 Rancangan Keamanan
 
@@ -90,8 +93,9 @@ byte-per-byte dengan vektor uji backend (`docs/signing/vectors.json`).
 
 Perintah baru dieksekusi bila semuanya terpenuhi: keputusan asli dari backend dan ALLOW; tool, action, target dan
 parameter **identik** dengan yang diperiksa; masa berlaku belum lewat; tanda tangan valid; dan `request_id` belum pernah
-dipakai (perlindungan *replay*, `Cache::add` atomik). Bila otorisasi kedaluwarsa, perintah yang sama divalidasi ulang
-tepat satu kali dengan `request_id` baru.
+dipakai (perlindungan *replay*, `Cache::add` atomik). Bila otorisasi kedaluwarsa saat pengguna menekan Execute, perintah
+**tidak** dijalankan: perintah yang sama divalidasi ulang dengan `request_id` baru sebagai aksi tertunda baru, dan
+pengguna harus mengonfirmasi lagi (bagian 3.6.6).
 
 ### 3.6.4 Eksekusi tanpa shell
 
@@ -105,6 +109,42 @@ Token API dan *signing secret* dibaca hanya dari berkas dengan mode 600 melalui 
 dicetak, dicatat atau di-*commit*. Identitas pengguna aplikasi bersifat lokal (`activity_logs.user_id`) dan tidak pernah
 dikirim ke VM 2; `requested_by` selalu `laravel-app`.
 
+### 3.6.6 Konfirmasi pengguna sebelum eksekusi
+
+Desain ini ditetapkan Dio bersama pembimbing (28 Nov 2026): sebelum eksekusi, pengguna **selalu** memilih Execute, Edit,
+atau Cancel. Alasannya: keluaran LLM tidak tepercaya sehingga pengguna perlu melihat daftar argumen persis yang akan
+dijalankan beserta alasan keputusan; pengguna dapat memperbaiki perintah tanpa meminta LLM mengulang; dan setiap
+perubahan tetap harus melewati Scope Enforcer. Konfirmasi manusia **menambah** kontrol, tidak menggantikan Scope
+Enforcer maupun gerbang.
+
+| Keputusan | Tombol |
+|---|---|
+| ALLOW | Execute, Edit, Cancel |
+| WARNING | Edit, Cancel (eksekusi tetap ditahan) |
+| DENY dan gagal-tertutup | Edit, Cancel |
+
+- **Status di server.** Aksi tertunda (id ULID, pemilik, keputusan, alasan, otorisasi bertanda tangan, masa berlaku,
+  status `pending`, `executed`, `refused`, `cancelled`, `superseded`, `expired`, dan `parent_id`) disimpan di basis data.
+  Browser hanya mengirim id aksi, token CSRF dan, untuk Edit, `target` serta `parameters`. Tanda tangan tidak pernah
+  dikirim ke browser. Hanya pemilik yang dapat bertindak; selain pemilik mendapat 404.
+- **Execute** mengklaim aksi secara atomik (`UPDATE ... WHERE status = 'pending'`), sehingga klik ganda atau dua tab
+  hanya menjalankan satu kali (yang lain 409). Lalu `ExecutionGate` memverifikasi ulang keputusan tersimpan, termasuk
+  tanda tangan HMAC atas perintah tersimpan, sehingga mengubah basis data langsung tidak membuat perintah dapat
+  dieksekusi. Hanya ALLOW yang dapat dijalankan (selain itu 403).
+- **Edit** hanya mengubah `target` dan `parameters`; `tool` dan `action` tidak dapat diubah karena itu permintaan baru.
+  Tanpa LLM, hasil edit selalu divalidasi ulang dengan `request_id` baru, sehingga tanda tangan lama tidak pernah
+  berlaku untuk perintah baru. Aksi lama menjadi `superseded`. Laravel hanya memeriksa struktur (tipe dan batas panjang
+  sesuai kontrak VM 2), bukan scope.
+- **Kedaluwarsa.** Otorisasi berlaku 60 detik. Jika lewat saat Execute, aksi lama menjadi `expired` dan tidak dijalankan;
+  validasi ulang menghasilkan aksi baru yang harus dikonfirmasi lagi.
+- **Cancel** membuat aksi `cancelled`; Execute sesudahnya ditolak (409).
+- Setiap transisi (`confirmed`, `cancelled`, `edited`, `superseded`, `expired`, `revalidated`) tercatat di riwayat.
+- Bidang `reason_details` dan `checks` dari VM 2 hanya untuk tampilan: dibaca longgar, tidak pernah dipakai untuk
+  memutuskan dan bukan bagian tanda tangan. Bila kosong pada ALLOW, antarmuka menyatakan bahwa tidak ada alasan rinci,
+  bukan membuat alasan.
+
+Kontrak JSON untuk antarmuka ada di `docs/frontend-contract.md`.
+
 ## 3.7 Kebijakan Scope Enforcer
 
 Kebijakan aktif adalah versi **2.0.2** (sejak 2026-11-23), berbasis *flag* dan *default-deny*. Enam tool aktif: whois,
@@ -116,12 +156,17 @@ direplikasi di kode Laravel; pengetahuan tool di sisi Laravel hanya berupa katal
 
 ## 3.8 Lingkungan Uji
 
-Lab minimal: alias `10.99.99.1/32` pada antarmuka *loopback* dengan server web statis di port 8080 (bukan Docker).
-**[ISI]** Spesifikasi VM (RAM, CPU, versi Parrot/Ubuntu/Ollama) dan, bila dibuat, lab DVWA/Juice Shop.
+Lab: alias `10.99.99.1/32` pada antarmuka *loopback* dengan server web statis di port 8080 (bukan Docker), serta DVWA
+(`10.99.99.1:8081`) dan OWASP Juice Shop (`10.99.99.1:3000`) sebagai kontainer Podman *rootless* yang hanya terikat ke
+alias itu. Hanya untuk pengintaian, tanpa eksploitasi. Lab tidak dibuat ulang otomatis setelah *reboot* (alias harus
+dibuat lebih dulu, lalu `podman start dvwa juiceshop`).
+**[ISI]** Spesifikasi VM (RAM, CPU, versi Parrot/Ubuntu/Ollama).
 
 ## 3.9 Antarmuka Pengguna
 
 Tampilan *dashboard* gelap, responsif, tanpa CDN eksternal. Menu: Recon Workspace, Dashboard dan Log; halaman Validation
 Results, System Status dan Settings ada di *footer* sidebar. Lencana keputusan: ALLOW hijau, WARNING kuning, DENY merah.
 Bila Scope Enforcer tidak terjangkau, UI menyatakan bahwa kondisi itu "diperlakukan sebagai DENY".
+Setelah validasi, halaman hasil menampilkan tombol Execute, Edit, dan Cancel sesuai keputusan (bagian 3.6.6); tampilan
+fungsional minimalnya akan diganti oleh antarmuka rancangan Aisa.
 **[ISI]** Tangkapan layar (Recon Workspace, Log, detail validasi).
