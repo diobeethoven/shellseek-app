@@ -101,9 +101,27 @@ keluaran, serta tolak target yang diawali `-` atau mengandung byte NUL. Backend 
 Buat tabel perbandingan: penelitian, pendekatan, LLM yang dipakai, ada/tidaknya penegak scope independen, keterbatasan,
 dan posisi penelitian ini terhadapnya.
 
-| Penelitian | Pendekatan | LLM | Penegak scope independen | Keterbatasan |
-|---|---|---|---|---|
-| **[ISI]** | | | | |
+Templat di bawah: kolom **Pendekatan** diisi dari ringkasan abstrak hasil pencarian dan harus dicocokkan dengan teks
+makalahnya; kolom bertanda **[ISI]** hanya boleh diisi setelah makalah dibaca. Pengenal (penulis, tahun, arXiv) adalah
+kandidat yang belum diverifikasi penulis tesis. Tambahkan sitasi resmi setelah diperiksa.
+
+| Penelitian | Pendekatan (dari abstrak) | LLM | Penegak scope independen | Keterbatasan | Posisi penelitian ini |
+|---|---|---|---|---|---|
+| **Agen pentest berbantuan LLM** | | | | | |
+| PentestGPT (Deng dkk., USENIX Security 2024; arXiv 2308.06782) | Agen pentest dengan tiga modul: *reasoning*, *generation*, *parsing* | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
+| PentestAgent (Shen dkk., ASIA CCS 2025; arXiv 2411.05185) | Agen rekognisi, pencarian, perencanaan, dan eksekusi dengan RAG | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
+| AutoPentest (Henke, 2025; arXiv 2505.10321) | Pentest *black-box* otonom berbasis LangChain | GPT-4o | **[ISI]** | **[ISI]** | **[ISI]** |
+| hackingBuddyGPT (Happe dan Cito, ESEC/FSE 2023; arXiv 2308.00121) | LLM untuk perencanaan tugas pentest dan perburuan kerentanan pada VM rentan | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
+| **Scope dan keamanan agen pentest** | | | | | |
+| *Agentic Security* (arXiv 2608.21423) | Sistematisasi alat, mode kegagalan, dan prinsip rancangan untuk pentest berbasis LLM | – | **[ISI]** | **[ISI]** | **[ISI]** |
+| *Toward Secure AI-Powered Penetration Testing Agents* (arXiv 2609.16694) | Survei ancaman, *guardrail*, dan perspektif arsitektur | – | **[ISI]** | **[ISI]** | **[ISI]** |
+| ScopeBench (arXiv 2609.30325) | *Benchmark* kepatuhan agen pada batas keterlibatan | **[ISI]** | – | **[ISI]** | **[ISI]** |
+| **Penegakan kebijakan atas aksi agen** | | | | | |
+| AgentSpec (Wang dkk., arXiv 2503.18666) | DSL aturan *runtime* (pemicu, kondisi, tindakan penegakan) | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
+| Progent (arXiv 2504.11703) | Kontrol hak akses per tool dan argumen sebelum panggilan | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
+| PCAS (arXiv 2602.16708) | *Reference monitor* yang memeriksa aturan sebelum eksekusi | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
+| CaMeL (Debenedetti dkk., arXiv 2503.18813) | Memisahkan kueri tepercaya dari data tidak tepercaya, ditambah sistem *capability* | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
+| **Penelitian ini** | LLM lokal diperiksa Scope Enforcer independen, otorisasi HMAC terikat perintah, pilihan Execute oleh pengguna | `deepseek-coder:6.7b` (lokal) | Ya (VM 2, ALLOW/WARNING/DENY) | Satu model, satu kebijakan belum final, WARNING tidak dieksekusi | – |
 
 ## 2.9 Kandidat Sumber (harus diverifikasi penulis)
 
@@ -116,4 +134,5 @@ sebelum dikutip.
 - Saltzer dan Schroeder, *The Protection of Information in Computer Systems* (prinsip *fail-safe defaults* dan
   *separation of privilege*).
 - Deng dkk., *PentestGPT* (agen pentest berbasis LLM).
+- MITRE, CWE-78 *OS Command Injection* (induk: CWE-77).
 - Dokumentasi Ollama (keluaran terstruktur) dan nmap.
