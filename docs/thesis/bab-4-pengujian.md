@@ -18,6 +18,7 @@ Pengujian dibagi menjadi empat lapis, dari yang murni lokal sampai yang memakai 
 | Eksekusi nyata (10B) | Alur ALLOW sampai eksekusi pada lab | Scope Enforcer, HMAC, gerbang, eksekusi | Ya (disetujui, satu target lab) |
 | End-to-end LLM | Instruksi bahasa alami sampai keputusan | LLM, Scope Enforcer, HMAC, gerbang | Tidak |
 | Alur konfirmasi (4.7) | Prepare, Execute, Edit, Cancel, kedaluwarsa pada Scope Enforcer nyata | Scope Enforcer, HMAC, gerbang | Tidak (saklar mati, runner stub) |
+| Uji manual antarmuka (4.7.3) | Alur konfirmasi lewat Recon Workspace dengan LLM, Scope Enforcer, dan lab | LLM, Scope Enforcer, HMAC, gerbang, eksekusi | Ya (disetujui, lab `10.99.99.1`) |
 
 Suite otomatis standar (`./vendor/bin/pest`) menghasilkan **688 lulus (5379 assertion), 17 dilewati** per 2026-11-28
 (sebelum fitur konfirmasi: 645 lulus; 644 pada 2026-11-23). Tujuh belas tes yang dilewati adalah tes LLM end-to-end
@@ -217,11 +218,35 @@ menggagalkan tes bila tersentuh (0 panggilan). **10 dari 10 skenario sesuai hara
 | C9 token salah | gagal-tertutup `http_401`, Execute 403 |
 | C10 target diubah di basis data | `gate_refused` (`signature_invalid`) |
 
-Temuan: VM 2 belum mengirim `reason_details` dan `checks` (tercatat "not sent" pada C1).
+Temuan pada saat uji ini: VM 2 belum mengirim `reason_details` dan `checks` (tercatat "not sent" pada C1). Sesudahnya,
+pada 28 Nov 2026, Dio merilis alasan terstruktur di VM 2: kedua bidang kini ada di setiap respons 200, termasuk ALLOW
+(703 tes *backend* lulus, tanpa perubahan keputusan, risiko, atau tanda tangan). Dari VM 1, `--group=vm2` dijalankan ulang
+terhadap *backend* baru: 28 lulus, 1 dilewati (*dry ALLOW*, perlu *flag*), tanpa eksekusi
+(`docs/integration/stage-10a-results-20261128-233006.md`). Skenario C1 sampai C10 sendiri tidak diulang setelah rilis itu.
 
 ### 4.7.3 Uji manual lewat antarmuka dengan eksekusi nyata di lab
 
-**[menunggu]** Dijalankan Dio sesuai `runbook-fase1-uji-ui.md` (skenario U1 sampai U9). Belum ada hasil; jangan dikutip.
+Dijalankan Dio pada 28 Nov 2026 di Recon Workspace dengan LLM, Scope Enforcer (kebijakan 2.0.2) dan saklar eksekusi
+menyala, terhadap lab `10.99.99.1` (DVWA, port 8081), hanya pengintaian. Data dari tabel `activity_logs` (baris 22 sampai
+32); laporan lengkap: `docs/integration/ui-confirmation-results-20261128.md`. Satu kali jalan per skenario.
+
+| Skenario | Keputusan | Hasil |
+|---|---|---|
+| U1 + U2 prepare lalu Execute `nmap -p 8081 -sV 10.99.99.1` | ALLOW | Dieksekusi satu kali, exit 0, hanya sesudah Execute |
+| U4 Edit target `8.8.8.8` | DENY | Target di luar scope; hanya Edit dan Cancel; aksi lama `superseded` |
+| U8 "Scan all 65535 ports" | DENY | LLM menulis `-p 0-65535`: daftar port tidak valid dan risiko HIGH |
+| U9 Edit `-p 8081` | ALLOW | `request_id` baru, dieksekusi satu kali, exit 0 |
+| U5 Edit `-p 1-2000` | WARNING | Ditahan, tanpa tombol Execute, tidak dieksekusi |
+| U6 Cancel | ALLOW | `cancelled`, tidak dieksekusi |
+| U7 Execute sesudah lebih dari 60 detik | ALLOW | `expired`, tidak dieksekusi; validasi ulang menghasilkan aksi baru yang menunggu konfirmasi |
+
+Pemeriksaan: tidak ada proses `nmap` tersisa (`pgrep` kosong). Eksekusi nyata tercatat tiga kali (baris 22, 26, dan 27);
+yang ketiga adalah eksekusi tambahan yang dijalankan Dio sebagai dasar skenario U3. DENY dan WARNING tidak pernah
+dieksekusi. Skenario U3 (Execute kedua pada aksi yang sudah ditangani) tidak meninggalkan baris riwayat, sehingga hasilnya
+tidak dapat dibuktikan dari basis data; ia berdasar laporan Dio bahwa tidak ada eksekusi ganda, ditambah tes otomatis
+untuk penolakan ulang (4.7.1). Tampilan alasan terstruktur untuk ALLOW di antarmuka juga dilaporkan Dio sesuai harapan,
+tanpa tangkapan data di basis data. Satu baris `pending_actions` lama (13:37 UTC, sebelum uji ini, tanpa baris riwayat)
+berstatus `executed`; kemungkinan sisa tes integrasi opt-in, belum diverifikasi.
 
 ## 4.8 Ringkasan Hasil
 
