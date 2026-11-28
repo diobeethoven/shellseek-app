@@ -141,7 +141,7 @@ it('signs in an active user with a new session id', function () {
     // ... a successful login replaces it (no session fixation)
     $this->withCookie(config('session.cookie'), $fixed)
         ->post('/login', ['username' => 'ANALYST', 'password' => AUTH_PW])
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('recon.index'));
     $this->assertAuthenticatedAs($user);
     expect(session()->getId())->not->toBe($fixed);
 });
@@ -179,7 +179,7 @@ it('throttles login after 5 attempts per username and IP, even with the right pa
 
     // another username from the same IP is not locked out
     activeUser(['username' => 'other']);
-    $this->post('/login', ['username' => 'other', 'password' => AUTH_PW])->assertRedirect(route('dashboard'));
+    $this->post('/login', ['username' => 'other', 'password' => AUTH_PW])->assertRedirect(route('recon.index'));
 });
 
 it('rejects unknown login fields', function () {

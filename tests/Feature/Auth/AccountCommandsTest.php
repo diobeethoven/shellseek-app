@@ -31,13 +31,13 @@ it('activates an account, which can then sign in', function () {
     $this->artisan('shellseek:user-activate', ['username' => 'BOB'])->expectsOutput('"bob" is now active.')->assertSuccessful();
     expect($user->fresh()->is_active)->toBeTrue();
 
-    $this->post('/login', ['username' => 'bob', 'password' => 'lab-test-pass-2026'])->assertRedirect(route('dashboard'));
+    $this->post('/login', ['username' => 'bob', 'password' => 'lab-test-pass-2026'])->assertRedirect(route('recon.index'));
     $this->assertAuthenticatedAs($user->fresh());
 });
 
 it('deactivates an account, which is signed out on its next request', function () {
     User::factory()->create(['username' => 'alice', 'password' => 'lab-test-pass-2026']);
-    $this->post('/login', ['username' => 'alice', 'password' => 'lab-test-pass-2026'])->assertRedirect(route('dashboard'));
+    $this->post('/login', ['username' => 'alice', 'password' => 'lab-test-pass-2026'])->assertRedirect(route('recon.index'));
     $this->get('/status')->assertOk();
 
     $this->artisan('shellseek:user-deactivate', ['username' => 'alice'])->expectsOutput('"alice" is now inactive.')->assertSuccessful();

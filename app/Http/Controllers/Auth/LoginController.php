@@ -30,7 +30,7 @@ class LoginController extends Controller
         Auth::guard('web')->login($user, remember: false);
         $request->session()->regenerate(); // new session id: no session fixation
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(route('recon.index'));
     }
 
     public function destroy(Request $request): RedirectResponse
