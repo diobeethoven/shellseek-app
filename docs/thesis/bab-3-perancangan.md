@@ -161,7 +161,9 @@ Lab: alias `10.99.99.1/32` pada antarmuka *loopback* dengan server web statis di
 alias itu. Hanya untuk pengintaian, tanpa eksploitasi. Lab tidak dibuat ulang otomatis setelah *reboot* (alias harus
 dibuat lebih dulu, lalu `podman start dvwa juiceshop`).
 Spesifikasi VM 1 (Parrot Security 7.4, kernel 7.1.13): 16 vCPU, RAM 15 GiB, PHP 8.4.28, Laravel 12.73.0, Ollama 0.40.6 dan
-nmap 7.95. Spesifikasi VM 2 (Ubuntu 24.04; RAM, CPU, versi Python dan FastAPI): **[ISI]**.
+nmap 7.95. Spesifikasi VM 2 (Scope Enforcer, `192.168.140.20:8000`): Ubuntu 24.04.5 LTS, kernel 6.8.0-149-generic, 2 vCPU, RAM
+1,9 GiB, Python 3.12.3, FastAPI 0.162.5, Pydantic 2.14.3, Uvicorn 0.54.0, Starlette 1.10.0 dan pytest 9.2.0. Versi paket
+diambil pada 2026-11-29 dari *virtualenv* layanan `/opt/scope-enforcer/venv` secara *read-only*.
 
 ## 3.9 Antarmuka Pengguna
 
