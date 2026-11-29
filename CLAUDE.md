@@ -461,3 +461,13 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   change nothing (reads, check-only with the 821 KB `custom-demo.json`, a dry-run); real upload/activate/rollback from the app has NOT been run. Not built: form editor, free comparison of two versions
   (check-only shows the diff against the active one), WARNING approval (phase 4).
 
+- [x] Phase 5 (2026-11-29): form editor, comparison of two versions, batch dry run (admin only, same guards as the other writes). `PolicyEditor` derives a NEW file from a stored version: only numeric limits
+  that already exist (`tools.<tool>.flags.<flag>.numeric|port_list`) can be changed and only TIGHTENED (a max never up, a min never down, WARNING never below ALLOW), tools can only be switched OFF
+  (removed from `runtime.actions`); the document is decoded as objects so `{}` stays `{}`; the result gets a new identity (profile id not starting with `standard-`, version x.y.z, `parent_version`,
+  `created_by` = `shellseek-form`) and is checked (check only) or stored INACTIVE by the Scope Enforcer, which still enforces the schema and the ceiling; Laravel can neither loosen nor activate.
+  `PolicyDiff` (display only, skips the technique catalogue and the labels `sources`/`source`/`reason`/`description`) compares two versions; `compareEvaluate` dry-runs up to 20 commands
+  (`tool action target [parameters]`) on both versions and flags where the decisions differ. Routes `GET /scope-enforcer/profiles/{p}/{v}/derive`, `POST .../derive`, `GET|POST /scope-enforcer/profiles/compare`.
+  Tests `PolicyEditorTest` (25) and `PolicyProfileAdminTest` (58 in total). Verified against the real VM 2 with actions that change nothing: a file derived from the real standard-2 (41 editable rules, 23 tools) was
+  accepted by check-only (`ok`, no ceiling violation, 6 changes), a loosening attempt was refused by the form, standard-1 vs standard-2 gave 12 meaningful changes, and the batch dry run showed `-p 1-500`
+  as WARNING on standard-1 and ALLOW on standard-2. NOT done: phase 4 (WARNING approval; needs a backend endpoint and reverses the 2026-11-23 decision), editing rules other than numbers and tool switches.
+

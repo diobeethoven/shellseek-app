@@ -128,8 +128,8 @@ peran pengguna, penyetuju sama dengan peminta.
    aktivasi, rollback) dan evaluasi dampaknya pada keputusan, serta rancang peran admin yang lebih rinci.
 9. **Alur persetujuan WARNING** dengan otorisasi sekali pakai dari backend yang dievaluasi ulang saat disetujui (butuh perubahan VM 2;
    lihat 5.3.1).
-10. **Editor form dan perbandingan versi** (angka dan saklar tool yang selalu menghasilkan versi baru, dry-run penuh), serta evaluasi
-    kebenaran enforcer dengan label dari sumber independen dan banyak model LLM.
+10. **Perluas editor form** (kini hanya memperketat angka dan mematikan tool) ke aturan lain dengan jaminan yang sama, dan lakukan
+    evaluasi kebenaran enforcer dengan label dari sumber independen dan banyak model LLM.
 11. **Pengguna bersamaan dan kebijakan dinamis** belum diuji; penelitian ini memakai kebijakan statis dan satu pengguna pada satu waktu.
 12. **Rilis format otorisasi dua tahap dengan uji kesiapan.** Penerima menerima kedua format lebih dulu dan lolos uji *dry ALLOW*
     terhadap VM 2 sebelum penerbit mengubah format (4.11).

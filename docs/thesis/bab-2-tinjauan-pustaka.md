@@ -11,8 +11,10 @@ NIST SP 800-115 mendefinisikannya sebagai pengujian keamanan tempat penilai meni
 melewati fitur keamanan aplikasi, sistem, atau jaringan (Scarfone dkk., 2008, bagian 5.2), dan membaginya menjadi empat fase:
 perencanaan, penemuan (*discovery*), serangan, dan pelaporan (bagian 5.2.1). Fase perencanaan menetapkan aturan, persetujuan
 manajemen, dan tujuan pengujian, dan tidak ada pengujian yang dilakukan pada fase itu. Fase penemuan mencakup pengumpulan
-informasi dan pemindaian, termasuk identifikasi port dan layanan, interogasi DNS, dan kueri WHOIS. **[SITASI]** *Penetration
-Testing Execution Standard* (PTES): halaman resminya tidak dapat dimuat saat pemeriksaan, jadi belum dikutip. Tahap awal adalah *reconnaissance*/*footprinting* (mengumpulkan informasi target) dan *scanning* (memetakan
+informasi dan pemindaian, termasuk identifikasi port dan layanan, interogasi DNS, dan kueri WHOIS. *Penetration Testing Execution
+Standard* (PTES) membagi pengujian menjadi tujuh bagian: *pre-engagement interactions*, *intelligence gathering*, *threat modeling*,
+*vulnerability analysis*, *exploitation*, *post exploitation*, dan *reporting*, dan menggambarkan *intelligence gathering* sebagai
+"performing reconnaissance against a target to gather as much information as possible" (PTES, t.t.). Tahap awal adalah *reconnaissance*/*footprinting* (mengumpulkan informasi target) dan *scanning* (memetakan
 port dan layanan). Tahap ini dipilih sebagai lingkup penelitian karena perintahnya terdefinisi baik, hasilnya dapat
 diamati dan tidak melibatkan eksploitasi.
 
@@ -30,11 +32,16 @@ pada 2 triliun token (Guo dkk., 2024). Dalam penelitian ini LLM dipakai sebagai 
 terstruktur `{tool, action, target, parameters}`.
 
 **LLM lokal** dijalankan pada mesin pengguna (di sini melalui Ollama pada `127.0.0.1:11434` dengan model
-`deepseek-coder:6.7b`). Keunggulannya: data instruksi dan target tidak meninggalkan lingkungan lab. Kelemahannya: model
-lebih kecil, kemampuan mengikuti instruksi lebih terbatas. Happe dan Cito (2023) mencatat sisi lain dari LLM lokal: beralih dari
-penyedia *cloud* ke LLM yang berjalan lokal menghilangkan seluruh pemeriksaan etika di sisi server, sehingga pembatasan tidak dapat
-lagi diserahkan pada penyedia model. **[SITASI]** Perbandingan kemampuan dan kerahasiaan LLM lokal dan *cloud* dari sumber yang
-benar-benar dibaca belum ditemukan; klaim ukuran dan kemampuan di atas masih berupa pernyataan penulis.
+`deepseek-coder:6.7b`). Keunggulannya: data instruksi dan target tidak meninggalkan lingkungan lab; Nixon dkk. (2026) menyatakan bahwa model terbuka yang
+dapat dijalankan lokal membuat data sensitif tidak pernah meninggalkan lingkungan lokal, dan Hanke dkk. (2024) menemukan bahwa metode
+adaptasi privat yang melindungi data privat memerlukan LLM terbuka lokal. Kerahasiaan itu bukan otomatis: Ibrahim dkk. (2026)
+menunjukkan pada tumpukan penyaji konsumen (termasuk Ollama) bahwa perintah masukan masih dapat dipulihkan dari memori setelah inferensi
+dan bahwa pembungkus penyaji dapat memperpanjang masa hidupnya, sehingga kerahasiaan bergantung pada seluruh perangkat lunak penyaji.
+Kelemahannya, menurut pengujian penelitian ini (Bab IV), LLM lokal tidak menolak instruksi apa pun dan kadang mengarang action atau
+menghilangkan bagian instruksi; perbandingan kemampuan LLM lokal dan *cloud* secara umum tidak dikutip karena sumber yang dibaca tidak
+membandingkannya secara langsung. Happe dan Cito (2023) mencatat sisi lain dari LLM lokal: beralih dari penyedia *cloud* ke LLM yang
+berjalan lokal menghilangkan seluruh pemeriksaan etika di sisi server, sehingga pembatasan tidak dapat lagi diserahkan pada penyedia
+model.
 
 **Keluaran terstruktur.** Ollama mendukung pembatasan format keluaran dengan skema JSON lewat field `format` (Ollama, t.t.). Skema di sini hanya membatasi
 **bentuk**, bukan isi, sehingga tidak menjamin tool, target atau parameter yang dipilih benar atau aman.
@@ -163,15 +170,29 @@ kampus. Catatan di akhir tiap entri menyebut apa yang belum bisa diverifikasi.
   menyatakan bahwa Ollama Cloud saat itu belum mendukung keluaran terstruktur.
 - OWASP GenAI Security Project (2025). *OWASP Top 10 for LLM Applications 2025* (judul halaman: "2025 Top 10 Risk & Mitigations for LLMs
   and Gen AI Apps"), entri LLM01:2025 Prompt Injection dan LLM06:2025 Excessive Agency. https://genai.owasp.org/llm-top-10/
-- Saltzer, J. H., dan Schroeder, M. D. (1975). *The Protection of Information in Computer Systems*, bagian "Design Principles" (delapan
-  prinsip, termasuk *fail-safe defaults* dan *separation of privilege*). https://web.mit.edu/Saltzer/www/publications/protection/
-  Halaman MIT mencantumkan naskah diterima 11 Oktober 1974 dan direvisi 17 April 1975, tetapi tidak menyebut nama jurnal, volume
-  dan halaman; **[SITASI]** lengkapi dari sumber IEEE (halaman IEEE Xplore tidak dapat dimuat saat pemeriksaan).
+- Hanke, V., Blanchard, T., Boenisch, F., Olatunji, I. E., Backes, M., dan Dziedzic, A. (2024). *Open LLMs are Necessary for Current Private
+  Adaptations and Outperform their Closed Alternatives*. arXiv:2411.05818; halaman arXiv menyebut "Accepted at NeurIPS 2024".
+  https://arxiv.org/abs/2411.05818. Dikutip hanya untuk privasi (metode yang melindungi data privat memerlukan LLM terbuka lokal); kalimat
+  abstraknya tentang kinerja tidak dikutip karena konteksnya tidak jelas dari abstrak saja.
+- Ibrahim, Y. H. Z., Ikram, M., dan Salama, M. K. (2026). *The Illusion of Local Privacy: Confidentiality Boundary Failures in Consumer LLM
+  Serving Systems*. arXiv:2609.18526 (v3, 29 Okt 2026; *preprint* untuk IEEE T-IFS). https://arxiv.org/abs/2609.18526. Abstrak dibaca;
+  makalah tidak membandingkan kemampuan.
+- Nixon, M. dkk. (2026). *Agentic coding without the cloud: evaluating open-weight large language models on longitudinal data preparation
+  tasks*. arXiv:2607.21482 (tujuh penulis; halaman menyebut "accepted at CLS 2026 and RSS 2026"). https://arxiv.org/abs/2607.21482. Abstrak
+  dibaca; tidak membandingkan dengan model *cloud*.
+- PTES. *The Penetration Testing Execution Standard*. Bagian dan definisi dibaca dari salinan https://pentest-standard.readthedocs.io/en/latest/
+  yang menyatakan dirinya *fork* tidak resmi; versi resminya http://pentest-standard.org/ tidak dapat dimuat saat pemeriksaan.
+- Saltzer, J. H., dan Schroeder, M. D. (1975). The Protection of Information in Computer Systems. *Proceedings of the IEEE*, 63(9),
+  1278–1308. doi:10.1109/PROC.1975.9939. Teks dan bagian "Design Principles" (delapan prinsip, termasuk *fail-safe defaults* dan *separation
+  of privilege*) dibaca dari https://web.mit.edu/Saltzer/www/publications/protection/ (naskah diterima 11 Oktober 1974, direvisi 17 April 1975).
+  Jurnal, volume, nomor, halaman, dan DOI diambil dari entri Wikipedia tentang makalah ini (sumber sekunder); halaman IEEE Xplore tidak dapat
+  dimuat, jadi cocokkan sekali lagi dengan IEEE sebelum dikumpulkan.
 - Scarfone, K., Souppaya, M., Cody, A., dan Orebaugh, A. (2008). *Technical Guide to Information Security Testing and Assessment*.
   NIST Special Publication 800-115, September 2008. doi:10.6028/NIST.SP.800-115. Definisi (bagian 5.2) dan empat fase (bagian 5.2.1)
   dibaca dari teks PDF berkas itu sendiri.
 - Vaswani, A. dkk. (2017). *Attention Is All You Need*. arXiv:1706.03762 (8 penulis, diajukan 12 Juni 2017). https://arxiv.org/abs/1706.03762.
   Halaman arXiv tidak menyebut venue.
 
-**Belum terverifikasi dan masih perlu dikerjakan penulis:** (1) PTES (pentest-standard.org tidak dapat dimuat); (2) perbandingan LLM
-lokal dan *cloud* dari sumber yang dibaca (2.2); (3) venue dan halaman Saltzer dan Schroeder; (4) venue PentestGPT.
+**Belum terverifikasi penuh dan masih perlu dikerjakan penulis:** (1) PTES dari situs resminya (yang dibaca adalah salinan *fork*); (2) detail jurnal
+Saltzer dan Schroeder dari IEEE (dari Wikipedia); (3) venue PentestGPT; (4) tidak ada sumber yang membandingkan kemampuan LLM lokal dan *cloud*
+secara langsung, sehingga klaim itu sengaja tidak dikutip.

@@ -22,8 +22,10 @@ sebagai risiko aplikasi berbasis LLM, dan ScopeBench (Caldwell dkk., 2026) melap
 keterlibatan berkisar antara 34,4% dan 86,7% pada delapan model.
 
 Selain itu, penggunaan LLM berbasis *cloud* untuk pentest menimbulkan masalah kerahasiaan, karena instruksi dan informasi
-target dikirim ke pihak ketiga. LLM lokal menghindari hal tersebut, tetapi umumnya berukuran kecil dan kurang patuh pada
-instruksi. Kelemahan ini menegaskan bahwa kontrol atas apa yang boleh dijalankan perlu berada di luar model.
+target dikirim ke pihak ketiga; model terbuka yang dijalankan lokal membuat data sensitif tidak meninggalkan lingkungan lokal (Nixon dkk.,
+2026; Hanke dkk., 2024), walau kerahasiaan itu bergantung juga pada perangkat lunak penyaji model (Ibrahim dkk., 2026). LLM lokal tidak
+menjamin kepatuhan pada instruksi: pada pengujian di sini ia tidak pernah menolak satu pun instruksi (Bab IV). Hal ini menegaskan bahwa
+kontrol atas apa yang boleh dijalankan perlu berada di luar model.
 
 Penelitian ini mengusulkan ***Scope Enforcer***: layanan independen yang memeriksa setiap perintah dari LLM terhadap
 kebijakan yang berlaku (target, tool, action dan parameter), mengambil keputusan **ALLOW, WARNING atau DENY**, dan hanya

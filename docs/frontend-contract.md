@@ -268,6 +268,8 @@ escaped with `{{ }}`.
 | Activate | `GET /scope-enforcer/profiles/{p}/{v}/activate` (confirmation, remembers the active version in the SERVER session), `POST` (reason required) | `profile-activate.blade.php` | admin only |
 | Archive / delete | `POST /scope-enforcer/profiles/{p}/{v}/archive`, `DELETE /scope-enforcer/profiles/{p}/{v}` | (buttons on the list) | admin only; `data-confirm` |
 | Dry run | `GET`/`POST /scope-enforcer/profiles/{p}/{v}/evaluate` | `profile-evaluate.blade.php` | admin only; structured fields; a decision only, no authorization |
+| Form editor | `GET /scope-enforcer/profiles/{p}/{v}/derive`, `POST` (`mode` = `check` or `upload`; `n[key][field]`, `disable[]`) | `profile-derive.blade.php` | admin only; tighten-only limits and tool switches; builds a NEW file |
+| Compare + batch dry run | `GET /scope-enforcer/profiles/compare?a=profile:version&b=profile:version`, `POST /scope-enforcer/profiles/compare` | `profile-compare.blade.php` | admin only; `diff` (display only) and `results` (one decision per version per command) |
 
 The sub-navigation is `scope-enforcer/_nav.blade.php` (`$active` = `status|tools|decisions|profiles`). Shared files touched by this
 tab: `routes/web.php` and the `$nav` array in `layouts/app.blade.php`. The policy version is "the last version seen on a validation

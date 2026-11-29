@@ -20,7 +20,7 @@ Pengujian dibagi menjadi empat lapis, dari yang murni lokal sampai yang memakai 
 | Alur konfirmasi (4.7) | Prepare, Execute, Edit, Cancel, kedaluwarsa pada Scope Enforcer nyata | Scope Enforcer, HMAC, gerbang | Tidak (saklar mati, runner stub) |
 | Uji manual antarmuka (4.7.3) | Alur konfirmasi lewat Recon Workspace dengan LLM, Scope Enforcer, dan lab | LLM, Scope Enforcer, HMAC, gerbang, eksekusi | Ya (disetujui, lab `10.99.99.1`) |
 
-Suite otomatis standar (`./vendor/bin/pest`) menghasilkan **938 lulus (7067 assertion), 39 dilewati** per 2026-11-29
+Suite otomatis standar (`./vendor/bin/pest`) menghasilkan **982 lulus (7337 assertion), 39 dilewati** per 2026-11-29
 (688 lulus pada 2026-11-28; sebelum fitur konfirmasi: 645 lulus; 644 pada 2026-11-23). Tiga puluh sembilan tes yang dilewati
 adalah tes LLM end-to-end yang opt-in (39 instruksi; hasilnya di 4.10). Tes yang menyentuh VM 2 atau menjalankan proses
 nyata dikecualikan dari suite standar.
@@ -272,7 +272,7 @@ berstatus `executed`; kemungkinan sisa tes integrasi opt-in, belum diverifikasi.
 
 ## 4.8 Aksi Lokal, Deteksi Tool, dan Tab Scope Enforcer (Tes Otomatis)
 
-Tes otomatis untuk fitur 2026-11-29 menaikkan suite dari 688 ke 938 lulus tanpa satu pun tes lama dilonggarkan (asersi
+Tes otomatis untuk fitur 2026-11-29 menaikkan suite dari 688 ke 982 lulus tanpa satu pun tes lama dilonggarkan (asersi
 lama yang diperbarui secara sadar: daftar kunci katalog, urutan menu utama, kolom Role pada daftar akun, dan teks README
 tentang peran). Yang dibuktikan, dengan *Http::fake* dan
 *ProcessRunner* tiruan sehingga tidak ada proses nyata:
@@ -320,9 +320,22 @@ tentang peran). Yang dibuktikan, dengan *Http::fake* dan
   500, bukan JSON, berkas token hilang, versi tidak ditemukan) menjadi status berlabel; bila catatan audit lokal tidak dapat ditulis
   tidak ada yang dikirim (503); teks dari VM 2 di-*escape*; dan token serta jalur berkas tidak pernah tampil.
 
+- **Editor form, perbandingan, dan dry-run massal (25 tes unit dan 19 tes alur).** Editor hanya menerima angka yang sama atau lebih ketat
+  (maksimum dinaikkan, minimum diturunkan, WARNING di bawah ALLOW, nilai bukan bilangan, desimal untuk bilangan bulat, negatif, terlalu
+  panjang, kunci aturan tidak dikenal, dan id profil berawalan `standard-` semuanya ditolak tanpa mengirim apa pun); tool hanya dapat
+  dimatikan bila aktif dan tidak semuanya; dokumen dasar tidak pernah berubah dan `{}` tetap `{}`; berkas yang dikirim ke VM 2 memuat
+  identitas baru dan perubahan yang tepat tanpa nama akun; perbandingan mendaftar aturan yang ditambah, dihapus, atau berubah, mengabaikan
+  katalog teknik dan label sumber, dan membatasi daftar 200 sambil tetap menghitung semuanya; dry-run massal mengirim dua permintaan per
+  perintah dengan token admin, menandai perbedaan, menolak baris cacat atau lebih dari 20 perintah sebelum mengirim, dan tidak pernah
+  memanggil `/api/v1/validate`. Satu bug ditemukan oleh tes ini dan diperbaiki: variabel `$errors` yang dikirim ke view bentrok dengan
+  `$errors` bawaan Laravel sehingga halaman editor memberi 500.
+
 Belum dilakukan: eksekusi nyata tool baru pada lab (hanya divalidasi, 4.3.1), serta unggah dan aktivasi **nyata** dari aplikasi ke VM 2
 (yang dicoba pada VM 2 sungguhan hanyalah aksi yang tidak mengubah apa pun: membaca, *check only* dengan berkas 821 KB, dan
-dry-run; keduanya lolos). Hasil LLM end-to-end untuk instruksi baru ada di 4.10.
+dry-run; keduanya lolos). Pada editor form, berkas yang diturunkan dari dokumen `standard-2` asli (41 aturan angka, 23 tool aktif;
+batas `-p` 50 dan 100, `--min-rate` 50 dan 500, tanpa `netstat` dan `route`) diterima VM 2 pada *check only* (`ok`, tanpa pelanggaran
+*ceiling*, enam perubahan yang tepat) dan upaya menaikkan batas `-p` ditolak oleh form; perbandingan `standard-1` dengan `standard-2` memberi
+12 perubahan bermakna dan dry-run massal menunjukkan `nmap -sV -p 1-500` WARNING di `standard-1` dan ALLOW di `standard-2`. Hasil LLM end-to-end untuk instruksi baru ada di 4.10.
 
 ## 4.9 Ringkasan Hasil
 

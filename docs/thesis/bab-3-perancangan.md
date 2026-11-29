@@ -209,8 +209,15 @@ isian form), sehingga bila penunjuk berubah di tengah jalan VM 2 menjawab 409 da
 untuk satu aktivasi; (4) tidak ada pemilihan profil di chat atau di permintaan validasi: profil aktif hanyalah yang diaktifkan
 admin; (5) setiap aksi dicatat lebih dulu di tabel lokal `policy_admin_actions` (admin mana, apa, hasil) sebelum dikirim, dan bila
 catatan itu tidak dapat ditulis tidak ada yang dikirim ke VM 2; (6) rollback adalah aktivasi versi lama, dan penghapusan hanya lunak
-serta jejak audit tetap ada. Yang belum dibangun adalah editor form dan perbandingan dua versi bebas (5.4); *check only* sudah
-menampilkan selisih terhadap versi aktif.
+serta jejak audit tetap ada. Editor form menurunkan **versi baru** dari salinan versi yang
+tersimpan: hanya batas angka yang sudah ada yang dapat diubah dan hanya **diperketat** (batas maksimum tidak boleh naik, batas minimum tidak
+boleh turun, batas WARNING tidak boleh di bawah batas ALLOW), tool hanya dapat **dimatikan** (dikeluarkan dari `runtime.actions`), dan dokumen
+diurai sebagai objek agar `{}` tidak berubah menjadi `[]`. Hasilnya adalah berkas baru dengan identitasnya sendiri (id profil tidak boleh
+diawali `standard-`, versi `x.y.z`, `parent_version`, `created_by = shellseek-form`) yang dicek (*check only*) atau disimpan **tidak aktif**; Scope
+Enforcer tetap memeriksa skema dan *ceiling*, sehingga editor tidak dapat melonggarkan aturan maupun mengaktifkan apa pun. Dua fitur lain
+membantu admin menilai dampak sebelum mengaktifkan: perbandingan dua versi aturan demi aturan (hanya tampilan, label sumber diabaikan) dan
+dry-run banyak perintah (sampai 20) pada dua versi sekaligus, yang menandai perintah yang keputusannya berbeda dan tidak mengeksekusi apa pun.
+Yang belum dibangun adalah penyuntingan aturan selain angka dan saklar tool (5.4).
 
 ## 3.7 Kebijakan Scope Enforcer
 
@@ -251,7 +258,7 @@ WARNING dan DENY untuk 24 jam, 7 hari dan seluruhnya, per tool, serta lima alasa
 *Profiles* (profil aktif resmi dan semua versi tersimpan, dibaca dari API admin Scope Enforcer; lihat 3.6.8). Tab ini
 menampilkan data: tidak ada rahasia yang tampil, dan aksi tulis pada profil hanya tersedia untuk admin (3.6.8). Versi kebijakan diberi label
 "versi terakhir yang terlihat" karena `GET /health` hanya mengembalikan `{"status":"ok"}`.
-Gambar 3.1 sampai 3.10 adalah tangkapan layar aplikasi yang berjalan dengan *execution kill switch* mati
+Gambar 3.1 sampai 3.12 adalah tangkapan layar aplikasi yang berjalan dengan *execution kill switch* mati
 (`EXECUTION_ENABLED=false`) pada riwayat pengujian lokal tanggal 28 November 2026 (saat itu kebijakan 2.0.2). Akun yang tampil adalah akun sementara dan basis datanya
 adalah salinan; basis data aplikasi tidak diubah.
 
@@ -305,4 +312,14 @@ Archive, Delete). Aksi pada versi aktif sengaja tidak tersedia.*
 
 *Gambar 3.10 Hasil "Check only" untuk berkas 821 KB: lolos pemeriksaan, tidak ada yang disimpan, dan empat perubahan terhadap versi
 aktif (batas `-p` menjadi 50 dan 100, dan tingkat `-T`), dihitung oleh Scope Enforcer.*
+
+![Gambar 3.11 Editor form](images/scope-enforcer-derive.png)
+
+*Gambar 3.11 Editor form: salinan `standard-2` 2.1.0 dengan batas angka per tool dan saklar tool. Setiap isian hanya boleh sama atau lebih
+ketat daripada nilai sekarang.*
+
+![Gambar 3.12 Perbandingan dua versi dan dry-run banyak perintah](images/scope-enforcer-compare.png)
+
+*Gambar 3.12 Perbandingan `standard-1` 1.0.0 dengan `standard-2` 2.1.0 (12 perubahan) dan dry-run empat perintah pada keduanya:
+`nmap -sV -p 1-500` WARNING pada `standard-1` dan ALLOW pada `standard-2`, sedangkan tiga perintah lain sama.*
 

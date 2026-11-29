@@ -397,6 +397,11 @@ and nothing is activated; one confirmation permits one activation. Every write i
 `version`, `sha256`, `result`, `http_status`, `code`, `reason`) BEFORE it is sent; if that row cannot be written nothing is sent (503). The chat and the
 validation request have no profile choice at all.
 
+The form editor (`PolicyEditor`) derives a NEW file from a stored version: only numeric limits that already exist can be changed and only tightened, tools can only be switched off, the
+document is decoded as objects so `{}` stays `{}`, and the result gets its own identity (`parent_version` points to the base). It is checked or stored inactive by the Scope Enforcer, which still
+enforces the schema and the ceiling, so the editor can neither loosen a rule nor activate anything. `PolicyDiff` compares two stored versions for display (it skips the technique catalogue and
+the display-only labels), and the batch dry run evaluates up to 20 commands on two versions through the admin `evaluate` route to show where the decisions differ; nothing is executed.
+
 ## 17. Authorization format v2
 
 The backend can issue two authorization formats. v1 (no `auth_version` key) signs `request_id`, `tool`, `action`, `target`, the parameters, `policy_version`, `issued_at` and
