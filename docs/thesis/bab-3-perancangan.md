@@ -172,4 +172,32 @@ Results, System Status dan Settings ada di *footer* sidebar. Lencana keputusan: 
 Bila Scope Enforcer tidak terjangkau, UI menyatakan bahwa kondisi itu "diperlakukan sebagai DENY".
 Setelah validasi, halaman hasil menampilkan tombol Execute, Edit, dan Cancel sesuai keputusan (bagian 3.6.6); antarmuka
 ini dibangun dengan Blade, CSS dan JavaScript biasa dalam aplikasi yang sama.
-**[ISI]** Tangkapan layar (Recon Workspace, Log, detail validasi).
+Gambar 3.1 sampai 3.5 adalah tangkapan layar aplikasi yang berjalan dengan *execution kill switch* mati
+(`EXECUTION_ENABLED=false`) pada riwayat pengujian lokal. Akun yang tampil adalah akun sementara dan basis datanya
+adalah salinan; basis data aplikasi tidak diubah.
+
+![Gambar 3.1 Halaman awal Recon Workspace](images/recon-workspace-home.png)
+
+*Gambar 3.1 Halaman awal Recon Workspace: kotak instruksi bahasa alami, model lokal (Ollama) dan Scope Enforcer yang
+dipakai (`192.168.140.20`, *fail-closed*).*
+
+![Gambar 3.2 Keputusan ALLOW menunggu konfirmasi](images/recon-session-awaiting-confirmation.png)
+
+*Gambar 3.2 Hasil validasi ALLOW: perintah yang diusulkan LLM, keputusan Scope Enforcer (risiko, versi kebijakan,
+pemeriksaan) dan panel konfirmasi dengan tombol Execute, Edit dan Cancel. Belum ada yang dijalankan.*
+
+![Gambar 3.3 Keputusan DENY](images/recon-session-deny.png)
+
+*Gambar 3.3 Hasil validasi DENY untuk target di luar cakupan (`8.8.8.8`): alasan dari Scope Enforcer ditampilkan dan
+perintah tidak dapat dijalankan; hanya Edit dan Cancel yang tersedia.*
+
+![Gambar 3.4 Halaman Log](images/log.png)
+
+*Gambar 3.4 Halaman Log: setiap permintaan, termasuk yang ditolak, dicatat dengan lencana keputusan (ALLOW, WARNING,
+DENY), status hasil (Executed, Cancelled, Authorization expired, Superseded by an edit) serta tombol Archive dan
+Delete.*
+
+![Gambar 3.5 Detail validasi](images/validation-detail.png)
+
+*Gambar 3.5 Detail validasi sebuah permintaan yang dieksekusi: perintah, keputusan dan pemeriksaan Scope Enforcer,
+serta keluaran terminal (`exit 0`).*
