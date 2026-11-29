@@ -676,3 +676,65 @@ it('stores nothing for a malformed profile id or hash and the decision is unchan
 
     expect(ActivityLog::sole()->profile_id)->toBeNull()->and(ActivityLog::sole()->policy_sha256)->toBeNull();
 });
+
+// ------------------------------------------------------ authorization v2 in the flow
+
+function cfV2Extra(array $authOver = []): array
+{
+    $v = collect(signingVectorsV2()['vectors'])->firstWhere('name', 'whois_domain_no_params');
+
+    return [
+        'profile_id' => $v['input']['profile_id'],
+        'policy_sha256' => $v['input']['policy_sha256'],
+        'authorization' => array_replace([
+            'issued_at' => $v['issued_at'], 'expires_at' => $v['expires_at'], 'algorithm' => 'HMAC-SHA256',
+            'signature' => $v['signature'], 'auth_version' => 2,
+        ], $authOver),
+    ];
+}
+
+it('executes a v2-signed ALLOW and keeps auth_version, profile and hash on the server', function () {
+    cfFake('ALLOW', cfV2Extra());
+    $r = $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+    $pending = onlyPending();
+
+    expect($pending->authorization['auth_version'])->toBe(2)->and($pending->profile_id)->toBe(cfV2Extra()['profile_id'])
+        ->and($r->getContent())->not->toContain(cfV2Extra()['authorization']['signature']);
+
+    $this->postJson(route('pending.execute', $pending))->assertOk()->assertJsonPath('status', 'executed');
+    expect($this->calls)->toBe(1);
+});
+
+it('refuses a v2 ALLOW whose stored profile or policy hash was changed after validation', function (string $column, string $value) {
+    cfFake('ALLOW', cfV2Extra());
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+    $pending = onlyPending();
+    PendingAction::query()->whereKey($pending->id)->update([$column => $value]);
+
+    $this->postJson(route('pending.execute', $pending))->assertStatus(409)->assertJsonPath('status', 'gate_refused');
+
+    expect($this->calls)->toBe(0)->and($pending->refresh()->status)->toBe('refused')
+        ->and(ActivityLog::sole()->gate_refusal)->toBe('signature_invalid');
+})->with([
+    'profile id' => ['profile_id', 'standard-1'],
+    'policy hash' => ['policy_sha256', str_repeat('0', 64)],
+]);
+
+it('refuses an authorization format it does not verify, by name, without executing', function () {
+    cfFake('ALLOW', cfV2Extra(['auth_version' => 3]));
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+
+    $this->postJson(route('pending.execute', onlyPending()))->assertStatus(409)->assertJsonPath('status', 'gate_refused')
+        ->assertJsonPath('message', fn ($m) => str_contains($m, 'auth_version'));
+
+    expect($this->calls)->toBe(0)->and(ActivityLog::sole()->gate_refusal)->toBe('unsupported_auth_version');
+});
+
+it('fails closed at prepare time for a v2 ALLOW that lacks the profile binding', function () {
+    cfFake('ALLOW', ['profile_id' => null] + cfV2Extra());
+
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk()->assertJsonPath('decision', 'DENY')->assertJsonPath('fail_closed', true)
+        ->assertJsonPath('allowed_actions', ['edit', 'cancel']);
+
+    expect($this->calls)->toBe(0);
+});

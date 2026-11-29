@@ -11,6 +11,7 @@ enum GateRefusal: string
     case RequestIdMismatch = 'request_id_mismatch';
     case CommandMismatch = 'command_mismatch';
     case UnsupportedAlgorithm = 'unsupported_algorithm';
+    case UnsupportedAuthVersion = 'unsupported_auth_version';
     case TtlTooLong = 'ttl_too_long';
     case NotYetValid = 'not_yet_valid';
     case Expired = 'expired';
@@ -29,6 +30,7 @@ enum GateRefusal: string
             self::RequestIdMismatch => 'The authorization belongs to a different request.',
             self::CommandMismatch => 'The command differs from the one that was validated.',
             self::UnsupportedAlgorithm => 'The authorization uses an unsupported algorithm.',
+            self::UnsupportedAuthVersion => 'The authorization uses an authorization format (auth_version) this application does not verify.',
             self::TtlTooLong => 'The authorization lifetime exceeds 60 seconds.',
             self::NotYetValid => 'The authorization is issued in the future.',
             self::Expired => 'The authorization has expired; the command must be validated again.',

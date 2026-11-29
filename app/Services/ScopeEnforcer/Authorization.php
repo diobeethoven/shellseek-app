@@ -15,6 +15,8 @@ final class Authorization
         public readonly int $expiresAt,
         public readonly string $algorithm,
         public readonly string $signature,
+        /** null = a v1 token (the key is absent); 2 = the signature also binds profile_id and policy_sha256. */
+        public readonly ?int $authVersion = null,
     ) {}
 
     public function toArray(): array
@@ -24,6 +26,6 @@ final class Authorization
             'expires_at' => $this->expiresAt,
             'algorithm' => $this->algorithm,
             'signature' => $this->signature,
-        ];
+        ] + ($this->authVersion === null ? [] : ['auth_version' => $this->authVersion]);
     }
 }

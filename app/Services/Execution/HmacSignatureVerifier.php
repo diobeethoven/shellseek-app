@@ -46,16 +46,35 @@ final class HmacSignatureVerifier implements SignatureVerifier
                 return SignatureCheck::Invalid;
             }
 
-            $message = CanonicalString::build(
-                $command->requestId,
-                $command->tool,
-                $command->action,
-                $command->target,
-                $command->parameters,
-                $result->policyVersion,
-                $auth->issuedAt,
-                $auth->expiresAt,
-            );
+            // null/1 = v1 (as before). 2 also binds the profile and the policy file hash taken from the
+            // stored decision; without them, or for any other version, the signature is invalid (never a fallback).
+            if ($auth->authVersion === null || $auth->authVersion === 1) {
+                $message = CanonicalString::build(
+                    $command->requestId,
+                    $command->tool,
+                    $command->action,
+                    $command->target,
+                    $command->parameters,
+                    $result->policyVersion,
+                    $auth->issuedAt,
+                    $auth->expiresAt,
+                );
+            } elseif ($auth->authVersion === 2 && $result->profileId !== null && $result->policySha256 !== null) {
+                $message = CanonicalString::buildV2(
+                    $command->requestId,
+                    $command->tool,
+                    $command->action,
+                    $command->target,
+                    $command->parameters,
+                    $result->policyVersion,
+                    $result->profileId,
+                    $result->policySha256,
+                    $auth->issuedAt,
+                    $auth->expiresAt,
+                );
+            } else {
+                return SignatureCheck::Invalid;
+            }
 
             $expected = hash_hmac('sha256', $message, $secret->reveal());
 

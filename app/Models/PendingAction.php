@@ -114,7 +114,7 @@ class PendingAction extends Model
         $auth = $this->authorization;
         $authorization = is_array($auth) && is_int($auth['issued_at'] ?? null) && is_int($auth['expires_at'] ?? null)
             && is_string($auth['algorithm'] ?? null) && is_string($auth['signature'] ?? null)
-            ? new Authorization($auth['issued_at'], $auth['expires_at'], $auth['algorithm'], $auth['signature'])
+            ? new Authorization($auth['issued_at'], $auth['expires_at'], $auth['algorithm'], $auth['signature'], is_int($auth['auth_version'] ?? null) ? $auth['auth_version'] : null)
             : null;
 
         return ValidationResult::fromBackend(

@@ -74,6 +74,10 @@ final class ExecutionGate
         if ($auth->algorithm !== ScopeEnforcerClient::AUTH_ALGORITHM) {
             return GateDecision::refused(GateRefusal::UnsupportedAlgorithm);
         }
+        // only the formats this application can verify: v1 (no key or 1) and v2; anything else is refused
+        if ($auth->authVersion !== null && ! in_array($auth->authVersion, [1, 2], true)) {
+            return GateDecision::refused(GateRefusal::UnsupportedAuthVersion);
+        }
         if ($auth->expiresAt - $auth->issuedAt > (int) $this->config->get('scope_enforcer.authorization_ttl_max')
             || $auth->expiresAt <= $auth->issuedAt) {
             return GateDecision::refused(GateRefusal::TtlTooLong);

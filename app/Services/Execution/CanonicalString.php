@@ -24,6 +24,8 @@ final class CanonicalString
 {
     public const VERSION = 'v1';
 
+    public const VERSION_V2 = 'v2';
+
     /** Python json ESCAPE_DCT short escapes. */
     private const SHORT_ESCAPES = [
         0x22 => '\\"',
@@ -56,6 +58,41 @@ final class CanonicalString
             $target,
             self::jsonList($parameters),
             $policyVersion,
+            (string) $issuedAt,
+            (string) $expiresAt,
+        ];
+
+        return implode('|', array_map(self::field(...), $parts));
+    }
+
+    /**
+     * v2 (auth_version 2): the v1 fields plus profile_id and policy_sha256 after policy_version, prefix "v2", from
+     * canonical_string_v2() in docs/signing/signing_v2.py. Proven against docs/signing/vectors_v2.json.
+     *
+     * @param  list<string>  $parameters
+     */
+    public static function buildV2(
+        string $requestId,
+        string $tool,
+        string $action,
+        string $target,
+        array $parameters,
+        string $policyVersion,
+        string $profileId,
+        string $policySha256,
+        int $issuedAt,
+        int $expiresAt,
+    ): string {
+        $parts = [
+            self::VERSION_V2,
+            $requestId,
+            $tool,
+            $action,
+            $target,
+            self::jsonList($parameters),
+            $policyVersion,
+            $profileId,
+            $policySha256,
             (string) $issuedAt,
             (string) $expiresAt,
         ];

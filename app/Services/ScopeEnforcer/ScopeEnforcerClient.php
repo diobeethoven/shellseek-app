@@ -255,9 +255,22 @@ final class ScopeEnforcerClient
                 || ! is_string($rawAuth['signature'] ?? null)) {
                 return $this->failClosed($id, FailureCode::InvalidSchema, 'authorization');
             }
+            // optional: absent = v1; present it must be an integer (the gate refuses a version it cannot verify)
+            $authVersion = $rawAuth['auth_version'] ?? null;
+            if ($authVersion !== null && ! is_int($authVersion)) {
+                return $this->failClosed($id, FailureCode::InvalidSchema, 'authorization.auth_version');
+            }
             $authorization = new Authorization(
-                $rawAuth['issued_at'], $rawAuth['expires_at'], $rawAuth['algorithm'], $rawAuth['signature'],
+                $rawAuth['issued_at'], $rawAuth['expires_at'], $rawAuth['algorithm'], $rawAuth['signature'], $authVersion,
             );
+        }
+
+        // v2 binds profile_id and policy_sha256 into the signature: an ALLOW that claims v2 without them
+        // cannot be verified, so it is refused here instead of later as an opaque signature error
+        $profileId = self::profileId($data['profile_id'] ?? null);
+        $policySha256 = self::policySha256($data['policy_sha256'] ?? null);
+        if ($authorization?->authVersion === 2 && ($profileId === null || $policySha256 === null)) {
+            return $this->failClosed($id, FailureCode::InvalidSchema, 'auth_version 2 without profile_id/policy_sha256');
         }
 
         // --- consistency (contract invariants, not policy) ----------------
@@ -285,8 +298,8 @@ final class ScopeEnforcerClient
             $authorization,
             self::displayEntries($data['reason_details'] ?? null, ['code', 'severity', 'field', 'message']),
             self::displayEntries($data['checks'] ?? null, ['code', 'field', 'message']),
-            self::profileId($data['profile_id'] ?? null),
-            self::policySha256($data['policy_sha256'] ?? null),
+            $profileId,
+            $policySha256,
         );
     }
 

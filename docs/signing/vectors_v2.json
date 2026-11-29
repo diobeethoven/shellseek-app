@@ -1,0 +1,783 @@
+{
+ "note": "Generated from VM 2's real signing module (docs/signing/signing_v2.py) with the DUMMY secret of vectors.json. Canonical v2: v2|request_id|tool|action|target|parameters|policy_version|profile_id|policy_sha256|issued_at|expires_at, each field as len:value joined with |.",
+ "secret_dummy": "TEST-ONLY-DUMMY-SECRET-not-for-production-0123456789",
+ "secret_wrong": "TEST-ONLY-WRONG-SECRET-not-for-production-9876543210",
+ "algorithm": "HMAC-SHA256",
+ "version": "v2",
+ "clock_skew_seconds": 5,
+ "ttl_seconds": 60,
+ "now": 1800000000,
+ "vectors": [
+  {
+   "name": "nmap_basic",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 2,
+   "canonical": "2:v2|7:REQ-001|4:nmap|17:service_detection|14:192.168.100.50|21:[\"-sV\",\"-p\",\"80,443\"]|3:1.0|10:standard-2|64:88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3|10:1800000000|10:1800000060",
+   "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737"
+  },
+  {
+   "name": "nmap_with_timing",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "22",
+     "-T",
+     "3"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-1",
+    "policy_sha256": "db25b42b53c324f369a8a8d91cfa89d4fd62a379a88d33f122abda0c77cf75fe"
+   },
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 2,
+   "canonical": "2:v2|7:REQ-001|4:nmap|17:service_detection|14:192.168.100.50|26:[\"-sV\",\"-p\",\"22\",\"-T\",\"3\"]|3:1.0|10:standard-1|64:db25b42b53c324f369a8a8d91cfa89d4fd62a379a88d33f122abda0c77cf75fe|10:1800000000|10:1800000060",
+   "signature": "4faeed08affc8c01cea63e6ef115845981dc3b6ef2110ef0952f1495667678c8"
+  },
+  {
+   "name": "whois_domain_no_params",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "whois",
+    "action": "domain_lookup",
+    "target": "example.com",
+    "parameters": [],
+    "policy_version": "1.0",
+    "profile_id": "custom-demo",
+    "policy_sha256": "334ff0f99eb9afde2e4874f3d7020a2fe4e9ed071f31fadbaa25bd0f455de769"
+   },
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 2,
+   "canonical": "2:v2|7:REQ-001|5:whois|13:domain_lookup|11:example.com|2:[]|3:1.0|11:custom-demo|64:334ff0f99eb9afde2e4874f3d7020a2fe4e9ed071f31fadbaa25bd0f455de769|10:1800000000|10:1800000060",
+   "signature": "c2a1d57c40594decc67b7b0dcd91bba8ae90a5078783924dcf269b0b9848a624"
+  },
+  {
+   "name": "param_with_slash",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-oN",
+     "/tmp/a/b"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "ccffc93ca2ea14643cf3112804d31c41b8f7945ff9da5d656cce6f47c5882509"
+   },
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 2,
+   "canonical": "2:v2|7:REQ-001|4:nmap|17:service_detection|14:192.168.100.50|24:[\"-sV\",\"-oN\",\"/tmp/a/b\"]|3:1.0|10:standard-2|64:ccffc93ca2ea14643cf3112804d31c41b8f7945ff9da5d656cce6f47c5882509|10:1800000000|10:1800000060",
+   "signature": "72b4d61e76714d9f8516efa9432d20406ac54eea5f20a1923bddd8a7b2e27813"
+  },
+  {
+   "name": "param_non_ascii_bmp",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-x",
+     "\u00e9",
+     "\u65e5\u672c"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-1",
+    "policy_sha256": "9c63e76925eb5c6e1887c1b51024d09cc4894a515da9267847107e2361d7c53d"
+   },
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 2,
+   "canonical": "2:v2|7:REQ-001|4:nmap|17:service_detection|14:192.168.100.50|30:[\"-x\",\"\\u00e9\",\"\\u65e5\\u672c\"]|3:1.0|10:standard-1|64:9c63e76925eb5c6e1887c1b51024d09cc4894a515da9267847107e2361d7c53d|10:1800000000|10:1800000060",
+   "signature": "46d127e436c48de3e24b69291c05427ddd8977cd5fb2272515d51d8801708587"
+  },
+  {
+   "name": "param_astral_surrogate_pair",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-x",
+     "\ud83d\ude00"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "70df7779bb27700e20ec536191226f1d3afe27e64a01b957c2ca49da2fc75db1"
+   },
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 2,
+   "canonical": "2:v2|7:REQ-001|4:nmap|17:service_detection|14:192.168.100.50|21:[\"-x\",\"\\ud83d\\ude00\"]|3:1.0|10:standard-2|64:70df7779bb27700e20ec536191226f1d3afe27e64a01b957c2ca49da2fc75db1|10:1800000000|10:1800000060",
+   "signature": "64b03ee0cfd2e465207d4093c35bcf70a8f8b7957ff2689d7c01217ef307145c"
+  },
+  {
+   "name": "param_del_char_0x7f",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-x",
+     "a\u007fb"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-1",
+    "policy_sha256": "be6350b453f118ab5e4861aa44d9158cd663a14e4932ca9ee39f8b7d62f11e92"
+   },
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 2,
+   "canonical": "2:v2|7:REQ-001|4:nmap|17:service_detection|14:192.168.100.50|17:[\"-x\",\"a\\u007fb\"]|3:1.0|10:standard-1|64:be6350b453f118ab5e4861aa44d9158cd663a14e4932ca9ee39f8b7d62f11e92|10:1800000000|10:1800000060",
+   "signature": "4959398a77171c75aac3966911cee22eb102fbfb75885c401e339e10a45a78b9"
+  },
+  {
+   "name": "param_order_swapped",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "80,443",
+     "-p",
+     "-sV"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "custom-demo",
+    "policy_sha256": "f53fb6ee055df06ed6699ce88f9d1197cf623eaf532b4bc95d9bd09712fe45a3"
+   },
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 2,
+   "canonical": "2:v2|7:REQ-001|4:nmap|17:service_detection|14:192.168.100.50|21:[\"80,443\",\"-p\",\"-sV\"]|3:1.0|11:custom-demo|64:f53fb6ee055df06ed6699ce88f9d1197cf623eaf532b4bc95d9bd09712fe45a3|10:1800000000|10:1800000060",
+   "signature": "51493377caf138d6cb1c9a12af061a52b3d540813c4d5e6e3d3834ecb315145c"
+  },
+  {
+   "name": "policy_version_1_0_0",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "94e48cb6aeed7848c13e811fb031cd08d4d24281ef59ef407c8f9f224ea39af0"
+   },
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 2,
+   "canonical": "2:v2|7:REQ-001|4:nmap|17:service_detection|14:192.168.100.50|21:[\"-sV\",\"-p\",\"80,443\"]|5:1.0.0|10:standard-2|64:94e48cb6aeed7848c13e811fb031cd08d4d24281ef59ef407c8f9f224ea39af0|10:1800000000|10:1800000060",
+   "signature": "0ff3e28cb2f555458f595aa63f1f1a311dc99bd206e70a3b45275b342cdfb972"
+  },
+  {
+   "name": "request_id_max_64_chars",
+   "input": {
+    "request_id": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR_-------------------------------",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-1",
+    "policy_sha256": "a9cd8397641f08a343b01d818c4f55cdb61d935e4b7238b3f8f7f4032202968b"
+   },
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 2,
+   "canonical": "2:v2|64:RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR_-------------------------------|4:nmap|17:service_detection|14:192.168.100.50|21:[\"-sV\",\"-p\",\"80,443\"]|3:1.0|10:standard-1|64:a9cd8397641f08a343b01d818c4f55cdb61d935e4b7238b3f8f7f4032202968b|10:1800000000|10:1800000060",
+   "signature": "75cdf4c5c452201e079a2a5c2ac55daed4c639e47b8856b2fed43df43be39774"
+  }
+ ],
+ "verify_cases": [
+  {
+   "name": "v2_valid",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": true,
+   "note": ""
+  },
+  {
+   "name": "v2_valid_one_second_before_expiry",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000059,
+   "secret_used": "dummy",
+   "expected": true,
+   "note": ""
+  },
+  {
+   "name": "v2_expired_exactly",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000060,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_tampered_profile_id",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-1",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_tampered_policy_sha256",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "100ef6a71bac925f709fe9c114c60460bf6e472cfdb9d44bd8adf1698135260f"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_tampered_target",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "10.99.99.1",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_tampered_parameters",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_tampered_policy_version",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "9.9",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_missing_profile_id",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_missing_policy_sha256",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_wrong_secret",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "wrong",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_signature_uppercase",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188FB1E2AB7D46CD6E6124185FDEAC446CC455FC9A7166D817042EC1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_signature_truncated",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec176573",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "v2_token_carries_a_v1_signature",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "6bc4760e95cd46dd27995bc53da21b29ad728b94ecd0a47656dc7b8c0a13a504",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": "auth_version 2 but the signature is the v1 one for the same command"
+  },
+  {
+   "name": "v1_signature_without_auth_version_is_still_valid",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "6bc4760e95cd46dd27995bc53da21b29ad728b94ecd0a47656dc7b8c0a13a504"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": true,
+   "note": "v1 token: no auth_version key"
+  },
+  {
+   "name": "v1_explicit_auth_version_1_is_valid",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "6bc4760e95cd46dd27995bc53da21b29ad728b94ecd0a47656dc7b8c0a13a504",
+    "auth_version": 1
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": true,
+   "note": ""
+  },
+  {
+   "name": "v1_token_with_the_v2_signature_is_invalid",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": "no auth_version => verified as v1, so the v2 signature must fail"
+  },
+  {
+   "name": "auth_version_3_is_refused",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 3
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  },
+  {
+   "name": "auth_version_0_is_refused",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 0
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "expected": false,
+   "note": ""
+  }
+ ]
+}
