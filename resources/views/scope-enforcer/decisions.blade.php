@@ -37,6 +37,32 @@
         </div>
     </section>
 
+    <section class="card" style="margin-top:14px">
+        <div class="card-head"><h2>By policy profile</h2><span class="hint">profile reported by the Scope Enforcer, all time</span></div>
+        @if ($summary['profiles'] === [])
+            <div class="empty">No requests yet.</div>
+        @else
+            <div class="table-wrap">
+                <table id="decision-profiles">
+                    <thead><tr><th>Profile</th><th>ALLOW</th><th>WARNING</th><th>DENY</th><th>No decision</th><th>Total</th></tr></thead>
+                    <tbody>
+                    @foreach ($summary['profiles'] as $row)
+                        <tr>
+                            <td class="mono">{{ \Illuminate\Support\Str::limit($row['profile'] ?? 'not available', 64) }}</td>
+                            <td>{{ $row['ALLOW'] }}</td>
+                            <td>{{ $row['WARNING'] }}</td>
+                            <td>{{ $row['DENY'] }}</td>
+                            <td>{{ $row['none'] }}</td>
+                            <td>{{ $row['total'] }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted" style="padding:0 16px 12px">"not available" covers older entries and requests that never reached the Scope Enforcer.</p>
+        @endif
+    </section>
+
     <div class="grid grid-2" style="margin-top:14px">
         <section class="card">
             <div class="card-head"><h2>By tool</h2><span class="hint">all time, most used first</span></div>

@@ -169,6 +169,8 @@ it('lists tool, action and target kind but never the binary path, timeout, packa
 
 // ---------------------------------------------------------------- decisions
 
+// Negative page assertions use markers with a hyphen: the page holds random text (the CSRF token), and a short
+// alphanumeric marker such as "R9" shows up in it by chance in about 0.7% of renders.
 function setSeedHistory(): User
 {
     $other = User::factory()->create();
@@ -180,7 +182,7 @@ function setSeedHistory(): User
     setRow(['decision' => 'DENY', 'tool' => 'nmap', 'reasons' => ['R2'], 'created_at' => now()->subMinutes(30)]);
     setRow(['decision' => null, 'tool' => null, 'reasons' => null, 'outcome' => 'llm_failed', 'created_at' => now()->subHour()]); // never reached VM 2
     setRow(['decision' => 'ALLOW', 'tool' => 'nmap', 'reasons' => [], 'archived_at' => now()]); // archived: excluded
-    setRow(['decision' => 'DENY', 'tool' => 'whois', 'reasons' => ['R9']], $other); // another account: excluded
+    setRow(['decision' => 'DENY', 'tool' => 'whois', 'reasons' => ['other-account-reason']], $other); // another account: excluded
 
     return $other;
 }
@@ -208,7 +210,7 @@ it('renders those numbers on the page', function () {
 
     expect(preg_match('#data-window="all">\s*<td>All</td>\s*<td>2</td>\s*<td>1</td>\s*<td>3</td>\s*<td>1</td>\s*<td>7</td>#', $html))->toBe(1)
         ->and(preg_match('#data-window="24h">\s*<td>Last 24 hours</td>\s*<td>2</td>\s*<td>0</td>\s*<td>1</td>\s*<td>1</td>\s*<td>4</td>#', $html))->toBe(1)
-        ->and($html)->toContain('R2')->not->toContain('R9');
+        ->and($html)->toContain('R2')->not->toContain('other-account-reason');
 });
 
 it('shows an account only its own decisions', function () {
@@ -219,7 +221,7 @@ it('shows an account only its own decisions', function () {
 
     expect($summary['windows']['all']['total'])->toBe(1) // only the row seeded for that other account
         ->and($summary['windows']['all']['DENY'])->toBe(1)
-        ->and($summary['reasons'])->toBe([['reason' => 'R9', 'total' => 1]]);
+        ->and($summary['reasons'])->toBe([['reason' => 'other-account-reason', 'total' => 1]]);
 });
 
 it('shows empty states when there is no history', function () {
@@ -278,3 +280,52 @@ it('shows the profiles page as a placeholder without any profile data', function
     expect($html)->toContain('Not available yet')->toContain('later update')
         ->and($main)->not->toContain('<table')->not->toContain('<form')->not->toContain('<button')->not->toContain('<input');
 });
+
+// ------------------------------------------------------------ profile metadata
+
+it('shows the last profile seen, and "not available" for older rows', function () {
+    $html = $this->get('/scope-enforcer')->assertOk()->getContent();
+    expect($html)->toContain('id="profile-id" class="mono">none yet');
+
+    setRow(['policy_version' => '2.0.2', 'profile_id' => null, 'policy_sha256' => null]);
+    $html = $this->get('/scope-enforcer')->assertOk()->getContent();
+    expect($html)->toContain('id="profile-id" class="mono">not available');
+
+    setRow(['policy_version' => '2.1.0', 'profile_id' => 'standard-2', 'policy_sha256' => '2a003c36acd9'.str_repeat('0', 52)]);
+    $html = $this->get('/scope-enforcer')->assertOk()->getContent();
+    expect($html)->toContain('id="profile-id" class="mono">standard-2')->toContain('sha256 2a003c36acd9…')
+        ->and($html)->toContain('not an official');
+});
+
+it('counts decisions per profile with the older rows in a not-available bucket', function () {
+    $other = User::factory()->create();
+    setRow(['decision' => 'ALLOW', 'profile_id' => 'standard-2']);
+    setRow(['decision' => 'ALLOW', 'profile_id' => 'standard-2']);
+    setRow(['decision' => 'DENY', 'profile_id' => 'standard-2']);
+    setRow(['decision' => 'WARNING', 'profile_id' => 'standard-1']);
+    setRow(['decision' => 'DENY', 'profile_id' => null]);
+    setRow(['decision' => null, 'tool' => null, 'profile_id' => null, 'outcome' => 'llm_failed']);
+    setRow(['decision' => 'DENY', 'profile_id' => 'custom-9'], $other); // another account: excluded
+    setRow(['decision' => 'ALLOW', 'profile_id' => 'standard-2', 'archived_at' => now()]); // archived: excluded
+
+    $response = $this->get('/scope-enforcer/decisions')->assertOk();
+    $profiles = $response->viewData('summary')['profiles'];
+
+    expect($profiles)->toBe([
+        ['profile' => 'standard-1', 'ALLOW' => 0, 'WARNING' => 1, 'DENY' => 0, 'none' => 0, 'total' => 1],
+        ['profile' => 'standard-2', 'ALLOW' => 2, 'WARNING' => 0, 'DENY' => 1, 'none' => 0, 'total' => 3],
+        ['profile' => null, 'ALLOW' => 0, 'WARNING' => 0, 'DENY' => 1, 'none' => 1, 'total' => 2],
+    ]);
+    $html = $response->getContent();
+    expect($html)->toContain('By policy profile')->toContain('standard-2')->toContain('not available')->not->toContain('custom-9');
+});
+
+it('escapes a profile id that contains markup', function () {
+    setRow(['profile_id' => '<script>alert(5)</script>', 'policy_version' => '2.1.0']);
+
+    foreach (['/scope-enforcer', '/scope-enforcer/decisions'] as $url) {
+        $html = $this->get($url)->assertOk()->getContent();
+        expect($html)->toContain('&lt;script&gt;alert(5)&lt;/script&gt;')->not->toContain('<script>alert(5)</script>');
+    }
+});
+

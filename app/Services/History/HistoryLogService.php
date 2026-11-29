@@ -154,6 +154,8 @@ class HistoryLogService
             'reasons' => $this->masker->maskArray($result->reasons),
             'validation' => $result->validation,
             'policy_version' => $this->text($result->policyVersion, 64),
+            'profile_id' => $this->text($result->profileId, 64),
+            'policy_sha256' => $this->text($result->policySha256, 64),
             'origin' => $result->origin,
             'failure_code' => $result->failureCode?->value,
             'authorization_issued_at' => $result->authorization?->issuedAt,

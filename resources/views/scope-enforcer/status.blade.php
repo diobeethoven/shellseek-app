@@ -44,13 +44,15 @@
                 <dl class="kv">
                     <dt>Last version seen</dt>
                     <dd id="policy-version" class="mono">{{ $policyVersion ?? 'none yet' }}</dd>
+                    <dt>Last profile seen</dt>
+                    <dd id="profile-id" class="mono">{{ $profileId ?? ($policyVersion ? 'not available' : 'none yet') }}@if ($policySha256) <span class="faint">sha256 {{ substr($policySha256, 0, 12) }}…</span>@endif</dd>
                     <dt>Last validation</dt>
                     <dd id="last-validation">{{ $lastValidation ? $lastValidation->format('Y-m-d H:i:s') : 'none yet' }}</dd>
                     <dt>Execution switch</dt>
                     <dd id="switch-state">{{ $status->executionEnabled ? 'Active' : 'Inactive' }}</dd>
                 </dl>
                 <p class="muted" style="margin-bottom:0">
-                    "Last version seen" is the policy version on your most recent validation result. It is not an official
+                    "Last version seen" and "Last profile seen" come from your most recent validation result. They are not an official
                     statement of the active policy: the health check only reports <span class="mono">ok</span>.
                     The policy itself is owned by the Scope Enforcer and cannot be changed from this application.
                 </p>

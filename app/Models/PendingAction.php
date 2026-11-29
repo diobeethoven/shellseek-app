@@ -120,7 +120,7 @@ class PendingAction extends Model
         return ValidationResult::fromBackend(
             $this->request_id, $decision, (string) $this->risk_level, $this->execution_allowed === true,
             $this->reasons ?? [], $this->validation ?? [], (string) $this->policy_version, $authorization,
-            $this->reason_details, $this->checks,
+            $this->reason_details, $this->checks, $this->profile_id, $this->policy_sha256,
         );
     }
 }

@@ -23,13 +23,15 @@ class ScopeEnforcerController extends Controller
 
         // Last version seen on a validation result: NOT an official statement of the
         // active policy (GET /health only returns {"status":"ok"}). Own rows only.
-        $lastSeen = ActivityLog::query()->visibleTo($user)->whereNotNull('policy_version')->latest('id')->first(['policy_version', 'created_at']);
+        $lastSeen = ActivityLog::query()->visibleTo($user)->whereNotNull('policy_version')->latest('id')->first(['policy_version', 'profile_id', 'policy_sha256', 'created_at']);
         $lastValidation = ActivityLog::query()->visibleTo($user)->whereNotNull('decision')->latest('id')->value('created_at');
 
         return view('scope-enforcer.status', [
             'status' => $status->current(fresh: $request->boolean('refresh')),
             'host' => $this->host(),
             'policyVersion' => $lastSeen?->policy_version,
+            'profileId' => $lastSeen?->profile_id,
+            'policySha256' => $lastSeen?->policy_sha256,
             'lastValidation' => $lastValidation,
         ]);
     }

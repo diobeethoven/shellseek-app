@@ -141,7 +141,9 @@ it('shows archive/delete buttons only for the account\'s own logs', function () 
 
 // ------------------------------------------------------------ no admin
 
-it('has no admin page or role anywhere in the UI', function () {
+// Since 2026-11-29 an admin flag exists, but only for the policy-profile pages: there is still no
+// user-management page and the word "admin" never appears on the main pages.
+it('has no user-management page and shows no admin text on the main pages', function () {
     expect(collect(Route::getRoutes()->getRoutes())->map->uri()->filter(fn ($u) => str_contains($u, 'users'))->all())->toBe([]);
     $this->actingAs($this->alice)->get('/settings/users')->assertNotFound();
 

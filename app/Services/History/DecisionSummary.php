@@ -29,6 +29,7 @@ final class DecisionSummary
      *     windows: array<string, array<string, int>>,
      *     tools: list<array{tool: string, ALLOW: int, WARNING: int, DENY: int, none: int, total: int}>,
      *     tools_hidden: int,
+     *     profiles: list<array{profile: string|null, ALLOW: int, WARNING: int, DENY: int, none: int, total: int}>,
      *     reasons: list<array{reason: string, total: int}>|null
      * }
      */
@@ -39,6 +40,7 @@ final class DecisionSummary
         return [
             'windows' => $this->windows($user, $now),
             ...$this->tools($user),
+            'profiles' => $this->profiles($user),
             'reasons' => $this->reasons($user),
         ];
     }
@@ -89,6 +91,35 @@ final class DecisionSummary
         usort($sorted, fn ($a, $b) => [$b['total'], $a['tool']] <=> [$a['total'], $b['tool']]);
 
         return ['tools' => array_slice($sorted, 0, self::TOP_TOOLS), 'tools_hidden' => max(0, count($sorted) - self::TOP_TOOLS)];
+    }
+
+    /**
+     * Decisions per policy profile the backend reported (null = rows from before it was reported,
+     * or requests that never reached the Scope Enforcer).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function profiles(?User $user): array
+    {
+        $rows = ActivityLog::query()->visibleTo($user)->active()
+            ->selectRaw('profile_id, decision, count(*) as total')
+            ->groupBy('profile_id', 'decision')
+            ->get();
+
+        $by = [];
+        foreach ($rows as $row) {
+            $key = $row->profile_id ?? '';
+            $decision = in_array($row->decision, self::DECISIONS, true) ? $row->decision : 'none';
+            $by[$key] ??= ['profile' => $row->profile_id, 'ALLOW' => 0, 'WARNING' => 0, 'DENY' => 0, 'none' => 0, 'total' => 0];
+            $by[$key][$decision] += (int) $row->total;
+            $by[$key]['total'] += (int) $row->total;
+        }
+
+        $sorted = array_values($by);
+        // known profiles first (alphabetical), the "not available" bucket last
+        usort($sorted, fn ($a, $b) => [$a['profile'] === null, (string) $a['profile']] <=> [$b['profile'] === null, (string) $b['profile']]);
+
+        return $sorted;
     }
 
     /**

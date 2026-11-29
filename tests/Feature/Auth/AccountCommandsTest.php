@@ -15,8 +15,8 @@ it('lists accounts without passwords', function () {
     User::factory()->inactive()->create(['username' => 'bob', 'name' => 'Bob']);
 
     $this->artisan('shellseek:users')
-        ->expectsTable(['ID', 'Username', 'Name', 'Status', 'Registered'], User::orderBy('id')->get()->map(fn ($u) => [
-            $u->id, $u->username, $u->name, $u->is_active ? 'active' : 'inactive', $u->created_at?->format('Y-m-d H:i'),
+        ->expectsTable(['ID', 'Username', 'Name', 'Status', 'Role', 'Registered'], User::orderBy('id')->get()->map(fn ($u) => [
+            $u->id, $u->username, $u->name, $u->is_active ? 'active' : 'inactive', $u->is_admin ? 'admin' : 'user', $u->created_at?->format('Y-m-d H:i'),
         ])->all())
         ->assertSuccessful();
 });

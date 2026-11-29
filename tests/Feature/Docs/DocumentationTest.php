@@ -96,7 +96,7 @@ it('documents the account columns and the public routes', function () {
     expect($arch)->toContain('`/login`, `/register`')->toContain('`/up`')
         ->and(config('filesystems.disks.local.serve'))->toBeFalse()
         ->and(Schema::hasColumn('users', 'role'))->toBeFalse()
-        ->and(docs()['README.md'])->toContain('shellseek:user-activate')->toContain('no roles and no admin pages');
+        ->and(docs()['README.md'])->toContain('shellseek:user-activate')->toContain('shellseek:admin-grant')->toContain('no role that sees other accounts');
     foreach (['shellseek:users', 'shellseek:user-activate', 'shellseek:user-deactivate'] as $command) {
         expect(array_key_exists($command, Illuminate\Support\Facades\Artisan::all()))->toBeTrue("{$command} is documented but missing");
     }

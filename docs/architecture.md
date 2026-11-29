@@ -159,7 +159,7 @@ itself is not stored.
 | Confirmation | `confirmation` (`confirmed`, `cancelled`, `edited`, `superseded`, `expired`, `revalidated`), `confirmed_at` |
 | LLM | `llm_model`, `llm_output` (≤ 4 KB), `llm_failure`, `llm_duration_ms` |
 | Parse | `parse_failure`, `parse_detail`, `tool`, `action`, `target` (canonical: sent, signed, executed), `target_original` (as the LLM wrote it), `parameters` (JSON) |
-| Decision | `decision`, `risk_level`, `execution_allowed`, `reasons` (JSON), `validation` (JSON), `policy_version`, `origin`, `failure_code`, `authorization_issued_at`, `authorization_expires_at` |
+| Decision | `decision`, `risk_level`, `execution_allowed`, `reasons` (JSON), `validation` (JSON), `policy_version`, `profile_id`, `policy_sha256` (the profile and policy hash the backend decided under; audit and display only, null for older rows), `origin`, `failure_code`, `authorization_issued_at`, `authorization_expires_at` |
 | Gate | `gate_refusal` |
 | Execution | `execution_status`, `exit_code`, `argv` (JSON), `stdout`/`stderr` (≤ 64 KB), `execution_duration_ms`, `execution_reason`, `tool_version` |
 | Ownership | `user_id` (nullable FK to `users`, null on delete; local only, never sent to the Scope Enforcer; null for rows created before login existed) |
@@ -182,7 +182,7 @@ never sent to the browser).
 |---|---|
 | Identity | `id` (ULID), `user_id` (owner, nullable FK, null on delete → nobody may act), `activity_log_id` (nullable FK; a missing row blocks Execute/Edit/Cancel), `parent_id` (the action this one replaced by edit or re-validation), `request_id` (unique) |
 | Command | `tool`, `action`, `target`, `parameters` (JSON) |
-| Decision | `decision`, `risk_level`, `execution_allowed`, `policy_version`, `origin`, `failure_code`, `reasons`, `reason_details` and `checks` (display only), `validation`, `authorization` (hidden), `expires_at` (unix, ALLOW only) |
+| Decision | `decision`, `risk_level`, `execution_allowed`, `policy_version`, `profile_id`, `policy_sha256` (kept because the gate re-verifies the stored decision), `origin`, `failure_code`, `reasons`, `reason_details` and `checks` (display only), `validation`, `authorization` (hidden), `expires_at` (unix, ALLOW only) |
 | State | `status` (`pending`, `executed`, `refused`, `cancelled`, `superseded`, `expired`), `status_changed_at` |
 
 `executed` means the authorization was consumed by Execute (what happened is in the history row); `refused` means the
@@ -207,8 +207,11 @@ default `storage/{path}` routes are disabled (`config/filesystems.php`, `'serve'
 never serves stored files.
 
 **`users` columns:** `name`, `username` (unique, lowercase, 3–32 characters `a-z 0-9 . _ -`), `password`
-(hash) and `is_active` (default `false`). There is no email and no role column: every account is equal.
-`is_active` is not in `User::$fillable`; only `AccountStatus` (artisan, VM 1) changes it.
+(hash), `is_active` (default `false`) and `is_admin` (default `false`, since 2026-11-29). There is no email and no role
+column: for reconnaissance and logs every account is equal, and `is_admin` only marks who may manage Scope Enforcer policy
+profiles (it gives no access to other accounts' logs). Neither flag is in `User::$fillable`: `is_active` is changed only by
+`AccountStatus` and `is_admin` only by `shellseek:admin-grant` / `shellseek:admin-revoke` (artisan, VM 1); registration cannot
+set either. The `admin` middleware (after `auth` and `active`) reads the flag from the database on every request.
 
 | | Own logs | Other accounts' / ownerless logs | Account status |
 |---|---|---|---|
@@ -361,3 +364,18 @@ not archived (`active`). A row without a decision (LLM or parse failure, never s
 most common reasons are counted in the database with SQLite's `json_each` over the JSON `reasons` column (one query, five rows);
 reasons are grouped as stored, so one that embeds a number counts per distinct text. All values are escaped by Blade, and no page
 shows a secret, a secret file path or a file system path.
+
+## 16. Policy profile metadata and the admin flag (phase 3, VM 1 groundwork)
+
+Since 2026-11-29 the Scope Enforcer reports `profile_id` and `policy_sha256` in every validation response. The client reads
+them leniently and validates their shape (a plain profile id, 64 lower-case hex characters); anything else is dropped to
+null, never corrected. They are stored in `activity_logs` and `pending_actions` and shown on the validation panel, the
+Scope Enforcer Status page ("last profile seen") and the Decision summary ("by policy profile"). They are audit and display
+only: they are not part of the v1 signature and never influence a decision. Rows from before the fields existed show "not
+available".
+
+The admin flag (`users.is_admin`) is the access check for the write routes of the future policy-profile pages. It does not
+change what any account sees in its own history, and a non-admin gets 403 before any call to the Scope Enforcer admin API.
+The admin token for VM 2 is read from a mode 600 file (planned config key `SCOPE_ENFORCER_ADMIN_TOKEN_FILE`), like the
+validation token and the signing secret, never from `.env`.
+

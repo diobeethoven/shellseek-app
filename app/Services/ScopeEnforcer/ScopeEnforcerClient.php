@@ -285,7 +285,24 @@ final class ScopeEnforcerClient
             $authorization,
             self::displayEntries($data['reason_details'] ?? null, ['code', 'severity', 'field', 'message']),
             self::displayEntries($data['checks'] ?? null, ['code', 'field', 'message']),
+            self::profileId($data['profile_id'] ?? null),
+            self::policySha256($data['policy_sha256'] ?? null),
         );
+    }
+
+    /**
+     * Profile the backend decided under (audit and display only; it is not part of the
+     * v1 signature). Anything that is not a plain profile id is dropped, never "fixed".
+     */
+    private static function profileId(mixed $value): ?string
+    {
+        return is_string($value) && preg_match('/\A[a-z0-9][a-z0-9_.\-]{0,63}\z/', $value) === 1 ? $value : null;
+    }
+
+    /** SHA-256 of the policy the backend decided under (audit and display only). */
+    private static function policySha256(mixed $value): ?string
+    {
+        return is_string($value) && preg_match('/\A[0-9a-f]{64}\z/', $value) === 1 ? $value : null;
     }
 
     /**

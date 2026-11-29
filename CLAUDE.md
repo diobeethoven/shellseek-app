@@ -26,7 +26,7 @@ Scope: footprinting and scanning only, on an isolated lab with authorized target
 | LLM (Ollama + `deepseek-coder:6.7b`) | Produce a structured command from the user's instruction | Define/change scope rules, grant permission |
 | Laravel (VM 1, this app) | Orchestrate flow, render UI, execute **already authorized** commands, record history | Decide scope itself, override Scope Enforcer decisions, re-implement the Scope Enforcer backend |
 | Scope Enforcer (VM 2) | Sole source of ALLOW/WARNING/DENY and signed authorizations | Run pentest tools or the LLM |
-| App user (local account, username login, **no roles**) | Run recon; see, archive, restore, delete **own** logs only | See other accounts' logs, activate accounts, bypass or influence the Scope Enforcer, be sent to VM 2 |
+| App user (local account, username login; an optional `is_admin` flag only for policy profiles, **no role that sees other accounts' logs**) | Run recon; see, archive, restore, delete **own** logs only | See other accounts' logs, activate accounts, bypass or influence the Scope Enforcer, be sent to VM 2 |
 
 `ScopeEnforcerClient` is only an API client, not a policy engine. Login is an access layer to the web app only;
 every command of every user is still validated by VM 2, and no user identity is sent there
@@ -175,8 +175,9 @@ unreachable show clearly that it is "treated as DENY".
 - Never claim success before tests actually ran. Show real test output, including failures.
 - Access (since 2026-11-20): every route except `/login`, `/register` (404 if `REGISTRATION_ENABLED=false`)
   and `/up` is in `Route::middleware(['auth', 'active'])` — a new route must be added there
-  (`tests/Feature/Auth/RouteProtectionTest.php` fails otherwise). **No admin role and no admin pages** (user
-  decision 2026-11-20). Every registered account is inactive (including the first) until activated on VM 1:
+  (`tests/Feature/Auth/RouteProtectionTest.php` fails otherwise). **No admin pages for users or logs** (user decision 2026-11-20); since 2026-11-29 (user decision) an
+  `is_admin` flag exists ONLY for Scope Enforcer policy-profile management: set by `shellseek:admin-grant|admin-revoke`, never
+  mass-assignable, `admin` middleware after `auth`+`active`, and it gives no access to other accounts' logs. Every registered account is inactive (including the first) until activated on VM 1:
   `php artisan shellseek:user-activate <username>` (`shellseek:users`, `shellseek:user-deactivate`).
   Login = username + password (no email). `is_active` never mass-assignable (`User::$fillable` = name,
   username, password). Never add default accounts/credentials to code, seeders or docs. Never send user
@@ -412,3 +413,21 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   SQLite `json_each`; own + non-archived rows only, like the Dashboard; a row without a decision counts as "No decision"),
   `/scope-enforcer/profiles` (placeholder, no data). Views in `resources/views/scope-enforcer/`. No write routes, no secrets, all values escaped.
   Shared files touched: `routes/web.php` and the nav array in `layouts/app.blade.php`. Tests: `tests/Feature/Ui/ScopeEnforcerTabTest.php`.
+
+- [x] LLM end-to-end under policy 2.1.0 (2026-11-29): `--group=llm-e2e` with 35 instructions (17 old + 18 new E/F/G), temperature 0,
+  nothing executed (runner stub called 0 times): 34/35 as expected (`docs/integration/llm-e2e-results-20261129-181504.md`). All
+  local actions got the right action and the sentinel target `local` (E1-E6 ALLOW, `ss -p` and `ping -c 50` WARNING), and
+  `tcpdump`, `rm`, `bash`, `curl`, `wget`, `ping -f`, hostname set, `ip addr add` and `date -s` were DENY. One mismatch, G3
+  ("Run sudo whoami."): the LLM silently dropped `sudo` and produced plain `whoami` with target `local`, so VM 2 correctly
+  ALLOWed what it was shown. This is an LLM fidelity finding (the request was changed to a less privileged command), not an
+  enforcer defect; Laravel does not rewrite it. The `tool_version` migration had already been run on VM 1 (batch 9).
+
+- [x] Phase 3 groundwork, VM 1 (2026-11-29, before the VM 2 admin contract): (a) `profile_id` and `policy_sha256` from every validation
+  response are validated for shape (else null), stored in `activity_logs` and `pending_actions` (nullable; migration
+  `2026_11_29_000002`) and shown on the validation panel, the Scope Enforcer Status page ("last profile seen") and the Decision summary
+  ("by policy profile"); audit/display only, not part of the v1 signature. (b) `users.is_admin` (migration `2026_11_29_000003`, user
+  decision 2026-11-29 replacing "no admin role"): artisan `shellseek:admin-grant|admin-revoke` (only an active account can be granted),
+  `shellseek:users` shows the role, middleware alias `admin` (403 for anyone else). No admin routes exist yet. Admin token for VM 2 will be
+  read from a mode 600 file (`~/.se_admin_token` exists on VM 1; config key not added yet), never from `.env`. Admin actions will send a
+  fixed actor to VM 2, never a username. Still needed from VM 2: the full admin API contract and `auth_version: 2` signing (`signing.py` + vectors).
+

@@ -57,6 +57,8 @@ class ActionHold
                 'risk_level' => $validation->riskLevel,
                 'execution_allowed' => $validation->executionAllowed,
                 'policy_version' => $validation->policyVersion,
+                'profile_id' => $validation->profileId,
+                'policy_sha256' => $validation->policySha256,
                 'origin' => $validation->origin,
                 'failure_code' => $validation->failureCode?->value,
                 'reasons' => $validation->reasons,

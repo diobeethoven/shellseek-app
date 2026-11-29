@@ -36,6 +36,9 @@ final class ValidationResult
         /** Display only (never used for a decision); null when the backend did not send it. */
         public readonly ?array $reasonDetails = null,
         public readonly ?array $checks = null,
+        /** Audit/display only for now (not part of the v1 signature): the profile and policy hash the backend decided under. */
+        public readonly ?string $profileId = null,
+        public readonly ?string $policySha256 = null,
     ) {}
 
     /**
@@ -53,11 +56,13 @@ final class ValidationResult
         ?Authorization $authorization,
         ?array $reasonDetails = null,
         ?array $checks = null,
+        ?string $profileId = null,
+        ?string $policySha256 = null,
     ): self {
         return new self(
             $requestId, $decision, $riskLevel, $executionAllowed, $reasons,
             $validation, $policyVersion, $authorization, self::ORIGIN_BACKEND, null,
-            $reasonDetails, $checks,
+            $reasonDetails, $checks, $profileId, $policySha256,
         );
     }
 
@@ -101,6 +106,8 @@ final class ValidationResult
             'reasons' => $this->reasons,
             'validation' => $this->validation,
             'policy_version' => $this->policyVersion,
+            'profile_id' => $this->profileId,
+            'policy_sha256' => $this->policySha256,
             'authorization' => $this->authorization?->toArray(),
             'reason_details' => $this->reasonDetails,
             'checks' => $this->checks,

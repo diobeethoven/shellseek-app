@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use App\Models\User;
 use Illuminate\Console\Command;
 
-/** VM 1 only: list accounts and whether they are active. Never shows passwords. */
+/** VM 1 only: list accounts, whether they are active and whether they are admin. Never shows passwords. */
 class ListUsers extends Command
 {
     protected $signature = 'shellseek:users';
@@ -14,7 +14,7 @@ class ListUsers extends Command
 
     public function handle(): int
     {
-        $users = User::query()->orderBy('id')->get(['id', 'name', 'username', 'is_active', 'created_at']);
+        $users = User::query()->orderBy('id')->get(['id', 'name', 'username', 'is_active', 'is_admin', 'created_at']);
 
         if ($users->isEmpty()) {
             $this->info('No accounts yet. Register one at /register, then activate it here.');
@@ -22,8 +22,8 @@ class ListUsers extends Command
             return self::SUCCESS;
         }
 
-        $this->table(['ID', 'Username', 'Name', 'Status', 'Registered'], $users->map(fn (User $u) => [
-            $u->id, $u->username, $u->name, $u->is_active ? 'active' : 'inactive', $u->created_at?->format('Y-m-d H:i'),
+        $this->table(['ID', 'Username', 'Name', 'Status', 'Role', 'Registered'], $users->map(fn (User $u) => [
+            $u->id, $u->username, $u->name, $u->is_active ? 'active' : 'inactive', $u->is_admin ? 'admin' : 'user', $u->created_at?->format('Y-m-d H:i'),
         ])->all());
 
         return self::SUCCESS;

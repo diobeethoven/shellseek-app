@@ -638,3 +638,41 @@ it('shows the not-installed message after a plain form submit (no JavaScript)', 
     $this->get('/recon/'.ActivityLog::sole()->id)->assertOk()->assertSee('is not installed on this machine')->assertSee('sudo apt install whois');
     expect($this->calls)->toBe(0)->and($pending->refresh()->status)->toBe('pending');
 });
+
+// ------------------------------------------- profile metadata (phase 3 groundwork)
+
+it('stores the profile id and policy hash on the history row and the pending action, and Execute still works', function () {
+    $hash = str_repeat('a', 64);
+    cfFake('ALLOW', ['profile_id' => 'standard-2', 'policy_sha256' => $hash]);
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+    $pending = onlyPending();
+    $log = ActivityLog::sole();
+
+    expect($log->profile_id)->toBe('standard-2')->and($log->policy_sha256)->toBe($hash)
+        ->and($pending->profile_id)->toBe('standard-2')->and($pending->policy_sha256)->toBe($hash)
+        ->and($pending->toValidationResult()->profileId)->toBe('standard-2');
+
+    $this->postJson(route('pending.execute', $pending))->assertOk()->assertJsonPath('status', 'executed'); // v1 signature unchanged
+    expect($this->calls)->toBe(1);
+
+    $html = $this->get('/recon/'.$log->id)->assertOk()->getContent();
+    expect($html)->toContain('data-profile>standard-2')->toContain('sha256 aaaaaaaaaaaa…');
+});
+
+it('shows "not available" and still works when the backend reports no profile', function () {
+    cfFake('ALLOW');
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+
+    $html = $this->get('/recon/'.ActivityLog::sole()->id)->assertOk()->getContent();
+    expect(ActivityLog::sole()->profile_id)->toBeNull()->and(onlyPending()->policy_sha256)->toBeNull()
+        ->and($html)->toContain('data-profile>not available');
+    $this->postJson(route('pending.execute', onlyPending()))->assertOk()->assertJsonPath('status', 'executed');
+});
+
+it('stores nothing for a malformed profile id or hash and the decision is unchanged', function () {
+    cfFake('WARNING', ['profile_id' => '<script>alert(1)</script>', 'policy_sha256' => 'nope']);
+
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk()->assertJsonPath('decision', 'WARNING');
+
+    expect(ActivityLog::sole()->profile_id)->toBeNull()->and(ActivityLog::sole()->policy_sha256)->toBeNull();
+});

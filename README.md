@@ -46,7 +46,7 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 | LLM (Ollama, local) | Propose one structured command | Set or change scope rules, grant permission |
 | ShellSeek (this app, Laravel) | Orchestrate the flow, show the UI, record history, run **authorized** commands | Make scope decisions, override the Scope Enforcer |
 | Scope Enforcer (VM 2) | Decide ALLOW / WARNING / DENY, issue signed authorizations | Run tools or the LLM |
-| Signed-in user (all accounts equal, no roles) | Run reconnaissance, see and manage **their own** logs | See other accounts' logs, bypass the Scope Enforcer — every command of every user is still validated |
+| Signed-in user (all accounts equal for recon and logs; an *admin* only manages policy profiles) | Run reconnaissance, see and manage **their own** logs | See other accounts' logs (admins neither), bypass the Scope Enforcer — every command of every user is still validated |
 
 ## How a request flows
 
@@ -161,9 +161,13 @@ Login controls **who may use this web application**. It does **not** replace the
 command of every signed-in user is still validated by VM 2, and the user identity is stored only in the
 local database — it is never sent to VM 2 (`requested_by` stays `laravel-app`).
 
-There are **no roles and no admin pages**: every account is equal, runs reconnaissance and sees only its
+There is **no role that sees other accounts' logs**: every account runs reconnaissance and sees only its
 own requests (Log, Dashboard, Validation Results, result pages; other accounts' entries answer 404). Each
-account may archive, restore and delete only its own log entries (if `HISTORY_MANAGEMENT_ENABLED`).
+account may archive, restore and delete only its own log entries (if `HISTORY_MANAGEMENT_ENABLED`). An account can
+additionally be an **admin** (since 2026-11-29), solely to manage Scope Enforcer policy profiles (planned phase 3 pages): the flag
+gives **no access to other accounts' logs**, there are no user-management pages, and it is set only on VM 1 with
+`php artisan shellseek:admin-grant <username>` (undo: `shellseek:admin-revoke`). It is not mass-assignable and cannot be set at
+registration.
 
 - **Registration:** name, **username** (3–32 characters: `a-z 0-9 . _ -`, stored lowercase, unique) and
   password. No email (offline lab, no mail). Every new account is **inactive** — including the first — until
