@@ -10,6 +10,8 @@ use App\Services\Command\TargetCanonicalizer;
 use App\Services\Execution\ExecutionGate;
 use App\Services\Execution\ExecutionService;
 use App\Services\Execution\ExecutionStatus;
+use App\Services\Execution\ToolAvailability;
+use App\Services\Execution\ToolVersionProbe;
 use App\Services\History\HistoryLogService;
 use App\Services\History\HistoryWriteException;
 use App\Services\History\Outcome;
@@ -37,6 +39,8 @@ class ConfirmationService
         private readonly ExecutionService $executor,
         private readonly RequestIdGenerator $ids,
         private readonly TargetCanonicalizer $targets,
+        private readonly ToolAvailability $availability,
+        private readonly ToolVersionProbe $versions,
     ) {}
 
     public function execute(PendingAction $pending): ActionResult
@@ -51,6 +55,18 @@ class ConfirmationService
             $log = $pending->activityLog;
             if ($log === null) {
                 return ActionResult::error(409, 'history_missing', 'The history record of this action no longer exists. For safety nothing was executed.', $pending);
+            }
+
+            // A catalogued tool whose binary is missing cannot run here. Nothing is
+            // claimed or consumed, so after the user installs it (themselves) the
+            // same pending action can still be executed while its authorization lives.
+            if ($this->availability->isMissing($pending->tool)) {
+                $suggestion = $this->availability->installSuggestion($pending->tool);
+
+                return ActionResult::error(409, 'tool_not_installed',
+                    'The tool "'.$pending->tool.'" is not installed on this machine, so nothing was executed.'
+                    .($suggestion === null ? '' : ' Install it yourself in a terminal ('.$suggestion.'), then reload this page and press Execute.'),
+                    $pending);
             }
 
             // An authorization lives 60 s: after that it is never executed, the
@@ -75,7 +91,9 @@ class ConfirmationService
             }
 
             $execution = $this->executor->run($gate->command);
-            $this->history->recordExecution($log, $execution);
+            // Audit only: the tool version never changes the result. Probed after the run,
+            // and only if a process was actually started (kill switch on).
+            $this->history->recordExecution($log, $execution, $execution->wasStarted() ? $this->versions->probe($pending->tool) : null);
 
             $completed = $execution->status === ExecutionStatus::Completed;
             $message = match ($execution->status) {

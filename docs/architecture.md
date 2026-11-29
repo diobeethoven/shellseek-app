@@ -35,7 +35,10 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
 | `TargetCanonicalizer` | `app/Services/Command` | Mirrors the backend's target normalization (CIDR prefix, IPv4 unchanged, otherwise lowercase); returns anything unrecognised as-is; no scope decision |
 | `SignatureVerifier` | `app/Services/Execution` | Interface; bound to `HmacSignatureVerifier` (`UnavailableSignatureVerifier` remains as an always-refusing fallback) |
 | `HmacSignatureVerifier` / `CanonicalString` | `app/Services/Execution` | Port of the backend's `signing.py`: length-prefixed canonical string, Python-identical parameter JSON, `hash_equals`; no readable signing secret → Unavailable |
-| `ExecutionService` | `app/Services/Execution` | Runs an `AuthorizedCommand` only if the kill switch `execution.enabled` (`EXECUTION_ENABLED`, default off) is on; catalog binary, argv only, timeout, output cap |
+| `ExecutionService` | `app/Services/Execution` | Runs an `AuthorizedCommand` only if the kill switch `execution.enabled` (`EXECUTION_ENABLED`, default off) is on; catalog binary, argv only, timeout, output cap. argv is `[binary, ...parameters, target]`, or `[binary, ...parameters]` for a catalog tool with `scope: local` |
+| `ToolCatalog` | `app/Services/Execution` | Read-only view of `config/tools.php`: binary, `scope` (`network` default, `local`), package text, argv shape. Never decides scope |
+| `ToolAvailability` | `app/Services/Execution` | Detects that the binary of a catalogued tool is missing and gives the install suggestion (text only). Never installs, never runs `apt` or `sudo` |
+| `ToolVersionProbe` | `app/Services/Execution` | Audit only: first line of the tool's own version output (fixed catalog `version_args`), taken after a command ran; failure is ignored |
 | `SymfonyProcessRunner` | `app/Services/Execution` | The only class that starts processes |
 | `HistoryLogService` | `app/Services/History` | Writes `activity_logs`; masks secrets via `SecretMasker` |
 | `SystemStatusService` | `app/Services/Status` | Health of VM 2 and Ollama (informational, cached 15 s) |
@@ -111,7 +114,7 @@ The old automatic execution of an ALLOW is gone: the user **always** chooses Exe
 | Client, consistency | ALLOW without `execution_allowed`/authorization; WARNING/DENY with them; bad algorithm/signature format | DENY |
 | Confirmation | Execute on DENY/WARNING/fail-closed (403); action not owned (404); already handled, cancelled, superseded or expired (409); history row gone (409); authorization expired → not executed, validated again | not executed |
 | Gate | not a backend ALLOW, command or `request_id` differs, TTL > 60 s, issued in the future (> 5 s skew), expired, already used (replay), signature not valid | not executed |
-| Execution | kill switch off (`EXECUTION_ENABLED` not `true`) → outcome `execution_disabled`; tool not in catalog, binary missing/relative, target empty or starting with `-`, NUL byte, root, expired just before start | not executed |
+| Execution | kill switch off (`EXECUTION_ENABLED` not `true`) → outcome `execution_disabled`; tool not in catalog, binary missing/relative, target empty or starting with `-`, NUL byte, local tool with a target other than `local`, network tool with target `local`, root, expired just before start | not executed |
 
 Retry policy (client): at most **one** retry, only when the TCP connection was never established
 (curl errno 6/7, or 28 with `connect_time` 0). Read timeouts and HTTP responses are never retried, to avoid
@@ -157,7 +160,7 @@ itself is not stored.
 | Parse | `parse_failure`, `parse_detail`, `tool`, `action`, `target` (canonical: sent, signed, executed), `target_original` (as the LLM wrote it), `parameters` (JSON) |
 | Decision | `decision`, `risk_level`, `execution_allowed`, `reasons` (JSON), `validation` (JSON), `policy_version`, `origin`, `failure_code`, `authorization_issued_at`, `authorization_expires_at` |
 | Gate | `gate_refusal` |
-| Execution | `execution_status`, `exit_code`, `argv` (JSON), `stdout`/`stderr` (≤ 64 KB), `execution_duration_ms`, `execution_reason` |
+| Execution | `execution_status`, `exit_code`, `argv` (JSON), `stdout`/`stderr` (≤ 64 KB), `execution_duration_ms`, `execution_reason`, `tool_version` |
 | Ownership | `user_id` (nullable FK to `users`, null on delete; local only, never sent to the Scope Enforcer; null for rows created before login existed) |
 | Management | `archived_at` (set = archived: hidden from Log, Dashboard and Validation Results, restorable) |
 
@@ -190,7 +193,7 @@ gate refused and nothing ran. Only `pending` can be acted on.
 |---|---|---|
 | HMAC verification | `HmacSignatureVerifier` (active once the signing secret file is readable) | Re-run the vector tests whenever the backend's `signing.py` changes |
 | WARNING approval | `WarningApprovalPolicy` bound to `DisabledWarningApproval` | Not planned (research limitation, decided 2026-11-23, option B). Would need a backend mechanism that issues a signed authorization; must still pass the gate |
-| Tools | `config/tools.php` (nmap, whois, provisional) | Add/edit entries; no code change |
+| Tools | `config/tools.php` (network and local tools, provisional) | Add/edit entries; no code change |
 
 ## 8. Access control (accounts)
 
@@ -305,3 +308,26 @@ like a DENY but remains visible with its reasons. Thesis consequence: the WARNIN
 confirmation" is not implemented. A future flow needs a VM 2 change (approval endpoint or signed approved WARNING, with a
 new signature marker and test vectors) plus ownership, single-use and TTL checks on VM 1; without roles the approver
 equals the requester.
+
+## 14. Local actions and missing tools (phase 2)
+
+Read-only tools of this machine (`ip`, `ss`, `hostname`, `pwd`, `whoami`, `id`, `date`, `uptime`, `uname`, `df`, `free`,
+`ifconfig`, `arp`, `netstat`, `route`) use the action `local_info` and the sentinel target `local`. `ping` uses
+`connectivity_check` and `tracepath` uses `trace_path`, both with an IP address or a domain name. The contract with the
+Scope Enforcer does not change: `local` is sent as an ordinary `target` and is part of the signed canonical string, and
+`TargetCanonicalizer` leaves it unchanged. Laravel does not decide scope here.
+
+Only the argument list differs. The catalog entry (not the LLM, not the target value of a response) says whether a tool is
+`local`, and `ExecutionService` then runs `[binary, ...parameters]` without `local`. Two local invariants refuse an argv
+that was not meant: a local tool only runs with target `local`, and a network tool never runs with target `local`. The
+ExecutionGate still verifies the signature over the exact command that was checked, so changing `local` to an IP after the
+authorization is a `CommandMismatch`. Tools missing from the catalog are still sent to the Scope Enforcer and are never
+executed.
+
+`ToolAvailability` checks `is_executable(binary)` of a catalogued tool. For a pending ALLOW or WARNING whose binary is
+missing, `allowed_actions` has no `execute`, Execute is refused server-side with `tool_not_installed` (nothing is claimed
+or consumed), and the response carries `tool_not_installed` with a plain-text suggestion built from the catalog `package`
+field, for example `sudo apt install iputils-tracepath`. The user runs it in their own terminal; the application never
+installs anything and the package name never comes from the LLM. DENY, fail-closed and uncatalogued tools get no
+suggestion. After the install a reload re-checks, and Execute works again without a new validation while the authorization
+has not expired.

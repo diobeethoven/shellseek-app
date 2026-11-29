@@ -4,8 +4,10 @@ namespace App\Providers;
 
 use App\Services\Execution\HmacSignatureVerifier;
 use App\Services\Execution\ProcessRunner;
+use App\Services\Execution\ProcessToolVersionProbe;
 use App\Services\Execution\SignatureVerifier;
 use App\Services\Execution\SymfonyProcessRunner;
+use App\Services\Execution\ToolVersionProbe;
 use App\Services\Recon\DisabledWarningApproval;
 use App\Services\Recon\WarningApprovalPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -30,6 +32,9 @@ class AppServiceProvider extends ServiceProvider
 
         // The only class allowed to start a process (argv array, no shell).
         $this->app->singleton(ProcessRunner::class, SymfonyProcessRunner::class);
+
+        // Audit-only tool version (fixed catalog arguments, after a command ran).
+        $this->app->singleton(ToolVersionProbe::class, ProcessToolVersionProbe::class);
     }
 
     /**

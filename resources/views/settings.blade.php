@@ -93,12 +93,13 @@
         @else
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Tool</th><th>Action</th><th>Target</th><th class="hide-sm">LLM hint</th><th>Binary</th><th>Timeout</th></tr></thead>
+                    <thead><tr><th>Tool</th><th>Action</th><th>Scope</th><th>Target</th><th class="hide-sm">LLM hint</th><th>Binary</th><th>Timeout</th></tr></thead>
                     <tbody>
                     @foreach ($tools as $name => $tool)
                         <tr>
                             <td class="mono">{{ $name }}</td>
                             <td class="mono">{{ $tool['action'] ?? '—' }}</td>
+                            <td>{{ $tool['scope'] ?? 'network' }}</td>
                             <td>{{ $tool['target'] ?? '—' }}</td>
                             <td class="hide-sm cell-muted">{{ $tool['hint'] ?? '—' }}</td>
                             <td class="mono">{{ $tool['binary'] ?? '—' }}</td>

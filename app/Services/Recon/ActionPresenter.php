@@ -4,6 +4,9 @@ namespace App\Services\Recon;
 
 use App\Models\ActivityLog;
 use App\Models\PendingAction;
+use App\Services\Execution\ToolAvailability;
+use App\Services\Execution\ToolCatalog;
+use App\Services\ScopeEnforcer\ValidationResult;
 use Illuminate\Contracts\Config\Repository as Config;
 
 /**
@@ -16,7 +19,11 @@ class ActionPresenter
 {
     public const NO_DETAILS_NOTICE = 'No detailed reasons from the Scope Enforcer.';
 
-    public function __construct(private readonly Config $config) {}
+    public function __construct(
+        private readonly Config $config,
+        private readonly ToolCatalog $catalog,
+        private readonly ToolAvailability $availability,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -44,6 +51,7 @@ class ActionPresenter
             'expires_at' => $pending?->expires_at === null ? null : date(DATE_ATOM, $pending->expires_at),
             'expires_at_unix' => $pending?->expires_at,
             'allowed_actions' => $this->allowedActions($pending),
+            'tool_not_installed' => $this->toolNotInstalled($pending),
             'policy_version' => $pending?->policy_version,
             'execution_enabled' => $this->config->get('execution.enabled') === true,
             'log_id' => $log?->id,
@@ -66,7 +74,38 @@ class ActionPresenter
             return [];
         }
 
-        return $pending->isAllowCandidate() ? ['execute', 'edit', 'cancel'] : ['edit', 'cancel'];
+        // A catalogued tool whose binary is missing cannot be executed here.
+        $canExecute = $pending->isAllowCandidate() && ! $this->availability->isMissing($pending->tool);
+
+        return $canExecute ? ['execute', 'edit', 'cancel'] : ['edit', 'cancel'];
+    }
+
+    /**
+     * Set only for a still-pending ALLOW or WARNING whose catalogued binary is
+     * missing. DENY, fail-closed and uncatalogued tools never get an install
+     * suggestion. The suggestion is plain text for the user to run themselves;
+     * the package name comes from the catalog, never from the LLM.
+     *
+     * @return array{tool: string, message: string, package: string|null, install_suggestion: string|null}|null
+     */
+    public function toolNotInstalled(?PendingAction $pending): ?array
+    {
+        if ($pending === null || ! $pending->isPending()
+            || $pending->origin !== ValidationResult::ORIGIN_BACKEND
+            || ! in_array($pending->decision, ['ALLOW', 'WARNING'], true)
+            || ! $this->availability->isMissing($pending->tool)) {
+            return null;
+        }
+
+        $suggestion = $this->availability->installSuggestion($pending->tool);
+
+        return [
+            'tool' => $pending->tool,
+            'message' => 'The tool "'.$pending->tool.'" is not installed on this machine, so Execute is unavailable.'
+                .($suggestion === null ? '' : ' Install it yourself in a terminal ('.$suggestion.'), then reload this page.'),
+            'package' => $this->catalog->package($pending->tool),
+            'install_suggestion' => $suggestion,
+        ];
     }
 
     /**
@@ -77,8 +116,8 @@ class ActionPresenter
      */
     private function command(PendingAction $pending): array
     {
-        $binary = $this->config->get('tools.'.$pending->tool.'.binary');
-        $argv = [is_string($binary) ? $binary : $pending->tool, ...($pending->parameters ?? []), $pending->target];
+        $binary = $this->catalog->binary($pending->tool);
+        $argv = $this->catalog->argv($pending->tool, $binary ?? $pending->tool, $pending->parameters ?? [], $pending->target);
 
         return [
             'tool' => $pending->tool,

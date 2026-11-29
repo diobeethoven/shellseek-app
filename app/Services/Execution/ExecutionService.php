@@ -13,7 +13,8 @@ use Throwable;
  * - does nothing at all unless the kill switch execution.enabled is on
  *   (EXECUTION_ENABLED=true; default off), checked first on every call;
  * - accepts ONLY AuthorizedCommand (no other way in);
- * - binary comes from a fixed allowlist, argv = [binary, ...parameters, target];
+ * - binary comes from a fixed allowlist, argv = [binary, ...parameters, target]
+ *   (a catalog tool with scope "local" runs [binary, ...parameters] and only with target "local");
  * - no shell, minimal environment, timeout and output cap;
  * - re-checks expiry right before starting; refuses to run as root.
  *
@@ -27,6 +28,7 @@ final class ExecutionService
     public function __construct(
         private readonly ProcessRunner $runner,
         private readonly Config $config,
+        private readonly ToolCatalog $catalog,
     ) {}
 
     public function run(AuthorizedCommand $command): ExecutionResult
@@ -41,8 +43,8 @@ final class ExecutionService
                 return ExecutionResult::disabled($id, self::DISABLED_REASON);
             }
 
-            $tool = $this->config->get('tools.'.$command->tool);
-            if (! is_array($tool) || ! is_string($tool['binary'] ?? null)) {
+            $tool = $this->catalog->entry($command->tool);
+            if ($tool === null || ! is_string($tool['binary'] ?? null)) {
                 return $this->refuse($id, 'Tool "'.$command->tool.'" has no configured executable.');
             }
 
@@ -53,6 +55,17 @@ final class ExecutionService
 
             if ($command->target === '' || str_starts_with($command->target, '-')) {
                 return $this->refuse($id, 'Target must not be empty or start with "-".');
+            }
+
+            // The sentinel "local" belongs to local tools only. These are local
+            // safety invariants (never an argv that was not meant), not scope
+            // decisions; the signed command was already bound by the gate.
+            $isLocal = $this->catalog->isLocal($command->tool);
+            if ($isLocal && $command->target !== ToolCatalog::LOCAL_TARGET) {
+                return $this->refuse($id, 'Local tool "'.$command->tool.'" only runs with target "'.ToolCatalog::LOCAL_TARGET.'".');
+            }
+            if (! $isLocal && strtolower($command->target) === ToolCatalog::LOCAL_TARGET) {
+                return $this->refuse($id, 'Target "'.ToolCatalog::LOCAL_TARGET.'" is reserved for local tools.');
             }
 
             foreach ([$command->target, ...$command->parameters] as $arg) {
@@ -69,7 +82,7 @@ final class ExecutionService
                 return $this->refuse($id, 'Authorization expired before execution; validate again.');
             }
 
-            $argv = [$binary, ...$command->parameters, $command->target];
+            $argv = $this->catalog->argv($command->tool, $binary, $command->parameters, $command->target);
             $timeout = (float) min((int) ($tool['timeout'] ?? 0), (int) $this->config->get('execution.max_timeout'));
             if ($timeout <= 0) {
                 return $this->refuse($id, 'Invalid timeout configuration.', $argv);

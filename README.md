@@ -109,7 +109,7 @@ group/other permissions are rejected (fail-closed). The Settings page shows only
 |---|---|
 | `config/scope_enforcer.php` | Base URL, timeouts (`SCOPE_ENFORCER_*` in `.env`), fixed `requested_by`, 60 s TTL, 16 KB limit |
 | `config/llm.php` | Ollama URL (must be loopback), model, timeouts, temperature 0 |
-| `config/tools.php` | **Provisional tool catalog**: action, target kind and LLM hint per tool, plus the absolute binary and timeout used for execution. Edit it when the research is final — no code change needed. It is not a policy. |
+| `config/tools.php` | **Provisional tool catalog**: action, scope (`network` or `local`), target kind and LLM hint per tool, plus the absolute binary, timeout, an apt package name (suggestion text only) and optional version arguments. Local tools (`ip`, `ss`, `hostname`, ...) use the sentinel target `local` and run without a target. A missing binary disables Execute and shows an install suggestion; the application never installs anything. Edit it when the research is final — no code change needed. It is not a policy. |
 | `config/execution.php` / `EXECUTION_ENABLED` | **Kill switch** (default off; only `true` — or Laravel's alias `(true)` — turns it on; anything else keeps it off), global max timeout (300 s), output cap, child environment (`PATH`, `LANG` only) |
 | `APP_TIMEZONE` | Display timezone (default `UTC`; `.env.example` suggests `Asia/Jakarta`) |
 | `HISTORY_MANAGEMENT_ENABLED` | Archive/Delete buttons on the Log page (default `true`; `false` = read-only history) |

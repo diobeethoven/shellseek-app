@@ -9,7 +9,9 @@
         $tone = match ($pending->decision) { 'ALLOW' => 'ok', 'WARNING' => 'warn', default => 'deny' };
         $open = $allowed !== [];
         $remaining = $pending->expires_at ? max(0, $pending->expires_at - time()) : null;
-        $cmdline = trim($pending->tool.' '.implode(' ', $pending->parameters ?? []).' '.$pending->target);
+        $isLocalTool = app(\App\Services\Execution\ToolCatalog::class)->isLocal($pending->tool);
+        $cmdline = trim($pending->tool.' '.implode(' ', $pending->parameters ?? []).($isLocalTool ? '' : ' '.$pending->target));
+        $missing = app(\App\Services\Recon\ActionPresenter::class)->toolNotInstalled($pending);
     @endphp
     <section class="confirm tone-{{ $tone }}{{ $open ? '' : ' is-closed' }}" aria-label="Confirmation" data-confirm-card
              data-pending-id="{{ $pending->id }}" data-pending-status="{{ $pending->status }}"
@@ -38,6 +40,12 @@
             </ul>
         @endif
         @if ($notice)<p class="muted confirm-note">{{ $notice }}</p>@endif
+        @if ($missing)
+            <p class="confirm-note" role="status" data-tool-not-installed>
+                {{ $missing['message'] }}
+                @if ($missing['install_suggestion'])<code class="mono">{{ $missing['install_suggestion'] }}</code>@endif
+            </p>
+        @endif
 
         @if ($open)
             @if ($remaining !== null)

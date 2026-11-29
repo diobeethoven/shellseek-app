@@ -506,3 +506,135 @@ it('lets exactly one of several claims win', function () {
         ->and($b->claim(App\Enums\PendingStatus::Cancelled))->toBeFalse()
         ->and($b->refresh()->status)->toBe('executed');
 });
+
+// ------------------------------------------------------- missing tool (phase 2)
+
+it('refuses Execute with tool_not_installed for a missing binary, keeps the action pending and only suggests the install', function () {
+    config(['tools.whois.binary' => '/nonexistent/whois']);
+    cfFake();
+    $r = $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+
+    $r->assertJsonPath('allowed_actions', ['edit', 'cancel'])
+        ->assertJsonPath('tool_not_installed.tool', 'whois')
+        ->assertJsonPath('tool_not_installed.package', 'whois')
+        ->assertJsonPath('tool_not_installed.install_suggestion', 'sudo apt install whois');
+
+    $pending = onlyPending();
+    $this->postJson(route('pending.execute', $pending))
+        ->assertStatus(409)->assertJsonPath('status', 'tool_not_installed')
+        ->assertJsonPath('allowed_actions', ['edit', 'cancel']);
+
+    expect($this->calls)->toBe(0)
+        ->and($pending->refresh()->status)->toBe('pending')
+        ->and(ActivityLog::sole()->outcome)->toBe('awaiting_confirmation')
+        ->and(Illuminate\Support\Facades\Cache::has('gate:used:REQ-001'))->toBeFalse();
+});
+
+it('enables Execute again once the binary exists, without validating again', function () {
+    config(['tools.whois.binary' => '/nonexistent/whois']);
+    cfFake();
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+    $pending = onlyPending();
+    $this->postJson(route('pending.execute', $pending))->assertStatus(409);
+
+    config(['tools.whois.binary' => '/usr/bin/env']); // the user installed it
+    $show = $this->getJson(route('pending.show', $pending))->assertOk();
+    expect($show->json('allowed_actions'))->toBe(['execute', 'edit', 'cancel'])->and($show->json('tool_not_installed'))->toBeNull();
+
+    $this->postJson(route('pending.execute', $pending))->assertOk()->assertJsonPath('status', 'executed');
+
+    expect($this->calls)->toBe(1)->and(count(cfSeBodies()))->toBe(1);
+});
+
+it('shows the install suggestion as text on the page and offers no Execute control', function () {
+    config(['tools.whois.binary' => '/nonexistent/whois']);
+    cfFake();
+    $this->post('/recon', ['instruction' => CF_INSTRUCTION]);
+
+    $html = $this->get('/recon/'.ActivityLog::sole()->id)->assertOk()->getContent();
+
+    expect($html)->toContain('data-tool-not-installed')->toContain('sudo apt install whois')
+        ->and($html)->not->toContain('data-execute')->not->toContain('/execute');
+});
+
+it('gives a missing tool an install suggestion for ALLOW and WARNING only, never for DENY or an uncatalogued tool', function (string $decision, bool $catalogued, ?string $suggestion) {
+    config(['tools.whois.binary' => '/nonexistent/whois']);
+    if (! $catalogued) {
+        config(['tools.whois' => null]);
+    }
+    cfFake($decision);
+
+    $r = $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk()->assertJsonPath('decision', $decision);
+
+    expect($r->json('tool_not_installed.install_suggestion'))->toBe($suggestion)
+        ->and($r->json('tool_not_installed') === null)->toBe($suggestion === null);
+    if ($suggestion === null) {
+        expect($r->getContent())->not->toContain('apt install');
+    }
+})->with([
+    'ALLOW, catalogued' => ['ALLOW', true, 'sudo apt install whois'],
+    'WARNING, catalogued' => ['WARNING', true, 'sudo apt install whois'],
+    'DENY, catalogued' => ['DENY', true, null],
+    'ALLOW, uncatalogued' => ['ALLOW', false, null],
+]);
+
+it('never runs an uncatalogued tool even when the backend allowed it', function () {
+    config(['tools.whois' => null]);
+    cfFake('ALLOW');
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])
+        ->assertJsonPath('allowed_actions', ['execute', 'edit', 'cancel']);
+
+    $this->postJson(route('pending.execute', onlyPending()));
+
+    expect($this->calls)->toBe(0);
+});
+
+it('never builds an install suggestion from a package name that is not a plain package name', function (string $package) {
+    config(['tools.whois.binary' => '/nonexistent/whois', 'tools.whois.package' => $package]);
+    cfFake();
+
+    $r = $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+
+    expect($r->json('tool_not_installed.install_suggestion'))->toBeNull()
+        ->and($r->json('tool_not_installed.package'))->toBeNull()
+        ->and($r->getContent())->not->toContain('apt install');
+})->with(['semicolon' => ['whois; rm -rf /'], 'space' => ['a b'], 'dash first' => ['-y'], 'empty' => ['']]);
+
+it('stores the tool version after a run and never probes when nothing was started', function (bool $enabled, ?string $expected, int $probes) {
+    $probe = new class implements App\Services\Execution\ToolVersionProbe
+    {
+        public int $calls = 0;
+
+        public function probe(string $tool): ?string
+        {
+            $this->calls++;
+
+            return 'whois test-version';
+        }
+    };
+    app()->instance(App\Services\Execution\ToolVersionProbe::class, $probe);
+    config(['tools.whois.binary' => '/usr/bin/env', 'execution.enabled' => $enabled]);
+    cfFake();
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+
+    $this->postJson(route('pending.execute', onlyPending()))->assertOk();
+
+    expect(ActivityLog::sole()->tool_version)->toBe($expected)->and($probe->calls)->toBe($probes);
+})->with([
+    'kill switch on' => [true, 'whois test-version', 1],
+    'kill switch off' => [false, null, 0],
+]);
+
+it('shows the not-installed message after a plain form submit (no JavaScript)', function () {
+    config(['tools.whois.binary' => '/nonexistent/whois']);
+    cfFake();
+    $this->post('/recon', ['instruction' => CF_INSTRUCTION]);
+    $pending = onlyPending();
+
+    $this->post(route('pending.execute', $pending))
+        ->assertRedirect(route('recon.show', ActivityLog::sole()->id))
+        ->assertSessionHas('recon.status', 'tool_not_installed');
+
+    $this->get('/recon/'.ActivityLog::sole()->id)->assertOk()->assertSee('is not installed on this machine')->assertSee('sudo apt install whois');
+    expect($this->calls)->toBe(0)->and($pending->refresh()->status)->toBe('pending');
+});

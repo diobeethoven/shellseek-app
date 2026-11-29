@@ -40,13 +40,14 @@ user always chooses **Execute / Edit / Cancel** first.
 | `parent_id`, `previous_pending_id` | The action this one replaced (edit / re-validation) |
 | `decision` | `ALLOW`, `WARNING`, `DENY` (fail-closed is `DENY` with `fail_closed: true`) |
 | `risk_level` | `LOW`, `MEDIUM`, `HIGH` or `null` (fail-closed) |
-| `command` | `{tool, action, target, parameters, argv, line}`: `argv` is exactly what would run (binary, parameters, target), `line` is the same on one line for display |
+| `command` | `{tool, action, target, parameters, argv, line}`: `argv` is exactly what would run (binary, parameters, and the target unless the tool is local), `line` is the same on one line for display |
 | `reasons` | Text list from the Scope Enforcer (may mix Indonesian and English) |
 | `reason_details` | `[{code, severity: violation|warning, field, message}]`, empty if the backend does not send it |
 | `checks` | `[{code, field, message}]` checks that passed, empty if not sent |
 | `reason_notice` | Text to show when `reasons`, `reason_details` and `checks` are all empty, else `null` |
 | `expires_at`, `expires_at_unix` | When the authorization stops being valid (ALLOW only, 60 s lifetime), else `null` |
-| `allowed_actions` | Subset of `execute`, `edit`, `cancel`; empty once the action is no longer `pending` |
+| `allowed_actions` | Subset of `execute`, `edit`, `cancel`; empty once the action is no longer `pending`; no `execute` when the tool's binary is not installed |
+| `tool_not_installed` | `null`, or `{tool, message, package, install_suggestion}` for a pending ALLOW/WARNING whose catalogued binary is missing; `install_suggestion` is plain text (`sudo apt install <package>`) for the user to run themselves, never a button |
 | `policy_version` | Backend policy version, `null` on fail-closed |
 | `execution_enabled` | `false` when the kill switch is off: Execute then validates and verifies but starts nothing |
 | `log_id`, `result_url` | History row of this action and its page (`/recon/{log}`) |
@@ -68,6 +69,7 @@ after pressing Execute. That is normal: show the new action and let them confirm
 | Execute on DENY / WARNING / fail-closed | 403 | `execution_not_permitted` |
 | Execute, but the gate refused (bad signature, replay, …) | 409 | `gate_refused` |
 | Already executed / cancelled / superseded / expired (double click) | 409 | `not_pending` |
+| Execute, but the tool's binary is not installed (nothing claimed; reload after installing) | 409 | `tool_not_installed` |
 | History row of the action is gone | 409 | `history_missing` |
 | Not the owner, unknown id | 404 | – |
 | No CSRF token | 419 | – |

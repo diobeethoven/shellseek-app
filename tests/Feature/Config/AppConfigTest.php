@@ -40,8 +40,9 @@ it('keeps the tool catalog provisional and free of policy decisions', function (
 
     foreach ($tools as $name => $tool) {
         expect($tool)->toHaveKeys(['action', 'binary', 'timeout'])
-            ->and(array_keys($tool))->each->toBeIn(['action', 'target', 'hint', 'binary', 'timeout'])
-            ->and($tool['binary'])->toStartWith('/');
+            ->and(array_keys($tool))->each->toBeIn(['action', 'scope', 'target', 'hint', 'binary', 'timeout', 'package', 'version_args'])
+            ->and($tool['binary'])->toStartWith('/')
+            ->and($tool['scope'] ?? 'network')->toBeIn(['network', 'local']);
     }
     expect(file_get_contents(config_path('tools.php')))->toContain('PROVISIONAL');
 });

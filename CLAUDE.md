@@ -62,7 +62,7 @@ Risk = max of factors; LOW -> ALLOW, MEDIUM -> WARNING, HIGH -> DENY.
 **The policy content is NOT final.** The team is still researching which recon tools, actions and flags
 are ALLOW / WARNING / DENY (user, 2026-11-18). ShellSeek must not depend on policy content: never encode
 flag rules in Laravel code or prompts. Tool knowledge lives only in the provisional catalog
-`config/tools.php` (LLM guidance + local binary/timeout), editable without code changes.
+`config/tools.php` (LLM guidance + local binary/timeout, `scope` network|local, `package` text, `version_args`), editable without code changes.
 
 Backend policy **2.0.2 is active since 2026-11-23** (flag-based v2 file with a top-level `meta` key; the loader
 autodetects it; API contract unchanged): six tools (whois `domain_lookup`; dig/nslookup/host `dns_lookup`; nmap
@@ -380,3 +380,14 @@ changed) · 11 English README.
 
 Remaining: human approval of WARNING (decided not to implement: research limitation, option B); thesis chapters I and II
 (citations, related-work table, methodology: need the author's sources and proposal).
+
+- [x] Phase 2 (VM 1) — local actions and tool detection (2026-11-29): catalog gains `ping` (`connectivity_check`), `tracepath`
+  (`trace_path`) and local tools `ip ss hostname pwd whoami id date uptime uname df free ifconfig arp netstat route`
+  (`local_info`, sentinel target `local`, `scope: local`). `ToolCatalog` decides argv shape: network `[binary, ...parameters, target]`,
+  local `[binary, ...parameters]`; `ExecutionService` refuses a local tool with a target other than `local` and a network tool with
+  target `local`. The VM 2 contract is unchanged (`local` is signed like any target). `ToolAvailability` detects a missing binary of a
+  catalogued tool: no `execute` in `allowed_actions`, Execute refused with `tool_not_installed`, install suggestion from the catalog
+  `package` as plain text (the app never installs, never runs apt/sudo; the LLM never names a package). `ToolVersionProbe` stores the
+  tool version in `activity_logs.tool_version` after a run (audit only; stubbed in tests). Not installed on this VM: `tracepath`
+  (path `/usr/bin/tracepath` unverified). Needs `php artisan migrate` on VM 1. New LLM E2E instructions are written but NOT run until
+  policy 2.1.0 is active on VM 2.

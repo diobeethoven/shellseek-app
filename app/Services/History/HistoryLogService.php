@@ -183,7 +183,7 @@ class HistoryLogService
         ]);
     }
 
-    public function recordExecution(ActivityLog $log, ExecutionResult $result): ActivityLog
+    public function recordExecution(ActivityLog $log, ExecutionResult $result, ?string $toolVersion = null): ActivityLog
     {
         $outcome = match ($result->status) {
             ExecutionStatus::Completed => Outcome::Executed,
@@ -204,6 +204,7 @@ class HistoryLogService
             'stderr' => $this->text($result->stderr, self::MAX_OUTPUT_BYTES),
             'execution_duration_ms' => $result->durationMs,
             'execution_reason' => $this->text($result->reason, self::MAX_TEXT_BYTES),
+            'tool_version' => $this->text($toolVersion, 128),
         ]);
     }
 
