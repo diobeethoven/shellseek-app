@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\PolicyAdminAction;
 use App\Services\ScopeEnforcer\AdminActionResult;
+use App\Services\ScopeEnforcer\PolicyDiff;
+use App\Services\ScopeEnforcer\PolicyEditor;
 use App\Services\ScopeEnforcer\ScopeEnforcerAdminClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +27,11 @@ class PolicyProfileController extends Controller
 {
     private const FILE_KB = 2048;
 
-    public function __construct(private readonly ScopeEnforcerAdminClient $admin) {}
+    public function __construct(
+        private readonly ScopeEnforcerAdminClient $admin,
+        private readonly PolicyEditor $editor,
+        private readonly PolicyDiff $diff,
+    ) {}
 
     // ------------------------------------------------------------------ reads (any signed-in account)
 
@@ -96,28 +102,166 @@ class PolicyProfileController extends Controller
     /** Check a file without storing it. */
     public function validateFile(Request $request): RedirectResponse
     {
-        $raw = $this->readUpload($request);
-        $row = $this->begin($request, 'validate', null, null);
-        $result = $this->admin->validateFile($raw);
-        $this->finish($row, $result, $result->data['sha256'] ?? null);
-
-        return redirect()->route('scope-enforcer.profiles.upload')->with('policy_report', $this->report('validate', $result));
+        return $this->submitFile($request, 'validate', $this->readUpload($request));
     }
 
     /** Store a new INACTIVE version. */
     public function upload(Request $request): RedirectResponse
     {
-        $raw = $this->readUpload($request);
-        $row = $this->begin($request, 'upload', null, null);
-        $result = $this->admin->upload($raw);
+        return $this->submitFile($request, 'upload', $this->readUpload($request));
+    }
+
+    /** One path for a file that came from an upload or from the form editor: check only (validate) or store (upload). */
+    private function submitFile(Request $request, string $kind, string $raw, ?string $reason = null): RedirectResponse
+    {
+        $row = $this->begin($request, $kind, null, null, $reason);
+        $result = $kind === 'upload' ? $this->admin->upload($raw) : $this->admin->validateFile($raw);
         $this->finish($row, $result, $result->data['sha256'] ?? null, $result->data['profile_id'] ?? null, $result->data['version'] ?? null);
 
-        if ($result->isOk() && is_string($result->data['profile_id'] ?? null) && is_string($result->data['version'] ?? null)) {
+        if ($kind === 'upload' && $result->isOk() && is_string($result->data['profile_id'] ?? null) && is_string($result->data['version'] ?? null)) {
             return redirect()->route('scope-enforcer.profiles.show', [$result->data['profile_id'], $result->data['version']])
                 ->with('recon', $this->flash('ok', 'Uploaded '.$result->data['profile_id'].' '.$result->data['version'].' as an inactive version. Check it and activate it when ready.', 'uploaded'));
         }
 
-        return redirect()->route('scope-enforcer.profiles.upload')->with('policy_report', $this->report('upload', $result));
+        return redirect()->route('scope-enforcer.profiles.upload')->with('policy_report', $this->report($kind, $result));
+    }
+
+    // ------------------------------------------------------------------ form editor, comparison, batch dry run
+
+    /** The form editor: tighten a few numbers or switch tools off in a copy of a stored version. */
+    public function deriveForm(string $profile, string $version): View
+    {
+        $doc = $this->admin->document($profile, $version);
+        $rules = $doc->isOk() ? $this->editor->editableRules($doc->data['document']) : [];
+        $byTool = [];
+        foreach ($rules as $rule) {
+            $byTool[$rule['tool']][] = $rule;
+        }
+        ksort($byTool);
+
+        return view('scope-enforcer.profile-derive', [
+            'profile' => $profile,
+            'version' => $version,
+            'doc' => $doc,
+            'byTool' => $byTool,
+            'tools' => $doc->isOk() ? $this->editor->activeTools($doc->data['document']) : [],
+            'deriveErrors' => session('derive_errors', []),
+        ]);
+    }
+
+    /** Build a NEW file from the base version and either check it or store it as an inactive version. */
+    public function derive(Request $request, string $profile, string $version): RedirectResponse
+    {
+        $data = $request->validate([
+            'new_profile_id' => ['required', 'string', 'max:32'],
+            'new_version' => ['required', 'string', 'max:12'],
+            'description' => ['required', 'string', 'max:400'],
+            'mode' => ['required', 'in:check,upload'],
+            'n' => ['nullable', 'array', 'max:200'],
+            'n.*' => ['array', 'max:6'],
+            'n.*.*' => ['nullable', 'string', 'max:24'],
+            'disable' => ['nullable', 'array', 'max:60'],
+            'disable.*' => ['string', 'max:40'],
+        ]);
+
+        $doc = $this->admin->document($profile, $version);
+        if (! $doc->isOk()) {
+            return redirect()->route('scope-enforcer.profiles.derive.form', [$profile, $version])->with('recon', $this->flash('deny', 'The base version cannot be read: '.$doc->message, $doc->state));
+        }
+
+        [$json, $errors] = $this->editor->derive(
+            $doc->data['document'], $profile, $version,
+            ['profile_id' => $data['new_profile_id'], 'version' => $data['new_version'], 'description' => $data['description']],
+            $data['n'] ?? [], array_values($data['disable'] ?? []),
+        );
+        if ($json === null) {
+            return redirect()->route('scope-enforcer.profiles.derive.form', [$profile, $version])->withInput()->with('derive_errors', $errors);
+        }
+        if (strlen($json) > ScopeEnforcerAdminClient::MAX_UPLOAD_BYTES) {
+            return redirect()->route('scope-enforcer.profiles.derive.form', [$profile, $version])->withInput()->with('derive_errors', ['The new file is larger than the Scope Enforcer accepts.']);
+        }
+
+        return $this->submitFile($request, $data['mode'] === 'upload' ? 'upload' : 'validate', $json, 'derived from '.$profile.' '.$version);
+    }
+
+    /** Two stored versions side by side (a rule-by-rule difference), and the form for the batch dry run. */
+    public function compareForm(Request $request): View
+    {
+        $versions = $this->admin->policies();
+        $a = $this->ref($request->query('a'));
+        $b = $this->ref($request->query('b'));
+
+        $diff = null;
+        $error = null;
+        if ($a !== null && $b !== null) {
+            $docA = $this->admin->document(...$a);
+            $docB = $this->admin->document(...$b);
+            if ($docA->isOk() && $docB->isOk()) {
+                $diff = $this->diff->compare($docA->data['document'], $docB->data['document']);
+            } else {
+                $error = ($docA->isOk() ? $docB : $docA)->message;
+            }
+        }
+
+        return view('scope-enforcer.profile-compare', [
+            'versions' => $versions, 'a' => $a, 'b' => $b, 'diff' => $diff, 'error' => $error,
+            'results' => session('compare_results'), 'input' => session('compare_input', ''),
+        ]);
+    }
+
+    /** Dry run of several commands against two versions: where do their decisions differ? Nothing is executed. */
+    public function compareEvaluate(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['a' => ['required', 'string', 'max:100'], 'b' => ['required', 'string', 'max:100'], 'commands' => ['required', 'string', 'max:8000']]);
+        $a = $this->ref($data['a']);
+        $b = $this->ref($data['b']);
+        if ($a === null || $b === null) {
+            return back()->withInput()->withErrors(['a' => 'Choose two stored versions.']);
+        }
+
+        $commands = [];
+        foreach (preg_split('/\R/', $data['commands']) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+            $parts = preg_split('/\s+/', $line) ?: [];
+            if (count($parts) < 3 || count($parts) > 23 || strlen($line) > 600 || array_filter($parts, fn ($x) => strlen($x) > 253) !== []) {
+                return back()->withInput()->withErrors(['commands' => 'Each line is: tool action target [parameters...] (at most 20 parameters). Problem near: '.mb_substr($line, 0, 60)]);
+            }
+            $commands[] = ['tool' => $parts[0], 'action' => $parts[1], 'target' => $parts[2], 'parameters' => array_slice($parts, 3), 'line' => $line];
+        }
+        if ($commands === [] || count($commands) > 20) {
+            return back()->withInput()->withErrors(['commands' => 'Enter 1 to 20 commands, one per line.']);
+        }
+
+        $row = $this->begin($request, 'evaluate', $a[0], $a[1], 'compare '.count($commands).' command(s) with '.$b[0].' '.$b[1]);
+        $rows = [];
+        $allOk = true;
+        foreach ($commands as $c) {
+            $ra = $this->admin->evaluate($a[0], $a[1], $c['tool'], $c['action'], $c['target'], $c['parameters']);
+            $rb = $this->admin->evaluate($b[0], $b[1], $c['tool'], $c['action'], $c['target'], $c['parameters']);
+            $allOk = $allOk && $ra->isOk() && $rb->isOk();
+            $side = fn (AdminActionResult $r) => ['ok' => $r->isOk(), 'state' => $r->state,
+                'decision' => is_string($r->data['decision'] ?? null) ? $r->data['decision'] : null,
+                'risk' => is_string($r->data['risk_level'] ?? null) ? $r->data['risk_level'] : null,
+                'reason' => $this->strings($r->data['reasons'] ?? null)[0] ?? null];
+            $rows[] = ['line' => mb_substr($c['line'], 0, 200), 'a' => $side($ra), 'b' => $side($rb)];
+        }
+        $row->forceFill(['result' => $allOk ? 'ok' : 'error'])->save();
+
+        return redirect()->route('scope-enforcer.profiles.compare', ['a' => $a[0].':'.$a[1], 'b' => $b[0].':'.$b[1]])
+            ->with('compare_results', $rows)->with('compare_input', $data['commands']);
+    }
+
+    /** @return array{0: string, 1: string}|null "profile:version" from a query or form value */
+    private function ref(mixed $value): ?array
+    {
+        if (! is_string($value) || preg_match('/\A([a-z0-9][a-z0-9_.\-]{0,63}):([0-9A-Za-z][0-9A-Za-z._+\-]{0,31})\z/', $value, $m) !== 1) {
+            return null;
+        }
+
+        return [$m[1], $m[2]];
     }
 
     public function activate(Request $request, string $profile, string $version): RedirectResponse

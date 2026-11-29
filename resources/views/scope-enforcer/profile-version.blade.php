@@ -33,6 +33,8 @@
                     <div class="row" style="margin-top:12px">
                         @if ($d['state'] !== 'active')<a class="btn" href="{{ route('scope-enforcer.profiles.activate.form', [$d['profile_id'], $d['version']]) }}">Activate…</a>@endif
                         <a class="btn btn-ghost" href="{{ route('scope-enforcer.profiles.evaluate.form', [$d['profile_id'], $d['version']]) }}">Dry run…</a>
+                        <a class="btn btn-ghost" href="{{ route('scope-enforcer.profiles.derive.form', [$d['profile_id'], $d['version']]) }}" id="derive-link">Derive a tighter copy…</a>
+                        <a class="btn btn-ghost" href="{{ route('scope-enforcer.profiles.compare', ['a' => $d['profile_id'].':'.$d['version']]) }}">Compare…</a>
                     </div>
                 @endif
             </div>

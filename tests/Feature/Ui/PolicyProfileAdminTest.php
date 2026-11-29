@@ -421,3 +421,192 @@ it('says that a version does not exist instead of saying the Scope Enforcer is u
     expect($activate)->toContain('id="activate-unavailable"')->not->toContain('id="activate-form"');
 });
 
+
+// ------------------------------------------------------------ form editor (derive)
+
+function paFullDoc(string $profile, string $version, int $maxPorts = 1000): array
+{
+    return array_replace(paDetail($profile, $version, 'inactive'), ['document' => [
+        'meta' => ['policy_version' => $version, 'profile_id' => $profile, 'description' => 'Base', 'created_at' => '2026-11-29T12:00:00Z', 'created_by' => 'build', 'schema_version' => 1],
+        'engagement' => ['allowed_targets' => [['type' => 'ip', 'value' => '10.99.99.1']], 'scope_name' => 'lab'],
+        'tools' => [
+            'nmap' => ['kind' => 'active', 'flags' => ['-p' => ['arity' => 1, 'port_list' => ['max_ports' => $maxPorts, 'warning_max_ports' => 5000]], '-sV' => ['arity' => 0]]],
+            'whois' => ['kind' => 'passive', 'flags' => (object) []],
+        ],
+        'runtime' => ['actions' => ['nmap' => ['service_detection' => (object) []], 'whois' => ['domain_lookup' => (object) []]], 'actions_pending' => (object) []],
+        'explicit_deny_tools' => ['rm' => ['reason' => 'r']],
+    ]]);
+}
+
+function paRuleKey(): string
+{
+    return substr(sha1("nmap\x1f-p\x1fport_list"), 0, 12);
+}
+
+beforeEach(function () {
+    $this->routes['GET /admin/v1/policies/standard-2/2.1.0'] = fn () => Http::response(paFullDoc('standard-2', '2.1.0'));
+});
+
+it('lists the numeric limits and the tools of a version in the form editor', function () {
+    paAdmin();
+
+    $html = $this->get('/scope-enforcer/profiles/standard-2/2.1.0/derive')->assertOk()->getContent();
+
+    expect($html)->toContain('id="derive-form"')->toContain('id="derive-limits"')->toContain('max_ports')->toContain('(now 1000, not higher)')
+        ->toContain('name="n['.paRuleKey().'][max_ports]"')->toContain('id="derive-tools"')->toContain('value="whois"')
+        ->toContain('value="custom"')->toContain('value="2.1.1"')->toContain('can only lower a limit or switch a tool off');
+});
+
+it('builds a tighter new file, checks it with the Scope Enforcer and stores nothing for "check only"', function () {
+    $admin = paAdmin();
+
+    $this->post('/scope-enforcer/profiles/standard-2/2.1.0/derive', [
+        'new_profile_id' => 'custom', 'new_version' => '1.0.0', 'description' => 'Stricter port limits', 'mode' => 'check',
+        'n' => [paRuleKey() => ['max_ports' => '50', 'warning_max_ports' => '100']], 'disable' => ['whois'],
+    ])->assertRedirect(route('scope-enforcer.profiles.upload'));
+
+    $sent = json_decode(paSent('POST', '/admin/v1/policies/validate')->body());
+    expect($sent->meta)->toMatchObject(['profile_id' => 'custom', 'policy_version' => '1.0.0', 'description' => 'Stricter port limits', 'parent_version' => 'standard-2:2.1.0', 'created_by' => 'shellseek-form'])
+        ->and($sent->tools->nmap->flags->{'-p'}->port_list)->toEqual((object) ['max_ports' => 50, 'warning_max_ports' => 100])
+        ->and(array_keys((array) $sent->runtime->actions))->toBe(['nmap'])
+        ->and(paSent('POST', '/admin/v1/policies'))->toBeNull();
+    $raw = paSent('POST', '/admin/v1/policies/validate')->body();
+    expect($raw)->toContain('"flags":{}')->toContain('"actions_pending":{}')->not->toContain($admin->username);
+
+    $row = PolicyAdminAction::sole();
+    expect($row->action)->toBe('validate')->and($row->reason)->toBe('derived from standard-2 2.1.0')->and($row->user_id)->toBe($admin->id);
+    $this->get('/scope-enforcer/profiles/upload')->assertOk()->assertSee('The file passed the check. Nothing was stored.');
+});
+
+it('stores the derived file as an inactive version and goes to its page', function () {
+    paAdmin();
+
+    $this->post('/scope-enforcer/profiles/standard-2/2.1.0/derive', [
+        'new_profile_id' => 'custom-1', 'new_version' => '1.0.0', 'description' => 'Stricter', 'mode' => 'upload',
+        'n' => [paRuleKey() => ['max_ports' => '1000', 'warning_max_ports' => '5000']],
+    ])->assertRedirect(route('scope-enforcer.profiles.show', ['custom-1', '1.0.0']))->assertSessionHas('recon.status', 'uploaded');
+
+    expect(paSent('POST', '/admin/v1/policies'))->not->toBeNull()->and(paSent('POST', '/admin/v1/policies/custom-1/1.0.0/activate'))->toBeNull()
+        ->and(PolicyAdminAction::sole())->action->toBe('upload')->reason->toBe('derived from standard-2 2.1.0');
+});
+
+it('refuses a loosened limit, an unknown rule, a standard- id and a tool that is not active', function (array $override, string $needle) {
+    paAdmin();
+
+    $this->post('/scope-enforcer/profiles/standard-2/2.1.0/derive', $override + [
+        'new_profile_id' => 'custom', 'new_version' => '1.0.0', 'description' => 'x', 'mode' => 'upload', 'n' => [paRuleKey() => ['max_ports' => '10']],
+    ]);
+
+    expect(implode(' ', session('derive_errors', [])))->toContain($needle)
+        ->and(paSent('POST', '/admin/v1/policies'))->toBeNull()->and(paSent('POST', '/admin/v1/policies/validate'))->toBeNull()->and(PolicyAdminAction::count())->toBe(0);
+})->with([
+    'raised limit' => fn () => [['n' => [paRuleKey() => ['max_ports' => '2000']]], 'can only tighten'],
+    'unknown rule' => fn () => [['n' => ['deadbeef0000' => ['max_ports' => '1']]], 'Unknown rule'],
+    'standard id' => fn () => [['new_profile_id' => 'standard-9'], 'must not start with "standard-"'],
+    'tool not active' => fn () => [['disable' => ['curl']], 'not active in the base version'],
+    'not a number' => fn () => [['n' => [paRuleKey() => ['max_ports' => 'lots']]], 'whole number'],
+]);
+
+it('keeps the derive form behind the admin check and shows an unreadable base as unavailable', function () {
+    signIn();
+    $this->get('/scope-enforcer/profiles/standard-2/2.1.0/derive')->assertForbidden();
+    $this->post('/scope-enforcer/profiles/standard-2/2.1.0/derive', ['mode' => 'upload'])->assertForbidden();
+    $this->get('/scope-enforcer/profiles/compare')->assertForbidden();
+    $this->post('/scope-enforcer/profiles/compare', [])->assertForbidden();
+    Http::assertNothingSent();
+
+    paAdmin();
+    $this->routes['GET /admin/v1/policies/standard-2/2.1.0'] = fn () => Http::response('boom', 500);
+    $this->get('/scope-enforcer/profiles/standard-2/2.1.0/derive')->assertOk()->assertSee('id="derive-unavailable"', false);
+    $this->post('/scope-enforcer/profiles/standard-2/2.1.0/derive', ['new_profile_id' => 'custom', 'new_version' => '1.0.0', 'description' => 'x', 'mode' => 'upload'])
+        ->assertRedirect(route('scope-enforcer.profiles.derive.form', ['standard-2', '2.1.0']));
+    expect(paSent('POST', '/admin/v1/policies'))->toBeNull();
+});
+
+// ----------------------------------------------------------- compare + batch dry run
+
+it('compares two versions rule by rule', function () {
+    paAdmin();
+    $this->routes['GET /admin/v1/policies/custom-1/1.0.0'] = fn () => Http::response(paFullDoc('custom-1', '1.0.0', 50));
+
+    $html = $this->get('/scope-enforcer/profiles/compare?a=standard-2:2.1.0&b=custom-1:1.0.0')->assertOk()->getContent();
+
+    expect($html)->toContain('id="compare-diff"')->toContain('tools.nmap.flags.-p.port_list.max_ports')->toContain('1 change(s)')
+        ->toContain('<option value="standard-2:2.1.0" selected>')->toContain('<option value="custom-1:1.0.0" selected>')
+        ->and($html)->toContain('id="compare-form"')->not->toContain('id="compare-results"');
+
+    $same = $this->get('/scope-enforcer/profiles/compare?a=standard-2:2.1.0&b=standard-2:2.1.0')->assertOk()->getContent();
+    expect($same)->toContain('id="compare-same"');
+});
+
+it('shows the compare page without a diff until two valid versions are chosen, and survives odd input', function () {
+    paAdmin();
+
+    expect($this->get('/scope-enforcer/profiles/compare')->assertOk()->getContent())->not->toContain('id="compare-diff"')->not->toContain('id="compare-form"');
+    $this->get('/scope-enforcer/profiles/compare?a=nope&b=../../etc')->assertOk();
+    $this->get('/scope-enforcer/profiles/compare?a=standard-2:2.1.0&b=ghost:9.9.9')->assertOk()->assertSee('id="compare-error"', false);
+    $this->routes = [];
+    $this->get('/scope-enforcer/profiles/compare')->assertOk()->assertSee('id="compare-unavailable"', false);
+});
+
+it('dry-runs several commands on two versions and shows where the decisions differ, executing nothing', function () {
+    $admin = paAdmin();
+    $this->routes['GET /admin/v1/policies/custom-1/1.0.0'] = fn () => Http::response(paFullDoc('custom-1', '1.0.0', 50));
+    $this->routes['POST /admin/v1/evaluate'] = function (Request $r) {
+        $b = json_decode($r->body(), true);
+        $wide = in_array('1-80', $b['command']['parameters'], true) && $b['profile_id'] === 'custom-1';
+
+        return Http::response(['dry_run' => true, 'decision' => $wide ? 'WARNING' : 'ALLOW', 'risk_level' => $wide ? 'MEDIUM' : 'LOW', 'reasons' => $wide ? ['port count above the automatic limit'] : [], 'profile_id' => $b['profile_id']]);
+    };
+
+    $this->post('/scope-enforcer/profiles/compare', ['a' => 'standard-2:2.1.0', 'b' => 'custom-1:1.0.0', 'commands' => "nmap service_detection 10.99.99.1 -sV -p 1-80\n\nwhois domain_lookup example.com\n"])
+        ->assertRedirect(route('scope-enforcer.profiles.compare', ['a' => 'standard-2:2.1.0', 'b' => 'custom-1:1.0.0']));
+
+    $sent = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/admin/v1/evaluate'))->map(fn ($p) => json_decode($p[0]->body(), true));
+    expect($sent)->toHaveCount(4)
+        ->and($sent[0])->toBe(['profile_id' => 'standard-2', 'version' => '2.1.0', 'command' => ['tool' => 'nmap', 'action' => 'service_detection', 'target' => '10.99.99.1', 'parameters' => ['-sV', '-p', '1-80']]])
+        ->and($sent[1]['profile_id'])->toBe('custom-1');
+    Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/api/v1/validate'));
+
+    $html = $this->get('/scope-enforcer/profiles/compare?a=standard-2:2.1.0&b=custom-1:1.0.0')->assertOk()->getContent();
+    expect($html)->toContain('id="compare-results"')->toContain('1 of 2 differ')->toContain('data-differs="yes"')->toContain('data-differs="no"')->toContain('port count above the automatic limit')
+        ->and($html)->not->toContain('Execute');
+    // no account name leaves this machine (it only shows in the sidebar of this page)
+    Http::assertNotSent(fn (Request $r) => str_contains(json_encode($r->headers()), $admin->username) || str_contains($r->body(), $admin->username));
+    expect(PolicyAdminAction::sole())->action->toBe('evaluate')->reason->toBe('compare 2 command(s) with custom-1 1.0.0')->result->toBe('ok');
+});
+
+it('refuses a malformed command line, too many commands or no versions before anything is sent', function (array $override, string $field) {
+    paAdmin();
+
+    $this->from('/x')->post('/scope-enforcer/profiles/compare', $override + ['a' => 'standard-2:2.1.0', 'b' => 'custom-1:1.0.0', 'commands' => 'nmap service_detection 10.99.99.1'])->assertSessionHasErrors($field);
+
+    Http::assertNothingSent();
+    expect(PolicyAdminAction::count())->toBe(0);
+})->with([
+    'too few words' => fn () => [['commands' => 'nmap service_detection'], 'commands'],
+    'no commands' => fn () => [['commands' => " \n "], 'commands'],
+    'too many commands' => fn () => [['commands' => implode("\n", array_fill(0, 21, 'nmap a 1.1.1.1'))], 'commands'],
+    'too many parameters' => fn () => [['commands' => 'nmap a 1.1.1.1 '.implode(' ', range(1, 21))], 'commands'],
+    'bad version reference' => fn () => [['a' => '../etc:x'], 'a'],
+]);
+
+it('labels a failed dry run instead of failing the page', function () {
+    paAdmin();
+    $this->routes['POST /admin/v1/evaluate'] = fn () => Http::response(['error' => 'not_found', 'detail' => 'x'], 404);
+
+    $this->post('/scope-enforcer/profiles/compare', ['a' => 'standard-2:2.1.0', 'b' => 'standard-2:2.1.0', 'commands' => 'nmap service_detection 10.99.99.1']);
+    $html = $this->get('/scope-enforcer/profiles/compare?a=standard-2:2.1.0&b=standard-2:2.1.0')->assertOk()->getContent();
+
+    expect($html)->toContain('not evaluated (not_found)')->and(PolicyAdminAction::sole()->result)->toBe('error');
+});
+
+it('shows the editor and compare entry points only to an admin', function () {
+    signIn();
+    expect($this->get('/scope-enforcer/profiles')->getContent())->not->toContain('id="compare-link"')
+        ->and($this->get('/scope-enforcer/profiles/custom-1/1.0.0')->getContent())->not->toContain('id="derive-link"');
+
+    paAdmin();
+    expect($this->get('/scope-enforcer/profiles')->getContent())->toContain('id="compare-link"')
+        ->and($this->get('/scope-enforcer/profiles/custom-1/1.0.0')->getContent())->toContain('id="derive-link"');
+});

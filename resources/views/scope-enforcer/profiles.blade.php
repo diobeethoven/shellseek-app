@@ -10,6 +10,7 @@
     <div class="row" style="margin-bottom:14px" id="profile-links">
         <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.audit') }}">Audit trail</a>
         <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.guide') }}">Guide</a>
+        @if ($isAdmin)<a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.compare') }}" id="compare-link">Compare versions…</a>@endif
         @if ($isAdmin)<a class="btn btn-sm" href="{{ route('scope-enforcer.profiles.upload') }}" id="upload-link">Upload a version…</a>@endif
     </div>
 

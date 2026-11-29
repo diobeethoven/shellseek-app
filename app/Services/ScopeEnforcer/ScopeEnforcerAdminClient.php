@@ -161,6 +161,25 @@ final class ScopeEnforcerAdminClient
         ]);
     }
 
+    /**
+     * The whole policy document of one stored version, decoded as objects (so `{}` and `[]` stay different), for the
+     * form editor and the comparison. Display and construction only; never used for a decision.
+     */
+    public function document(string $profile, string $version): AdminReadResult
+    {
+        $raw = $this->getRaw('/admin/v1/policies/'.rawurlencode($profile).'/'.rawurlencode($version));
+        if ($raw instanceof AdminReadResult) {
+            return $raw;
+        }
+
+        $decoded = json_decode($raw, false, 64);
+        if (! $decoded instanceof \stdClass || ! ($decoded->document ?? null) instanceof \stdClass || ! ($decoded->document->tools ?? null) instanceof \stdClass) {
+            return AdminReadResult::failed(AdminReadResult::INVALID);
+        }
+
+        return AdminReadResult::ok(['document' => $decoded->document, 'sha256' => is_string($decoded->sha256 ?? null) ? $decoded->sha256 : null]);
+    }
+
     /** Audit trail of the Scope Enforcer, newest first. */
     public function audit(int $limit = 25, ?int $before = null): AdminReadResult
     {
@@ -286,6 +305,19 @@ final class ScopeEnforcerAdminClient
     /** @return array<string, mixed>|AdminReadResult the decoded JSON object, or the failure state */
     private function get(string $path): array|AdminReadResult
     {
+        $raw = $this->getRaw($path);
+        if ($raw instanceof AdminReadResult) {
+            return $raw;
+        }
+
+        $json = json_decode($raw, true);
+
+        return is_array($json) && ($json === [] || ! array_is_list($json)) ? $json : AdminReadResult::failed(AdminReadResult::INVALID);
+    }
+
+    /** @return string|AdminReadResult the raw body of a 200 answer, or the failure state */
+    private function getRaw(string $path): string|AdminReadResult
+    {
         try {
             $token = $this->reader->read((string) $this->config->get('scope_enforcer.admin_token_file'));
         } catch (Throwable) {
@@ -308,12 +340,11 @@ final class ScopeEnforcerAdminClient
         if ($response->status() === 404) {
             return AdminReadResult::failed(AdminReadResult::NOT_FOUND);
         }
-        $json = $response->status() === 200 ? $response->json() : null;
-        if (! is_array($json) || ($json !== [] && array_is_list($json))) {
-            return AdminReadResult::failed($response->status() === 200 ? AdminReadResult::INVALID : AdminReadResult::UNREACHABLE);
+        if ($response->status() !== 200) {
+            return AdminReadResult::failed(AdminReadResult::UNREACHABLE);
         }
 
-        return $json;
+        return $response->body();
     }
 
     /** @return array{profile_id: string, version: string, sha256: string}|null */

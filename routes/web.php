@@ -80,11 +80,15 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::middleware('admin')->group(function () {
                 Route::get('/upload', 'uploadForm')->name('upload');
+                Route::get('/compare', 'compareForm')->name('compare');
+                Route::get('/{profile}/{version}/derive', 'deriveForm')->name('derive.form');
                 Route::get('/{profile}/{version}/activate', 'activateForm')->name('activate.form');
                 Route::get('/{profile}/{version}/evaluate', 'evaluateForm')->name('evaluate.form');
 
                 Route::middleware('throttle:20,1')->group(function () {
                     Route::post('/validate', 'validateFile')->name('validate');
+                    Route::post('/compare', 'compareEvaluate')->name('compare.evaluate');
+                    Route::post('/{profile}/{version}/derive', 'derive')->name('derive');
                     Route::post('/', 'upload')->name('store');
                     Route::post('/{profile}/{version}/activate', 'activate')->name('activate');
                     Route::post('/{profile}/{version}/archive', 'archive')->name('archive');
