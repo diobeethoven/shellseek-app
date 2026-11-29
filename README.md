@@ -138,12 +138,18 @@ There are no built-in accounts or default credentials.
 
 UI: a desktop-assistant style layout (sidebar, full-width conversation, composer at the bottom)
 in a flat, square, monochrome theme (monospace UI, sans only for explanatory text; blue only for the logo, the send button and the composer accent;
-decision badges keep their colours). Main navigation (in this order): **Recon Workspace**, **Dashboard** and **Log**
+decision badges keep their colours). Main navigation (in this order): **Recon Workspace**, **Dashboard**, **Log** and **Scope Enforcer**
 (`/history`: timeline of every request – prompt, generated command, ALLOW/WARNING/DENY, execution status;
 filter by decision and outcome; per entry **Archive** / **Restore** / **Delete**, an *Archived* tab, and the
 Dashboard counts follow immediately – see `config/history.php`). Recon Workspace opens a start screen (logo with a centred composer); after submitting, the stored result
 (`/recon/{id}`, also linked from the Log) shows the instruction, the generated command, the Scope Enforcer verdict
 (ALLOW green, WARNING yellow, DENY red) and, only if something was executed, the terminal output.
+The **Scope Enforcer** tab is read-only (`/scope-enforcer`): *Status* (VM 2 health, fail-closed mode, the last policy version
+seen on a validation result, last validation time, execution switch active/inactive), *Known tools* (the application's tool
+catalog: name, action, target kind; no binary paths, timeouts or hints), *Decision summary* (ALLOW/WARNING/DENY over 24 hours,
+7 days and all time, per tool and the five most common reasons, from the signed-in account's own non-archived history) and
+*Profiles* (a placeholder until policy profiles exist). It only shows what the application already knows: it has no write
+routes, shows no secrets and changes no policy. See [docs/frontend-contract.md](docs/frontend-contract.md).
 Secondary pages are linked from the sidebar footer: **Validation Results**, **System Status** (Scope Enforcer + Ollama health, fail-closed mode, signature verifier state) and
 **Settings** (read-only). Health (Scope Enforcer, local LLM, execution, fail-closed mode) is shown on the
 **Dashboard** together with request counts and recent activity; the sidebar shows no status and never

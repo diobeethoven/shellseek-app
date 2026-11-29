@@ -153,7 +153,7 @@ Everything is logged. Communication failures (VM 2 down, timeout, bad JSON, 401/
 UI: dark navy/charcoal security-dashboard theme, responsive. Menu: Dashboard, Reconnaissance,
 Validation Results, Activity History, System Status (Scope Enforcer + Ollama health, fail-closed mode),
 Settings (read-only, no secrets) — since 2026-11-20 the main nav order is Recon Workspace, Dashboard, Log
-(= Activity History); the rest are linked from the sidebar footer. Badges: ALLOW green, WARNING yellow, DENY red. When the Scope Enforcer is
+(= Activity History); since 2026-11-29 a fourth item **Scope Enforcer** (read-only tab, see Progress); the rest are linked from the sidebar footer. Badges: ALLOW green, WARNING yellow, DENY red. When the Scope Enforcer is
 unreachable show clearly that it is "treated as DENY".
 
 ## 7. Security rules (always)
@@ -403,3 +403,12 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   the expectation. "dry ALLOW local" proved that the real HMAC signature over target `local` verifies with the real secret
   (gate authorized, NOT executed). Report: `docs/integration/stage-10a-results-20261129-173126.md`. Not run: real execution of
   the new tools (stage 10B style) and `--group=llm-e2e` (needs Dio's approval).
+
+- [x] Scope Enforcer tab (2026-11-29, read-only): fourth main nav item. `ScopeEnforcerController` (GET only, inside `auth`+`active`):
+  `/scope-enforcer` Status (VM 2 health from the cached `SystemStatusService`, fail-closed, last policy version seen on the account's
+  own validation results labelled as NOT an official statement of the active policy, last validation time, execution switch active/inactive),
+  `/scope-enforcer/tools` (name, action, target kind, installed yes/no; never binary path, timeout, package or hint),
+  `/scope-enforcer/decisions` (`App\Services\History\DecisionSummary`: counts per decision for 24 h / 7 d / all, per tool, top 5 reasons via
+  SQLite `json_each`; own + non-archived rows only, like the Dashboard; a row without a decision counts as "No decision"),
+  `/scope-enforcer/profiles` (placeholder, no data). Views in `resources/views/scope-enforcer/`. No write routes, no secrets, all values escaped.
+  Shared files touched: `routes/web.php` and the nav array in `layouts/app.blade.php`. Tests: `tests/Feature/Ui/ScopeEnforcerTabTest.php`.

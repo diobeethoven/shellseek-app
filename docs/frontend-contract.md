@@ -247,3 +247,21 @@ Edit validation error (`422`): `{"message": "...", "errors": {"parameters": ["Th
 - Each Edit and each re-validation creates a **new history row** (`/history`); the old row shows outcome `superseded`
   or `expired`. Other history rows remain as before.
 - WARNING stays held: no `execute` is ever offered for it in this version.
+
+## Scope Enforcer tab (read-only)
+
+Reference for the UI files of this repository (`resources/views/scope-enforcer/*.blade.php`). The separate frontend is not used.
+All routes are `GET`, need a signed-in, active account, and show only data the application already has. There are no forms and no
+write routes. Every value that can contain text from the language model or the Scope Enforcer (tool, reason, policy version) is
+escaped with `{{ }}`.
+
+| Page | Route (name) | View | Data used |
+|---|---|---|---|
+| Status | `GET /scope-enforcer` (`scope-enforcer.status`) | `scope-enforcer/status.blade.php` | `SystemStatus` (health, latency, execution switch), host only (no URL path), last policy version and last validation of the account |
+| Known tools | `GET /scope-enforcer/tools` (`scope-enforcer.tools`) | `scope-enforcer/tools.blade.php` | `config/tools.php`: `name`, `action`, `scope` (`network`/`local`), `target`, `installed` |
+| Decision summary | `GET /scope-enforcer/decisions` (`scope-enforcer.decisions`) | `scope-enforcer/decisions.blade.php` | `summary`: `windows` (`24h`, `7d`, `all`: ALLOW, WARNING, DENY, none, total), `tools` (top 15), `tools_hidden`, `reasons` (top 5, or `null` = not available) |
+| Profiles | `GET /scope-enforcer/profiles` (`scope-enforcer.profiles`) | `scope-enforcer/profiles.blade.php` | none (placeholder) |
+
+The sub-navigation is `scope-enforcer/_nav.blade.php` (`$active` = `status|tools|decisions|profiles`). Shared files touched by this
+tab: `routes/web.php` and the `$nav` array in `layouts/app.blade.php`. The policy version is "the last version seen on a validation
+result", never an official statement of the active policy. The Profiles page must not show profile data until profiles exist.

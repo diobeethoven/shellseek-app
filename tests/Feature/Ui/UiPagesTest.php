@@ -91,10 +91,10 @@ afterEach(function () {
 it('renders every page with the main navigation (Recon Workspace, Dashboard, Log), the secondary links and no external assets', function (string $url, string $title) {
     $html = $this->get($url)->assertOk()->assertSee($title)->getContent();
 
-    // main navigation: exactly Recon Workspace, Dashboard, Log (in this order) (no New Session button)
+    // main navigation: exactly Recon Workspace, Dashboard, Log, Scope Enforcer (in this order) (no New Session button)
     preg_match('#<nav class="nav" aria-label="Main">(.*?)</nav>#s', $html, $main);
     preg_match_all('#data-nav="([^"]+)"#', $main[1] ?? '', $items);
-    expect($items[1])->toBe(['Recon Workspace', 'Dashboard', 'Log']);
+    expect($items[1])->toBe(['Recon Workspace', 'Dashboard', 'Log', 'Scope Enforcer']);
 
     // the other pages stay reachable from the sidebar footer
     preg_match('#<nav class="foot-links" aria-label="More">(.*?)</nav>#s', $html, $more);

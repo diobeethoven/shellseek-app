@@ -35,6 +35,7 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
 | `TargetCanonicalizer` | `app/Services/Command` | Mirrors the backend's target normalization (CIDR prefix, IPv4 unchanged, otherwise lowercase); returns anything unrecognised as-is; no scope decision |
 | `SignatureVerifier` | `app/Services/Execution` | Interface; bound to `HmacSignatureVerifier` (`UnavailableSignatureVerifier` remains as an always-refusing fallback) |
 | `HmacSignatureVerifier` / `CanonicalString` | `app/Services/Execution` | Port of the backend's `signing.py`: length-prefixed canonical string, Python-identical parameter JSON, `hash_equals`; no readable signing secret → Unavailable |
+| `ScopeEnforcerController` / `DecisionSummary` | `app/Http/Controllers`, `app/Services/History` | The read-only Scope Enforcer tab (`/scope-enforcer`, `/tools`, `/decisions`, `/profiles`); `DecisionSummary` aggregates the own, non-archived history. Shows only what the application already knows; decides nothing (section 15) |
 | `ExecutionService` | `app/Services/Execution` | Runs an `AuthorizedCommand` only if the kill switch `execution.enabled` (`EXECUTION_ENABLED`, default off) is on; catalog binary, argv only, timeout, output cap. argv is `[binary, ...parameters, target]`, or `[binary, ...parameters]` for a catalog tool with `scope: local` |
 | `ToolCatalog` | `app/Services/Execution` | Read-only view of `config/tools.php`: binary, `scope` (`network` default, `local`), package text, argv shape. Never decides scope |
 | `ToolAvailability` | `app/Services/Execution` | Detects that the binary of a catalogued tool is missing and gives the install suggestion (text only). Never installs, never runs `apt` or `sudo` |
@@ -340,3 +341,23 @@ action `local_info` with the sentinel target `local` (accepted only by that acti
 Stage 10A was re-run: 49 scenarios, all decisions as expected, nothing executed, and the real HMAC signature over the target
 `local` verified with the real secret (`docs/integration/stage-10a-results-20261129-173126.md`). Laravel still decides nothing:
 the catalog only describes how a tool runs (section 14).
+
+## 15. Scope Enforcer tab (read-only)
+
+A fourth main navigation item opens four pages that only display information the application already has. The Scope Enforcer
+on VM 2 stays the only decision maker, and the pages cannot change a policy, a target or a setting: every route is `GET`
+inside the `auth` + `active` middleware, so any other method answers 404 or 405.
+
+| Page | Route | Data |
+|---|---|---|
+| Status | `/scope-enforcer` | `SystemStatusService` (cached 15 s, so an unreachable VM 2 renders as "Unreachable", never an error), fail-closed mode (always on), the last `policy_version` and the time of the last validation from the account's own `activity_logs`, execution switch shown only as active or inactive |
+| Known tools | `/scope-enforcer/tools` | `config/tools.php`: name, action, target kind, and whether the binary exists. Never the binary path, timeout, package, version arguments or LLM hint |
+| Decision summary | `/scope-enforcer/decisions` | `DecisionSummary` over `activity_logs` (`decision`, `tool`, `reasons`, `created_at`) |
+| Profiles | `/scope-enforcer/profiles` | Placeholder: policy profiles do not exist yet; no data, no controls |
+
+The policy version is labelled "last version seen": `GET /health` only returns `{"status":"ok"}`, so it is never presented as the
+official active policy. The summary follows the Log and Dashboard rules: only the signed-in account's own rows (`visibleTo`) that are
+not archived (`active`). A row without a decision (LLM or parse failure, never sent to VM 2) is counted as "No decision". The
+most common reasons are counted in the database with SQLite's `json_each` over the JSON `reasons` column (one query, five rows);
+reasons are grouped as stored, so one that embeds a number counts per distinct text. All values are escaped by Blade, and no page
+shows a secret, a secret file path or a file system path.

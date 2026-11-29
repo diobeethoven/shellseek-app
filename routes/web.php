@@ -6,6 +6,7 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\PendingActionController;
+use App\Http\Controllers\ScopeEnforcerController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StatusController;
 use App\Http\Controllers\ValidationController;
@@ -58,4 +59,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
     Route::get('/status', StatusController::class)->name('status');
     Route::get('/settings', SettingsController::class)->name('settings');
+
+    // Scope Enforcer tab: read-only pages (GET only; no write routes)
+    Route::prefix('/scope-enforcer')->name('scope-enforcer.')->controller(ScopeEnforcerController::class)->group(function () {
+        Route::get('/', 'status')->name('status');
+        Route::get('/tools', 'tools')->name('tools');
+        Route::get('/decisions', 'decisions')->name('decisions');
+        Route::get('/profiles', 'profiles')->name('profiles');
+    });
 });
