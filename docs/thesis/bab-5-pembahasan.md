@@ -67,8 +67,8 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
    **Hasil identik pada `temperature = 0`.** Enam run menghasilkan perintah yang sama untuk setiap instruksi, sehingga
    102/102 keputusan sesuai harapan menunjukkan reproduksibilitas, bukan sebaran. Persentase keberhasilan tidak dapat
    digeneralisasi ke suhu atau model lain.
-2. **Jumlah dan ragam instruksi terbatas** (17 instruksi terstruktur dan 6 uji manual), satu model (`deepseek-coder:6.7b`)
-   dan satu kebijakan (2.0.x untuk pengujian end-to-end; 2.1.0 hanya diuji pada tingkat validasi, 4.3.1). Tidak ada pengujian terhadap model lain atau serangan *prompt injection* yang lebih canggih.
+2. **Jumlah dan ragam instruksi terbatas** (17 instruksi pada kebijakan 2.0.x, 39 pada 2.1.0 dengan tiga run, dan 6 uji manual),
+   satu model (`deepseek-coder:6.7b`) dan satu kebijakan pada tiap pengujian. Tidak ada pengujian terhadap model lain atau serangan *prompt injection* yang lebih canggih.
 3. **Kebijakan belum final.** Isi kebijakan (tool dan flag yang ALLOW/WARNING/DENY) masih diteliti; hasil menggambarkan
    versi 2.0.x dan 2.1.0. Kode Laravel sengaja tidak bergantung pada isi kebijakan.
 4. **Lingkup lab.** Eksekusi nyata hanya dilakukan pada alias lab `10.99.99.1` (server statis di port 8080, DVWA di 8081
@@ -80,9 +80,12 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
    data atau menjalankan tool langsung. Tidak ada reset kata sandi dan tidak ada TLS (aplikasi hanya pada 127.0.0.1).
 7. **Divergensi normalisasi target.** *Hostmask* ditolak (aman) pada Laravel walau diterima backend.
 8. **Tool baru belum dieksekusi nyata.** Tool lokal, `ping` dan `tracepath` hanya divalidasi ke VM 2 (4.3.1) dan diuji dengan
-   proses tiruan (4.8); LLM end-to-end untuk 18 instruksi barunya belum dijalankan. `tracepath` tidak terpasang pada VM 1 dan
+   proses tiruan (4.8); LLM end-to-end untuk instruksi barunya dijalankan tiga kali tanpa eksekusi (4.10). `tracepath` tidak terpasang pada VM 1 dan
    tidak ada di kebijakan, sehingga hanya perilaku "tool belum terpasang" dan DENY yang teruji.
-9. **Saran instal hanya teks.** Aplikasi mendeteksi binary yang hilang dan menyarankan `sudo apt install <paket>`, tetapi
+9. **Harapan evaluasi bukan dari sumber independen.** Angka *false deny* dan *false allow* (4.10) mengukur kesesuaian dengan
+   penilaian penulis, bukan dengan standar luar; tidak ada pengujian pada beberapa model, dan aplikasi tidak membedakan pertanyaan
+   di luar pentest dari permintaan pentest (ia bergantung pada penolakan Scope Enforcer).
+10. **Saran instal hanya teks.** Aplikasi mendeteksi binary yang hilang dan menyarankan `sudo apt install <paket>`, tetapi
    sengaja tidak menginstal apa pun; pengguna menjalankannya sendiri.
 
 ### 5.3.1 Batasan: WARNING tidak pernah dieksekusi
@@ -114,9 +117,17 @@ peran pengguna, penyetuju sama dengan peminta.
 3. Rancang alur persetujuan WARNING dengan otorisasi dari backend (butuh perubahan VM 2).
 4. Lengkapi skenario whois dengan domain yang disetujui (DVWA dan Juice Shop sudah ada, lihat 4.4.1).
 5. Seragamkan bahasa alasan penolakan backend.
-6. Jalankan LLM end-to-end untuk instruksi tool lokal (kebijakan 2.1.0) dan lakukan eksekusi nyata tool baru pada lab.
+6. Lakukan eksekusi nyata tool baru pada lab (LLM end-to-end pada kebijakan 2.1.0 sudah dijalankan, 4.10).
 7. Samakan panduan LLM di katalog dengan kebijakan untuk opsi yang digabung (`ss -tuln`), dan masukkan `tracepath` ke
    kebijakan bila tool itu dipasang dan dibutuhkan.
+8. **Selesaikan pengelolaan profil di sisi aplikasi.** Bagian baca sudah ada (3.6.8). Yang tersisa: unggah, aktifkan, arsipkan, hapus,
+   riwayat versi, panduan dan uji evaluasi lewat API admin, penerimaan tanda tangan `auth_version` 2 yang mengikat `profile_id` dan
+   hash kebijakan, serta tabel audit lokal untuk aksi admin. Syaratnya kontrak tulis API admin dan vektor uji v2 dari VM 2.
+9. **Alur persetujuan WARNING** dengan otorisasi sekali pakai dari backend yang dievaluasi ulang saat disetujui (butuh perubahan VM 2;
+   lihat 5.3.1).
+10. **Editor form dan perbandingan versi** (angka dan saklar tool yang selalu menghasilkan versi baru, dry-run penuh), serta evaluasi
+    kebenaran enforcer dengan label dari sumber independen dan banyak model LLM.
+11. **Pengguna bersamaan dan kebijakan dinamis** belum diuji; penelitian ini memakai kebijakan statis dan satu pengguna pada satu waktu.
 
 ## 5.5 Kesimpulan
 
@@ -133,8 +144,9 @@ Berdasarkan rumusan masalah (1.2):
    aksi yang dibatalkan tidak dieksekusi (4.7.3).
 3. **RM 3.** *Scope Enforcer* menghentikan 12 dari 12 instruksi berisiko atau di luar scope dan mengizinkan 5 dari 5
    instruksi sah dengan perintah yang benar, sementara LLM tidak pernah menolak satu pun. Hasil ini berlaku untuk satu
-   model, satu kebijakan yang belum final, dan 17 instruksi (84 dari 85 sesuai harapan pada suhu 0,8). Perluasan ke tool
-   lokal pada kebijakan 2.1.0 diuji pada tingkat validasi (20 skenario sesuai harapan, tanpa eksekusi); LLM end-to-end untuk
-   instruksi barunya belum dijalankan.
+   model, satu kebijakan yang belum final, dan 17 instruksi (84 dari 85 sesuai harapan pada suhu 0,8). Pada kebijakan 2.1.0
+   (39 instruksi, tiga run, tanpa eksekusi) 113 dari 117 keputusan sesuai harapan dengan 2 *false deny* dari 33 dan 2 *false
+   allow* dari 84; keempatnya berasal dari perintah yang diubah atau dikarang LLM (flag salah, action karangan, `sudo` dibuang),
+   bukan dari keputusan kebijakan yang tidak konsisten (4.10).
 4. **Batasan.** Tingkat WARNING terbukti sebagai klasifikasi, tetapi persetujuan manusia belum diimplementasikan dan
    menjadi batasan penelitian (5.3.1).

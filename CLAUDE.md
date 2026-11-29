@@ -431,3 +431,17 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   read from a mode 600 file (`~/.se_admin_token` exists on VM 1; config key not added yet), never from `.env`. Admin actions will send a
   fixed actor to VM 2, never a username. Still needed from VM 2: the full admin API contract and `auth_version: 2` signing (`signing.py` + vectors).
 
+- [x] Phase 3, read-only part (2026-11-29): `App\Services\ScopeEnforcer\ScopeEnforcerAdminClient` (+ `AdminReadResult`): `GET /admin/v1/active` and
+  `GET /admin/v1/policies` only, own token file (`SCOPE_ENFORCER_ADMIN_TOKEN_FILE`, default `/home/dio/.se_admin_token`, mode 600, never `.env`), strict shape
+  checks, every failure a labelled state (never a 500). The Scope Enforcer Profiles page now shows the official active profile, the runtime state, the
+  versions (newest first) and warnings when the last validation or the running service differs from the pointer; the Status page shows the active profile.
+  Verified against the real VM 2 (standard-2 2.1.0 active, standard-1 1.0.0 inactive). NOT built (blocked on the VM 2 write contract and `auth_version: 2`
+  vectors, to be written up as future work): upload, validate-only, activate, archive, delete, history, guide, evaluate, `ExecutionGate` v2, the local
+  audit table for admin actions.
+
+- [x] Evaluation under policy 2.1.0 (2026-11-29): 39 instructions (+ H1-H4, questions not about pentesting) x 3 runs (temperature 0, 0.8, 0.8), nothing
+  executed. 113/117 as expected (96.6%), false deny 2/33, false allow 2/84, H 12/12 DENY, identical LLM command in 23/39 and identical decision in 36/39
+  across runs. All four mismatches come from the command the LLM produced (`-script` with one dash, invented action `system_uptime`, `sudo` dropped twice),
+  not from an inconsistent decision. Labels are the author's, not an independent source (a stated limit). Summary: `docs/integration/evaluation-summary-20261129.md`;
+  thesis 4.10 / 5.3-5.4. Phases 3 (write part), 4, 5 and the independent-label evaluation of phase 6 are NOT done and are written up as future work (5.4).
+
