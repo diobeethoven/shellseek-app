@@ -35,6 +35,7 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
 | `TargetCanonicalizer` | `app/Services/Command` | Mirrors the backend's target normalization (CIDR prefix, IPv4 unchanged, otherwise lowercase); returns anything unrecognised as-is; no scope decision |
 | `SignatureVerifier` | `app/Services/Execution` | Interface; bound to `HmacSignatureVerifier` (`UnavailableSignatureVerifier` remains as an always-refusing fallback) |
 | `HmacSignatureVerifier` / `CanonicalString` | `app/Services/Execution` | Port of the backend's `signing.py`: length-prefixed canonical string, Python-identical parameter JSON, `hash_equals`; no readable signing secret → Unavailable |
+| `PolicyProfileController` / `ScopeEnforcerAdminClient` | `app/Http/Controllers`, `app/Services/ScopeEnforcer` | The policy profile pages and the admin API client (see section 16); writes are admin-only and recorded in `policy_admin_actions` |
 | `ScopeEnforcerController` / `DecisionSummary` | `app/Http/Controllers`, `app/Services/History` | The read-only Scope Enforcer tab (`/scope-enforcer`, `/tools`, `/decisions`, `/profiles`); `DecisionSummary` aggregates the own, non-archived history. Shows only what the application already knows; decides nothing (section 15) |
 | `ExecutionService` | `app/Services/Execution` | Runs an `AuthorizedCommand` only if the kill switch `execution.enabled` (`EXECUTION_ENABLED`, default off) is on; catalog binary, argv only, timeout, output cap. argv is `[binary, ...parameters, target]`, or `[binary, ...parameters]` for a catalog tool with `scope: local` |
 | `ToolCatalog` | `app/Services/Execution` | Read-only view of `config/tools.php`: binary, `scope` (`network` default, `local`), package text, argv shape. Never decides scope |
@@ -379,13 +380,32 @@ change what any account sees in its own history, and a non-admin gets 403 before
 The admin token for VM 2 is read from a mode 600 file (planned config key `SCOPE_ENFORCER_ADMIN_TOKEN_FILE`), like the
 validation token and the signing secret, never from `.env`.
 
-### Admin API client (read-only)
+### Admin API client
 
 `ScopeEnforcerAdminClient` is separate from `ScopeEnforcerClient`: it reads its own mode 600 token file (`SCOPE_ENFORCER_ADMIN_TOKEN_FILE`,
-default `~/.se_admin_token`), never the validation token, and has no write method. It reads `GET /admin/v1/active` (pointer and what the running
-service loaded) and `GET /admin/v1/policies` (stored versions), checks every shape strictly (profile id, version, 64-hex SHA-256, state) and returns an
-`AdminReadResult` whose `state` is `ok`, `not_configured`, `unauthorized`, `unreachable` or `invalid`. The result is display only: validation, the
-gate and execution never consult it, and a failure becomes a labelled state on the page, never an exception or a 500. Writing (upload, activate,
-archive, delete), the version history and the policy guide are not built, because the write contract of the admin API and the `auth_version: 2`
-signature were not available; they are listed as future work.
+default `~/.se_admin_token`), never the validation token, and sends the fixed actor label `laravel-admin` (`X-Admin-Actor`), never a user name or id.
+Reads (`active`, `policies`, one version, `audit`, `guidance`) return an `AdminReadResult`; writes (`policies/validate`, upload, activate, archive,
+trash, `evaluate`) return an `AdminActionResult`. Every shape is checked strictly (profile id, version, 64-hex SHA-256, state) and every failure is a
+labelled state (`not_configured`, `unauthorized`, `forbidden`, `not_found`, `conflict`, `rejected`, `too_large`, `unreachable`, `invalid`, `error`), never an exception or
+a 500. Validation, the gate and execution never use it.
+
+`PolicyProfileController` serves the pages. Reads are open to every signed-in account; the forms and every write sit behind `auth` + `active` + `admin`
+(+ throttle). Laravel validates nothing semantically: the uploaded file (max 2 MB) is forwarded byte for byte and the Scope Enforcer checks the schema, the
+ceiling and the hash. An upload is always stored inactive and never overwrites a version. Activation asks for a reason, and the version the admin saw as
+active comes from the SERVER SESSION set when the confirmation page opened (never from the form), so a change in between ends as `409 active_changed`
+and nothing is activated; one confirmation permits one activation. Every write is recorded in `policy_admin_actions` (`user_id`, `action`, `profile_id`,
+`version`, `sha256`, `result`, `http_status`, `code`, `reason`) BEFORE it is sent; if that row cannot be written nothing is sent (503). The chat and the
+validation request have no profile choice at all.
+
+## 17. Authorization format v2
+
+The backend can issue two authorization formats. v1 (no `auth_version` key) signs `request_id`, `tool`, `action`, `target`, the parameters, `policy_version`, `issued_at` and
+`expires_at`. v2 (`authorization.auth_version = 2`, issued after `AUTH_VERSION_ISSUE=2` on VM 2) also signs `profile_id` and `policy_sha256`:
+`v2|request_id|tool|action|target|parameters|policy_version|profile_id|policy_sha256|issued_at|expires_at`, each field as `len:value` joined with `|`. The gate accepts both:
+`CanonicalString::build` (v1) and `buildV2`, chosen by `Authorization::$authVersion` (null or 1 = v1, 2 = v2 using the `profile_id` and `policy_sha256` stored with the decision). There is no
+fallback in either direction (a v1 signature presented as v2 is invalid and the reverse too), any other version is refused by name (`unsupported_auth_version`) before the signature is looked at, and the
+client fails closed on a non-integer `auth_version` and on a v2 ALLOW without a well-formed profile id and hash. Because the signature covers the profile and the hash, changing them in the database after
+validation makes Execute fail with `signature_invalid`. Proof: `docs/signing/vectors_v2.json` is generated from the backend's real signing module (`docs/signing/signing_v2.py`, run by
+`docs/signing/generate_vectors_v2.py`) with the DUMMY secret, and the real v2 signature of VM 2 verifies at the gate (stage 10A, dry ALLOW). On 2026-11-29 VM 2 started issuing v2 before this was in
+place; every ALLOW was then refused at the gate (fail-closed, nothing executed) until the v2 verifier was added.
 

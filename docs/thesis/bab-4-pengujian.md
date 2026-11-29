@@ -20,7 +20,7 @@ Pengujian dibagi menjadi empat lapis, dari yang murni lokal sampai yang memakai 
 | Alur konfirmasi (4.7) | Prepare, Execute, Edit, Cancel, kedaluwarsa pada Scope Enforcer nyata | Scope Enforcer, HMAC, gerbang | Tidak (saklar mati, runner stub) |
 | Uji manual antarmuka (4.7.3) | Alur konfirmasi lewat Recon Workspace dengan LLM, Scope Enforcer, dan lab | LLM, Scope Enforcer, HMAC, gerbang, eksekusi | Ya (disetujui, lab `10.99.99.1`) |
 
-Suite otomatis standar (`./vendor/bin/pest`) menghasilkan **842 lulus (6536 assertion), 39 dilewati** per 2026-11-29
+Suite otomatis standar (`./vendor/bin/pest`) menghasilkan **938 lulus (7067 assertion), 39 dilewati** per 2026-11-29
 (688 lulus pada 2026-11-28; sebelum fitur konfirmasi: 645 lulus; 644 pada 2026-11-23). Tiga puluh sembilan tes yang dilewati
 adalah tes LLM end-to-end yang opt-in (39 instruksi; hasilnya di 4.10). Tes yang menyentuh VM 2 atau menjalankan proses
 nyata dikecualikan dari suite standar.
@@ -272,7 +272,7 @@ berstatus `executed`; kemungkinan sisa tes integrasi opt-in, belum diverifikasi.
 
 ## 4.8 Aksi Lokal, Deteksi Tool, dan Tab Scope Enforcer (Tes Otomatis)
 
-Tes otomatis untuk fitur 2026-11-29 menaikkan suite dari 688 ke 842 lulus tanpa satu pun tes lama dilonggarkan (asersi
+Tes otomatis untuk fitur 2026-11-29 menaikkan suite dari 688 ke 938 lulus tanpa satu pun tes lama dilonggarkan (asersi
 lama yang diperbarui secara sadar: daftar kunci katalog, urutan menu utama, kolom Role pada daftar akun, dan teks README
 tentang peran). Yang dibuktikan, dengan *Http::fake* dan
 *ProcessRunner* tiruan sehingga tidak ada proses nyata:
@@ -303,8 +303,26 @@ tentang peran). Yang dibuktikan, dengan *Http::fake* dan
   dengan id profil, hash, versi atau status yang tidak wajar ditolak; teks dari API admin di-*escape*; token dan jalur berkas tidak
   pernah tampil; peringatan muncul bila validasi terakhir pengguna atau layanan yang berjalan berbeda dari penunjuk aktif.
 
-Belum dilakukan: eksekusi nyata tool baru pada lab (hanya divalidasi, 4.3.1). Hasil LLM end-to-end untuk instruksi baru ada di
-4.10.
+- **Otorisasi v2 (52 tes).** String kanonik v2 sama persis dengan vektor dari modul tanda tangan VM 2 asli (10 vektor); 19 kasus
+  verifikasi (sah, kedaluwarsa, `profile_id` atau hash diubah, `profile_id` atau hash hilang, *secret* salah, tanda tangan huruf besar
+  atau terpotong, tanda tangan v1 pada token v2 dan sebaliknya, `auth_version` 0 dan 3) memberi hasil yang sama dengan modul VM 2 saat
+  dijalankan lewat gerbang yang sama dengan produksi; versi yang tidak dikenal ditolak dengan alasan bernama sebelum tanda tangan
+  diperiksa; v1 tetap diterima tanpa perubahan bentuk JSON; klien gagal-tertutup bila `auth_version` bukan bilangan bulat atau v2
+  tanpa `profile_id` dan hash yang wajar. Pada alur Execute: ALLOW v2 dieksekusi, sedangkan `profile_id` atau hash yang diubah di
+  basis data setelah validasi ditolak (`signature_invalid`) tanpa menjalankan apa pun.
+- **Halaman tulis Profil (39 tes).** Tombol tulis hanya tampil untuk admin dan setiap rute tulis menjawab 403 bagi akun biasa tanpa
+  satu pun panggilan ke VM 2; berkas diteruskan byte per byte dengan token admin dan label aktor `laravel-admin` (tidak ada nama
+  akun dalam permintaan, token validasi tidak pernah dikirim); unggahan ditolak (ceiling, skema, versi sudah ada, terlalu besar)
+  ditampilkan per pelanggaran; berkas kosong atau lebih dari 2 MB ditolak sebelum dikirim; `expected_active` diambil dari sesi
+  server dan isian form yang mencoba menimpanya diabaikan; aktivasi tanpa halaman konfirmasi, tanpa alasan, atau dua kali dari satu
+  konfirmasi tidak mengirim apa pun; 409 `active_changed` dilaporkan; arsip dan hapus memakai rute yang benar dan penolakannya
+  dilaporkan; dry-run mengirim perintah terstruktur dan hanya menampilkan keputusan; semua kegagalan (tidak terjangkau, 401, 403,
+  500, bukan JSON, berkas token hilang, versi tidak ditemukan) menjadi status berlabel; bila catatan audit lokal tidak dapat ditulis
+  tidak ada yang dikirim (503); teks dari VM 2 di-*escape*; dan token serta jalur berkas tidak pernah tampil.
+
+Belum dilakukan: eksekusi nyata tool baru pada lab (hanya divalidasi, 4.3.1), serta unggah dan aktivasi **nyata** dari aplikasi ke VM 2
+(yang dicoba pada VM 2 sungguhan hanyalah aksi yang tidak mengubah apa pun: membaca, *check only* dengan berkas 821 KB, dan
+dry-run; keduanya lolos). Hasil LLM end-to-end untuk instruksi baru ada di 4.10.
 
 ## 4.9 Ringkasan Hasil
 
@@ -375,4 +393,19 @@ Enforcer untuk menolak apa yang dikarang LLM.
 
 Keterbatasan: satu model, satu kebijakan, 39 instruksi buatan penulis, tiga run, dan harapan yang bukan dari standar
 independen; tidak ada eksekusi nyata.
+
+## 4.11 Ketidakcocokan Versi Otorisasi: VM 2 Menerbitkan v2 Sebelum VM 1 Menerimanya
+
+Pada 2026-11-29 VM 2 mengaktifkan penerbitan otorisasi v2 (`AUTH_VERSION_ISSUE=2`) berdasarkan konfirmasi bahwa VM 1 sudah menerima
+v1 dan v2. Konfirmasi itu keliru: verifier VM 1 saat itu hanya memahami v1. Akibat yang teramati dari VM 1 (grup `vm2`, skenario
+*dry ALLOW*; laporan `docs/integration/stage-10a-results-20261129-210456.md`): respons ALLOW dari VM 2 memuat `auth_version: 2`, dan gerbang menolaknya dengan `signature_invalid`; sebelum perubahan
+VM 2 skenario yang sama menghasilkan `authorized`. Artinya **tidak ada perintah yang dapat dieksekusi selama ketidakcocokan itu**,
+sedangkan tidak ada yang dieksekusi secara keliru: kondisi tersebut gagal-tertutup, dan penolakan terjadi di VM 1 meski keputusan
+VM 2 adalah ALLOW. Sesi VM 1 lain yang ditanyai menegaskan tidak ada kode v2 di repositori dan tidak pernah menyatakan sebaliknya ke
+VM 2.
+
+Perbaikannya adalah verifier v2 (3.6.2), dibangun dari `signing_v2.py` yang disalin dari VM 2, dengan vektor yang dihasilkan dari
+modul itu (4.8). Setelah itu skenario *dry ALLOW* dan *dry ALLOW lokal* kembali `authorized (NOT executed)` memakai tanda tangan v2
+asli dan *secret* asli (laporan `docs/integration/stage-10a-results-20261129-213409.md`: 49 lulus). Pelajaran untuk rancangan: perubahan format otorisasi harus dirilis dua tahap (penerima menerima keduanya
+lebih dulu, baru penerbit mengeluarkan format baru) dan konfirmasi "penerima siap" harus berupa hasil uji, bukan pernyataan.
 

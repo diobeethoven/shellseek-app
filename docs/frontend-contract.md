@@ -260,8 +260,15 @@ escaped with `{{ }}`.
 | Status | `GET /scope-enforcer` (`scope-enforcer.status`) | `scope-enforcer/status.blade.php` | `SystemStatus` (health, latency, execution switch), host only (no URL path), last policy version and last validation of the account |
 | Known tools | `GET /scope-enforcer/tools` (`scope-enforcer.tools`) | `scope-enforcer/tools.blade.php` | `config/tools.php`: `name`, `action`, `scope` (`network`/`local`), `target`, `installed` |
 | Decision summary | `GET /scope-enforcer/decisions` (`scope-enforcer.decisions`) | `scope-enforcer/decisions.blade.php` | `summary`: `windows` (`24h`, `7d`, `all`: ALLOW, WARNING, DENY, none, total), `tools` (top 15), `tools_hidden`, `reasons` (top 5, or `null` = not available) |
-| Profiles | `GET /scope-enforcer/profiles` (`scope-enforcer.profiles`) | `scope-enforcer/profiles.blade.php` | `active` (`AdminReadResult`: pointer + runtime), `policies`, `byProfile`, `lastSeen`, `differsFromLastSeen`, `runtimeDiffers`; read-only |
+| Profiles | `GET /scope-enforcer/profiles` (`scope-enforcer.profiles`) | `scope-enforcer/profiles.blade.php` | `active` (`AdminReadResult`: pointer + runtime), `policies`, `byProfile`, `lastSeen`, `differsFromLastSeen`, `runtimeDiffers`; per-version actions only for an admin |
+| One version | `GET /scope-enforcer/profiles/{profile}/{version}` (`scope-enforcer.profiles.show`) | `profile-version.blade.php` | `detail` (summary of one stored version, never the whole file) |
+| Audit trail | `GET /scope-enforcer/profiles/audit` | `profile-audit.blade.php` | VM 2 audit entries (+ `local` admin actions, admins only) |
+| Guide | `GET /scope-enforcer/profiles/guide` | `profile-guide.blade.php` | `guidance` from the Scope Enforcer, shown as given |
+| Upload / check only | `GET /scope-enforcer/profiles/upload`; `POST /scope-enforcer/profiles/validate`, `POST /scope-enforcer/profiles` | `profile-upload.blade.php` | admin only; the file is forwarded as is; the report comes back through the session (`policy_report`) |
+| Activate | `GET /scope-enforcer/profiles/{p}/{v}/activate` (confirmation, remembers the active version in the SERVER session), `POST` (reason required) | `profile-activate.blade.php` | admin only |
+| Archive / delete | `POST /scope-enforcer/profiles/{p}/{v}/archive`, `DELETE /scope-enforcer/profiles/{p}/{v}` | (buttons on the list) | admin only; `data-confirm` |
+| Dry run | `GET`/`POST /scope-enforcer/profiles/{p}/{v}/evaluate` | `profile-evaluate.blade.php` | admin only; structured fields; a decision only, no authorization |
 
 The sub-navigation is `scope-enforcer/_nav.blade.php` (`$active` = `status|tools|decisions|profiles`). Shared files touched by this
 tab: `routes/web.php` and the `$nav` array in `layouts/app.blade.php`. The policy version is "the last version seen on a validation
-result", never an official statement of the active policy. The Profiles page only reads (admin API `GET` routes); it has no form and no write route, and shows no token or token path.
+result", never an official statement of the active policy. The Profiles list is readable by everyone; its forms and write routes exist only for an admin (a normal account gets 403 and nothing is sent to the Scope Enforcer), and no page shows a token or a token path. Flash messages use the existing `recon` session key.

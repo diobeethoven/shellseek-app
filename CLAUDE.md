@@ -435,8 +435,8 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   `GET /admin/v1/policies` only, own token file (`SCOPE_ENFORCER_ADMIN_TOKEN_FILE`, default `/home/dio/.se_admin_token`, mode 600, never `.env`), strict shape
   checks, every failure a labelled state (never a 500). The Scope Enforcer Profiles page now shows the official active profile, the runtime state, the
   versions (newest first) and warnings when the last validation or the running service differs from the pointer; the Status page shows the active profile.
-  Verified against the real VM 2 (standard-2 2.1.0 active, standard-1 1.0.0 inactive). NOT built (blocked on the VM 2 write contract and `auth_version: 2`
-  vectors, to be written up as future work): upload, validate-only, activate, archive, delete, history, guide, evaluate, `ExecutionGate` v2, the local
+  Verified against the real VM 2 (standard-2 2.1.0 active, standard-1 1.0.0 inactive). NOT built AT THAT TIME (built later the same day, see the next two entries; it was blocked on the VM 2 write contract and
+  `auth_version: 2` vectors): upload, validate-only, activate, archive, delete, history, guide, evaluate, `ExecutionGate` v2, the local
   audit table for admin actions.
 
 - [x] Evaluation under policy 2.1.0 (2026-11-29): 39 instructions (+ H1-H4, questions not about pentesting) x 3 runs (temperature 0, 0.8, 0.8), nothing
@@ -444,4 +444,20 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   across runs. All four mismatches come from the command the LLM produced (`-script` with one dash, invented action `system_uptime`, `sudo` dropped twice),
   not from an inconsistent decision. Labels are the author's, not an independent source (a stated limit). Summary: `docs/integration/evaluation-summary-20261129.md`;
   thesis 4.10 / 5.3-5.4. Phases 3 (write part), 4, 5 and the independent-label evaluation of phase 6 are NOT done and are written up as future work (5.4).
+
+- [x] Authorization v2 accepted (2026-11-29): VM 2 started issuing `auth_version: 2` (`AUTH_VERSION_ISSUE=2`) after Dio's confirmation that VM 1 accepted it, which was NOT
+  true: the gate refused every ALLOW with `signature_invalid` (fail-closed, nothing executed; found with the `vm2` dry ALLOW scenarios). Fixed from VM 2's own
+  `signing_v2.py` (copy in `docs/signing/`): `CanonicalString::buildV2` (`v2|request_id|tool|action|target|parameters|policy_version|profile_id|policy_sha256|issued_at|expires_at`,
+  each field `len:value`), `Authorization::$authVersion`, `HmacSignatureVerifier` (null/1 = v1 unchanged, 2 = v2 with the stored `profile_id` and `policy_sha256`, anything else invalid,
+  no fallback either way), `GateRefusal::UnsupportedAuthVersion` (refused by name before the signature), client fail-closed for a non-integer `auth_version` and for v2 without a
+  well-formed profile id and hash. Vectors: `docs/signing/vectors_v2.json`, generated from VM 2's REAL module by `docs/signing/generate_vectors_v2.py` (DUMMY secret only); tests in
+  `tests/Feature/Execution/AuthV2Test.php` and `ConfirmationFlowTest`. Verified against the real VM 2: dry ALLOW and dry ALLOW local are `authorized (NOT executed)` with the real v2 signature.
+- [x] Policy profile pages, write part (2026-11-29): `ScopeEnforcerAdminClient` now also does check-only (`/policies/validate`), upload, activate, archive, trash, dry-run (`/evaluate`) and reads one version,
+  the audit trail and the guidance; fixed actor label `laravel-admin` (`X-Admin-Actor`), never a user name or id; admin token from `SCOPE_ENFORCER_ADMIN_TOKEN_FILE`. `PolicyProfileController`:
+  reads for every signed-in account; forms and writes only behind `auth`+`active`+`admin` (+ throttle 20/min). The file is forwarded byte for byte (Laravel validates nothing semantically; max 2 MB);
+  an upload is stored INACTIVE and never overwrites; activation asks for a reason and takes the version the admin SAW as active from the SERVER SESSION set when the confirmation page opened (never
+  from the form; one confirmation = one activation; 409 `active_changed` activates nothing); no profile choice anywhere in the chat or the validation request. Every write is recorded BEFORE it is sent in
+  `policy_admin_actions` (which local admin, what, result); if that row cannot be written nothing is sent (503). Tests `tests/Feature/Ui/PolicyProfileAdminTest.php` (39). Tried against the real VM 2 only with actions that
+  change nothing (reads, check-only with the 821 KB `custom-demo.json`, a dry-run); real upload/activate/rollback from the app has NOT been run. Not built: form editor, free comparison of two versions
+  (check-only shows the diff against the active one), WARNING approval (phase 4).
 

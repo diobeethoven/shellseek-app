@@ -90,6 +90,15 @@ parameter (JSON), versi kebijakan, `issued_at` dan `expires_at`; setiap bidang d
 (`CanonicalString`, `HmacSignatureVerifier`) adalah porting dari `signing.py` milik backend dan dibuktikan identik
 byte-per-byte dengan vektor uji backend (`docs/signing/vectors.json`).
 
+Sejak 2026-11-29 backend dapat menerbitkan **format v2** (`authorization.auth_version = 2`) yang juga mengikat `profile_id` dan
+`policy_sha256`: `v2|request_id|tool|action|target|parameters|policy_version|profile_id|policy_sha256|issued_at|expires_at`, setiap
+bidang berawalan panjangnya. Verifier VM 1 menerima **kedua** format: token tanpa `auth_version` (atau 1) diverifikasi seperti
+semula, token v2 diverifikasi dengan string v2 memakai `profile_id` dan hash dari keputusan yang tersimpan, dan versi lain
+(0, 3, dst.) ditolak gerbang dengan alasan bernama (`unsupported_auth_version`) sebelum tanda tangan diperiksa. Tidak ada jalan
+mundur diam-diam: tanda tangan v1 yang disajikan sebagai v2 ditolak, dan sebaliknya. Klien menolak (gagal-tertutup) ALLOW yang
+mengaku v2 tanpa `profile_id` dan hash yang berbentuk wajar. Vektor uji v2 (`docs/signing/vectors_v2.json`) dihasilkan dari modul
+tanda tangan VM 2 yang asli (`docs/signing/signing_v2.py`), bukan dari porting PHP.
+
 ### 3.6.3 ExecutionGate
 
 Perintah baru dieksekusi bila semuanya terpenuhi: keputusan asli dari backend dan ALLOW; tool, action, target dan
@@ -168,29 +177,40 @@ Setelah pengguna menginstal sendiri dan memuat ulang halaman, Execute aktif lagi
 kedaluwarsa. Setelah sebuah perintah berjalan, baris pertama keluaran versi tool (argumen versi tetap dari katalog) dicatat
 di `activity_logs.tool_version` hanya untuk audit; kegagalannya diabaikan dan tidak mengubah hasil.
 
-### 3.6.8 Profil kebijakan dan peran admin (bagian baca)
+### 3.6.8 Profil kebijakan dan peran admin
 
 Scope Enforcer di VM 2 menyimpan kebijakan sebagai profil bernomor versi (Standar 1, Standar 2 dan versi unggahan), dengan satu
-penunjuk aktif. Pada 2026-11-29 profil aktif adalah `standard-2` versi 2.1.0. Sisi VM 1 membangun bagian **baca** saja:
+penunjuk aktif. Pada 2026-11-29 profil aktif adalah `standard-2` versi 2.1.0. Sisi VM 1 membangun bagian baca dan, untuk admin,
+bagian tulis:
 
 - **Metadata keputusan.** Setiap respons validasi kini memuat `profile_id` dan `policy_sha256`. Klien memeriksa bentuknya (id profil
   polos, 64 karakter heksadesimal) dan membuang nilai yang tidak wajar menjadi kosong tanpa memperbaikinya. Nilainya disimpan di
   riwayat dan di aksi tertunda serta ditampilkan di panel validasi, halaman Status dan Decision summary. Ini hanya untuk audit dan
   tampilan: tidak masuk tanda tangan v1 dan tidak memengaruhi keputusan maupun gerbang.
-- **Klien admin baca-saja.** `ScopeEnforcerAdminClient` terpisah dari `ScopeEnforcerClient`: memakai berkas token admin sendiri
-  (mode 600, tidak pernah di `.env`), hanya membaca `GET /admin/v1/active` dan `GET /admin/v1/policies`, memeriksa setiap bentuk
-  respons dengan ketat, dan setiap kegagalan menjadi status berlabel (token belum dikonfigurasi, ditolak, tidak terjangkau, format tidak
-  dikenal), bukan galat. Validasi, gerbang dan eksekusi tidak pernah memakainya.
+- **Klien admin.** `ScopeEnforcerAdminClient` terpisah dari `ScopeEnforcerClient`: memakai berkas token admin sendiri (mode 600,
+  tidak pernah di `.env`) dan label aktor tetap `laravel-admin` (tidak ada nama atau id pengguna yang dikirim ke VM 2). Ia membaca
+  profil aktif, daftar dan detail versi, audit dan panduan, dan, hanya lewat middleware `admin`, memeriksa tanpa menyimpan (*check
+  only*), mengunggah, mengaktifkan, mengarsipkan, menghapus (lunak) dan menjalankan dry-run. Setiap bentuk respons diperiksa dengan
+  ketat dan setiap kegagalan menjadi status berlabel (token belum dikonfigurasi, ditolak, tidak ditemukan, tidak terjangkau, format
+  tidak dikenal), bukan galat. Validasi, gerbang dan eksekusi tidak pernah memakainya.
 - **Halaman Profil.** Menampilkan profil aktif resmi (versi, SHA-256, siapa dan kapan diaktifkan, alasan, status layanan yang berjalan)
   dan semua versi per profil, serta peringatan bila validasi terakhir pengguna diputuskan di bawah profil atau berkas kebijakan yang
-  berbeda dari penunjuk aktif, atau bila layanan yang berjalan tidak memuat apa yang ditunjuk penunjuk.
+  berbeda dari penunjuk aktif, atau bila layanan yang berjalan tidak memuat apa yang ditunjuk penunjuk. Admin juga melihat tombol
+  Upload, Activate, Dry run, Archive dan Delete per versi; semua orang melihat halaman versi (ringkasan, bukan isi berkas penuh),
+  audit dan panduan dari Scope Enforcer.
 - **Peran admin.** Kolom `users.is_admin` (keputusan 2026-11-29, hanya untuk pengelolaan profil) diubah hanya lewat perintah artisan di
   VM 1, tidak dapat di-*mass-assign* dan tidak dapat diminta saat pendaftaran. Middleware `admin` membacanya dari basis data pada
   setiap permintaan dan memberi 403 pada selain admin aktif. Peran ini tidak memberi akses ke log akun lain.
 
-Yang **belum dibangun**: unggah, validasi tanpa simpan, aktifkan, arsipkan, hapus, riwayat versi, panduan, uji evaluasi, dan
-penerimaan tanda tangan `auth_version` 2. Itu menunggu kontrak tulis API admin dan vektor uji tanda tangan v2 dari VM 2, dan
-dicatat sebagai pekerjaan lanjutan (5.4).
+Prinsip aksi tulis: (1) berkas kebijakan diteruskan **apa adanya** (byte per byte) dan Scope Enforcer-lah yang memeriksa skema,
+*ceiling* dan hash; (2) unggahan selalu tersimpan **tidak aktif** dan versi yang sudah ada tidak pernah ditimpa; (3) aktivasi
+meminta alasan, dan versi yang dilihat admin sebagai aktif diambil dari **sesi server** saat halaman konfirmasi dibuka (bukan dari
+isian form), sehingga bila penunjuk berubah di tengah jalan VM 2 menjawab 409 dan tidak ada yang diaktifkan; satu konfirmasi hanya
+untuk satu aktivasi; (4) tidak ada pemilihan profil di chat atau di permintaan validasi: profil aktif hanyalah yang diaktifkan
+admin; (5) setiap aksi dicatat lebih dulu di tabel lokal `policy_admin_actions` (admin mana, apa, hasil) sebelum dikirim, dan bila
+catatan itu tidak dapat ditulis tidak ada yang dikirim ke VM 2; (6) rollback adalah aktivasi versi lama, dan penghapusan hanya lunak
+serta jejak audit tetap ada. Yang belum dibangun adalah editor form dan perbandingan dua versi bebas (5.4); *check only* sudah
+menampilkan selisih terhadap versi aktif.
 
 ## 3.7 Kebijakan Scope Enforcer
 
@@ -224,14 +244,14 @@ Validation Results, System Status dan Settings ada di *footer* sidebar. Lencana 
 Bila Scope Enforcer tidak terjangkau, UI menyatakan bahwa kondisi itu "diperlakukan sebagai DENY".
 Setelah validasi, halaman hasil menampilkan tombol Execute, Edit, dan Cancel sesuai keputusan (bagian 3.6.6); antarmuka
 ini dibangun dengan Blade, CSS dan JavaScript biasa dalam aplikasi yang sama.
-Tab **Scope Enforcer** bersifat hanya-baca dan terdiri atas empat halaman: *Status* (kesehatan VM 2, mode gagal-tertutup,
+Tab **Scope Enforcer** terdiri atas empat halaman (hanya-baca bagi pengguna biasa): *Status* (kesehatan VM 2, mode gagal-tertutup,
 versi kebijakan terakhir yang terlihat pada hasil validasi, waktu validasi terakhir, dan saklar eksekusi aktif atau tidak),
 *Known tools* (katalog aplikasi: nama, action dan jenis target, tanpa jalur *binary*), *Decision summary* (jumlah ALLOW,
 WARNING dan DENY untuk 24 jam, 7 hari dan seluruhnya, per tool, serta lima alasan terbanyak dari riwayat akun sendiri) dan
-*Profiles* (profil aktif resmi dan semua versi tersimpan, dibaca dari API admin Scope Enforcer; lihat 3.6.8). Tab ini hanya
-menampilkan data: tidak ada rute tulis, tidak ada rahasia yang tampil, dan kebijakan tidak dapat diubah dari sini. Versi kebijakan diberi label
+*Profiles* (profil aktif resmi dan semua versi tersimpan, dibaca dari API admin Scope Enforcer; lihat 3.6.8). Tab ini
+menampilkan data: tidak ada rahasia yang tampil, dan aksi tulis pada profil hanya tersedia untuk admin (3.6.8). Versi kebijakan diberi label
 "versi terakhir yang terlihat" karena `GET /health` hanya mengembalikan `{"status":"ok"}`.
-Gambar 3.1 sampai 3.8 adalah tangkapan layar aplikasi yang berjalan dengan *execution kill switch* mati
+Gambar 3.1 sampai 3.10 adalah tangkapan layar aplikasi yang berjalan dengan *execution kill switch* mati
 (`EXECUTION_ENABLED=false`) pada riwayat pengujian lokal tanggal 28 November 2026 (saat itu kebijakan 2.0.2). Akun yang tampil adalah akun sementara dan basis datanya
 adalah salinan; basis data aplikasi tidak diubah.
 
@@ -275,4 +295,14 @@ sering muncul, dari riwayat akun yang sedang masuk.*
 
 *Gambar 3.8 Tab Scope Enforcer, halaman Profiles: profil aktif resmi `standard-2` versi 2.1.0 dan dua versi tersimpan, dibaca dari
 API admin Scope Enforcer. Halaman ini hanya membaca.*
+
+![Gambar 3.9 Halaman Profil sebagai admin](images/scope-enforcer-profiles-admin.png)
+
+*Gambar 3.9 Halaman Profiles sebagai admin: tautan Audit trail, Guide dan Upload, serta aksi per versi (View, Activate, Dry run,
+Archive, Delete). Aksi pada versi aktif sengaja tidak tersedia.*
+
+![Gambar 3.10 Check only dengan berkas kebijakan asli](images/scope-enforcer-check-only.png)
+
+*Gambar 3.10 Hasil "Check only" untuk berkas 821 KB: lolos pemeriksaan, tidak ada yang disimpan, dan empat perubahan terhadap versi
+aktif (batas `-p` menjadi 50 dan 100, dan tingkat `-T`), dihitung oleh Scope Enforcer.*
 

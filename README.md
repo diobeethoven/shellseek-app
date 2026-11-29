@@ -19,7 +19,7 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 > - **Execution is disabled** by default: the kill switch `EXECUTION_ENABLED` is off unless it is exactly
 >   `true` in `.env`. While off, requests are still validated and signatures verified, but nothing runs
 >   (outcome `execution_disabled`). It is also disabled when the signing secret file is missing or insecure.
->   With the switch on and the secret readable, a signed ALLOW from VM 2 **is executed**. The HMAC verifier is ported from the backend's `signing.py`, proven with its
+>   With the switch on and the secret readable, a signed ALLOW from VM 2 **is executed**. The HMAC verifier is ported from the backend's `signing.py` (authorization formats v1 and, since 2026-11-29, v2 that also binds the profile and the policy hash; v2 is proven with vectors generated from the backend's own module, and any other `auth_version` is refused by name), proven with its
 >   test vectors (`docs/signing/`) and verified against a real VM 2 signature (stage 10A, "dry ALLOW").
 > - **Real execution against a lab target was proven in stage 10B** (23 Nov 2026): one `nmap -sV -p 8080 10.99.99.1`
 >   run against an isolated loopback lab alias; everything else was refused at the gate. Backend policy 2.0.2
@@ -148,7 +148,7 @@ The **Scope Enforcer** tab is read-only (`/scope-enforcer`): *Status* (VM 2 heal
 seen on a validation result, last validation time, execution switch active/inactive), *Known tools* (the application's tool
 catalog: name, action, target kind; no binary paths, timeouts or hints), *Decision summary* (ALLOW/WARNING/DENY over 24 hours,
 7 days and all time, per tool and the five most common reasons, from the signed-in account's own non-archived history) and
-*Profiles* (the official active profile and every stored version, read from the Scope Enforcer admin API with a separate admin token file; read-only: uploading, activating and archiving versions are not built). It only shows what the application already knows: it has no write
+*Profiles* (the official active profile and every stored version, from the Scope Enforcer admin API with a separate admin token file; for an **admin** also *check only*, upload (always stored inactive), activate (with a reason; the version you saw as active is checked by the Scope Enforcer), archive, delete (soft) and a dry run, plus the audit trail and the guidance for everyone; every admin action is also recorded locally, and a normal account only reads). It only shows what the application already knows: it has no write
 routes, shows no secrets and changes no policy. See [docs/frontend-contract.md](docs/frontend-contract.md).
 Secondary pages are linked from the sidebar footer: **Validation Results**, **System Status** (Scope Enforcer + Ollama health, fail-closed mode, signature verifier state) and
 **Settings** (read-only). Health (Scope Enforcer, local LLM, execution, fail-closed mode) is shown on the
@@ -164,7 +164,7 @@ local database — it is never sent to VM 2 (`requested_by` stays `laravel-app`)
 There is **no role that sees other accounts' logs**: every account runs reconnaissance and sees only its
 own requests (Log, Dashboard, Validation Results, result pages; other accounts' entries answer 404). Each
 account may archive, restore and delete only its own log entries (if `HISTORY_MANAGEMENT_ENABLED`). An account can
-additionally be an **admin** (since 2026-11-29), solely to manage Scope Enforcer policy profiles (planned phase 3 pages): the flag
+additionally be an **admin** (since 2026-11-29), solely to manage Scope Enforcer policy profiles (the Profiles pages of the Scope Enforcer tab): the flag
 gives **no access to other accounts' logs**, there are no user-management pages, and it is set only on VM 1 with
 `php artisan shellseek:admin-grant <username>` (undo: `shellseek:admin-revoke`). It is not mass-assignable and cannot be set at
 registration.

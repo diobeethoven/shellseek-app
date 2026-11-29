@@ -87,6 +87,9 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
    di luar pentest dari permintaan pentest (ia bergantung pada penolakan Scope Enforcer).
 10. **Saran instal hanya teks.** Aplikasi mendeteksi binary yang hilang dan menyarankan `sudo apt install <paket>`, tetapi
    sengaja tidak menginstal apa pun; pengguna menjalankannya sendiri.
+11. **Tidak ada uji kesiapan lintas-VM untuk perubahan format otorisasi.** Pada 2026-11-29 VM 2 menerbitkan otorisasi v2 sebelum VM 1
+    menerimanya (4.11). Sistem gagal-tertutup (tidak ada yang dieksekusi), tetapi tidak ada mekanisme otomatis yang mencegah
+    ketidakcocokan itu; yang ada hanya konfirmasi manual.
 
 ### 5.3.1 Batasan: WARNING tidak pernah dieksekusi
 
@@ -120,14 +123,16 @@ peran pengguna, penyetuju sama dengan peminta.
 6. Lakukan eksekusi nyata tool baru pada lab (LLM end-to-end pada kebijakan 2.1.0 sudah dijalankan, 4.10).
 7. Samakan panduan LLM di katalog dengan kebijakan untuk opsi yang digabung (`ss -tuln`), dan masukkan `tracepath` ke
    kebijakan bila tool itu dipasang dan dibutuhkan.
-8. **Selesaikan pengelolaan profil di sisi aplikasi.** Bagian baca sudah ada (3.6.8). Yang tersisa: unggah, aktifkan, arsipkan, hapus,
-   riwayat versi, panduan dan uji evaluasi lewat API admin, penerimaan tanda tangan `auth_version` 2 yang mengikat `profile_id` dan
-   hash kebijakan, serta tabel audit lokal untuk aksi admin. Syaratnya kontrak tulis API admin dan vektor uji v2 dari VM 2.
+8. **Uji nyata pengelolaan profil.** Unggah, aktivasi, arsip dan rollback sudah dibangun dan diuji (3.6.8, 4.8), tetapi dari aplikasi
+   ke VM 2 sungguhan baru aksi yang tidak mengubah apa pun yang dicoba. Lakukan siklus penuh dari antarmuka (unggah, dry-run,
+   aktivasi, rollback) dan evaluasi dampaknya pada keputusan, serta rancang peran admin yang lebih rinci.
 9. **Alur persetujuan WARNING** dengan otorisasi sekali pakai dari backend yang dievaluasi ulang saat disetujui (butuh perubahan VM 2;
    lihat 5.3.1).
 10. **Editor form dan perbandingan versi** (angka dan saklar tool yang selalu menghasilkan versi baru, dry-run penuh), serta evaluasi
     kebenaran enforcer dengan label dari sumber independen dan banyak model LLM.
 11. **Pengguna bersamaan dan kebijakan dinamis** belum diuji; penelitian ini memakai kebijakan statis dan satu pengguna pada satu waktu.
+12. **Rilis format otorisasi dua tahap dengan uji kesiapan.** Penerima menerima kedua format lebih dulu dan lolos uji *dry ALLOW*
+    terhadap VM 2 sebelum penerbit mengubah format (4.11).
 
 ## 5.5 Kesimpulan
 
