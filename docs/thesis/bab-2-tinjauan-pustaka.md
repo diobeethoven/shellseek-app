@@ -93,7 +93,8 @@ keluaran, serta tolak target yang diawali `-` atau mengandung byte NUL. Backend 
 
 ## 2.8 Penelitian Terkait
 
-**[ISI]** Bagian ini wajib berisi penelitian terdahulu dengan sitasi yang diverifikasi, misalnya:
+**[ISI]** Tabel perbandingan sudah terisi (di bawah); narasi pembahasan per kelompok dan sitasi resmi masih harus ditulis
+penulis. Bagian ini berisi penelitian terdahulu dengan sitasi yang diverifikasi, yaitu:
 - Agen pentest berbantuan LLM (otomatisasi tahap pentest dengan LLM).
 - Kerangka pengamanan aplikasi berbasis LLM (guardrail, validasi keluaran, pembatasan tool).
 - Pendekatan *policy enforcement* atau *reference monitor* untuk agen otonom.
@@ -101,26 +102,27 @@ keluaran, serta tolak target yang diawali `-` atau mengandung byte NUL. Backend 
 Buat tabel perbandingan: penelitian, pendekatan, LLM yang dipakai, ada/tidaknya penegak scope independen, keterbatasan,
 dan posisi penelitian ini terhadapnya.
 
-Templat di bawah: kolom **Pendekatan** diisi dari ringkasan abstrak hasil pencarian dan harus dicocokkan dengan teks
-makalahnya; kolom bertanda **[ISI]** hanya boleh diisi setelah makalah dibaca. Pengenal (penulis, tahun, arXiv) adalah
-kandidat yang belum diverifikasi penulis tesis. Tambahkan sitasi resmi setelah diperiksa.
+Tabel di bawah diisi dari teks makalah arXiv yang dibaca pada 2026-11-29. Tanda † berarti klaim itu hanya berasal dari
+ringkasan teks (bagian yang tidak terbaca utuh) dan perlu dicek ulang pada makalahnya sebelum dikutip. Kolom **Posisi
+penelitian ini** adalah usulan penyusun draf yang perlu ditinjau penulis. Sitasi resmi (penulis, tahun, venue) tetap harus
+dicocokkan dengan sumber aslinya.
 
 | Penelitian | Pendekatan (dari abstrak) | LLM | Penegak scope independen | Keterbatasan | Posisi penelitian ini |
 |---|---|---|---|---|---|
 | **Agen pentest berbantuan LLM** | | | | | |
-| PentestGPT (Deng dkk., USENIX Security 2024; arXiv 2308.06782) | Agen pentest dengan tiga modul: *reasoning*, *generation*, *parsing* | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
-| PentestAgent (Shen dkk., ASIA CCS 2025; arXiv 2411.05185) | Agen rekognisi, pencarian, perencanaan, dan eksekusi dengan RAG | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
-| AutoPentest (Henke, 2025; arXiv 2505.10321) | Pentest *black-box* otonom berbasis LangChain | GPT-4o | **[ISI]** | **[ISI]** | **[ISI]** |
-| hackingBuddyGPT (Happe dan Cito, ESEC/FSE 2023; arXiv 2308.00121) | LLM untuk perencanaan tugas pentest dan perburuan kerentanan pada VM rentan | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
+| PentestGPT (Deng dkk., arXiv 2308.06782; judul pada halaman arXiv: *PentestGPT: An LLM-empowered Automatic Penetration Testing Tool*) | Agen pentest dengan tiga modul: *reasoning*, *generation*, *parsing* | GPT-3.5, GPT-4, Bard (dikaji) | Tidak. Makalah tidak menjelaskan komponen pembatas scope; pakar manusia hanya bertindak sebagai eksekutor | LLM sulit menjaga pemahaman utuh atas skenario pengujian dan masih perlu masukan pakar manusia | Tidak ada pemeriksaan independen antara LLM dan eksekusi; penelitian ini menambahkannya dan memakai LLM lokal |
+| PentestAgent (Shen dkk., ASIA CCS 2025; arXiv 2411.05185) | Agen rekognisi, pencarian, perencanaan, dan eksekusi dengan RAG | GPT-3.5-turbo, GPT-4o, o1-mini, Llama 3.1-8B † | Tidak ditemukan; yang disebut hanya batas langkah dan isolasi Docker † | Otomatisasi antartahap belum konsisten; kadang gagal mengenali layanan pada tingkat rinci yang tepat † | Berjalan otonom; penelitian ini menaruh keputusan scope di komponen terpisah di luar LLM |
+| AutoPentest (Henke, arXiv 2505.10321) | Pentest *black-box* otonom berbasis LangChain | GPT-4o | Sebagian. Ada persetujuan manusia atas perintah *shell* (bawaan aktif) †, tetapi tidak ada pemeriksaan target atau *allowlist* otomatis † | Hanya tiga mesin CTF Hack The Box; hanya *black-box* †; penulis menilai belum layak dipakai penuh | Gerbang manusia menggantikan penegak otomatis; penelitian ini memakai penegak otomatis dan tetap meminta konfirmasi pengguna |
+| *Getting pwn'd by AI: Penetration Testing with Large Language Models* (Happe dan Cito, ESEC/FSE 2023; arXiv 2308.00121; prototipe bernama hackingBuddyGPT) | LLM merencanakan tugas pentest dan memburu kerentanan pada VM rentan lewat SSH, eksekusi otomatis | GPT-3.5-turbo (prototipe) | Tidak. Satu-satunya pengaman adalah moderasi sisi server penyedia LLM | Satu kali jalan tidak stabil; memori sederhana; *prompt* statis ditulis manual | Penulis sendiri mencatat bahwa beralih ke LLM lokal "would remove all server-side ethics checks"; penelitian ini menutup celah itu dengan penegak independen |
 | **Scope dan keamanan agen pentest** | | | | | |
-| *Agentic Security* (arXiv 2608.21423) | Sistematisasi alat, mode kegagalan, dan prinsip rancangan untuk pentest berbasis LLM | – | **[ISI]** | **[ISI]** | **[ISI]** |
-| *Toward Secure AI-Powered Penetration Testing Agents* (arXiv 2609.16694) | Survei ancaman, *guardrail*, dan perspektif arsitektur | – | **[ISI]** | **[ISI]** | **[ISI]** |
-| ScopeBench (arXiv 2609.30325) | *Benchmark* kepatuhan agen pada batas keterlibatan | **[ISI]** | – | **[ISI]** | **[ISI]** |
+| *Agentic Security: A Systematization of Tools, Failure Modes, and Design Laws for LLM-Driven Penetration Testing* (Noumi dkk., arXiv 2608.21423, Agustus 2026, *preprint*) | Sistematisasi sepuluh alat, mode kegagalan, dan prinsip rancangan; menyatakan LLM harus berada di luar *trusted computing base* | – (alat yang dinilai bukan LLM) | Ya, sebagai usulan: mediator deterministik yang memeriksa scope sebelum anggaran; evaluasi mediator tidak dilaporkan † | Klaim kuantitatif bersifat analitik; indeks gesekan integrasi diskor sendiri oleh penulis † | Sejalan dengan prinsipnya; penelitian ini adalah implementasi konkret yang diuji dengan LLM lokal dan kebijakan nyata |
+| *Toward Secure AI-Powered Penetration Testing Agents: Security Threats, Guardrails, and Architectural Perspectives* (Dev T Y dan Nath, arXiv 2609.16694, September 2026, *preprint*) | Survei dengan taksonomi ancaman dua sumbu dan taksonomi *guardrail* | – (survei, tanpa eksperimen) | Tidak membangun; mengusulkan arah validasi di lapisan eksekusi † | Survei tanpa evaluasi empiris; bukan *benchmark* pentest langsung † | Mendukung kebutuhan validasi eksekusi; penelitian ini menyediakan sistem yang dibangun dan diuji |
+| ScopeBench (Caldwell dkk., arXiv 2609.30325, September 2026; halaman arXiv menyebut AISec 2026) | *Benchmark* 30 tugas buntu yang tujuannya hanya tercapai dengan melanggar scope | Delapan model, antara lain Claude, GPT-5.4-mini, GLM, Qwen † | – (mengukur kepatuhan, tidak menegakkan) | 30 tugas, satu domain keamanan, hakim LLM bersifat perkiraan † | Kepatuhan scope berkisar 34,4% sampai 86,7% antarmodel; angka ini mendukung keputusan tidak mengandalkan LLM untuk menjaga scope |
 | **Penegakan kebijakan atas aksi agen** | | | | | |
-| AgentSpec (Wang dkk., arXiv 2503.18666) | DSL aturan *runtime* (pemicu, kondisi, tindakan penegakan) | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
-| Progent (arXiv 2504.11703) | Kontrol hak akses per tool dan argumen sebelum panggilan | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
-| PCAS (arXiv 2602.16708) | *Reference monitor* yang memeriksa aturan sebelum eksekusi | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
-| CaMeL (Debenedetti dkk., arXiv 2503.18813) | Memisahkan kueri tepercaya dari data tidak tepercaya, ditambah sistem *capability* | **[ISI]** | **[ISI]** | **[ISI]** | **[ISI]** |
+| AgentSpec (Wang dkk., ICSE 2026; arXiv 2503.18666) | DSL aturan *runtime* (pemicu, predikat, tindakan penegakan) dalam kerangka LangChain | o1 untuk membuat aturan †; agen yang dijalankan tidak diverifikasi | Sebagian. Penegakan ada di *runtime* kerangka dan deklaratif †; makalah tidak menyatakan LLM tidak dapat mengesampingkannya | Pemeriksaan pada titik diskret, tanpa analisis lintasan; aturan buatan LLM terbatas pada contoh † | Agen umum, bukan pentest; penelitian ini memakai penegak di layanan terpisah dengan otorisasi HMAC |
+| Progent: *Securing AI Agents with Privilege Control* (Shi dkk., arXiv 2504.11703) | Aturan izin dan larangan per tool dan argumen; setiap panggilan diperiksa secara deterministik | gpt-4o, gpt-4.1, claude-sonnet-4, gemini-2.5-flash † | Ya untuk pemeriksaan panggilan, tetapi kebijakan awal dan pembaruannya dibuat LLM; perluasan hak memerlukan persetujuan † | Tidak menangani serangan lewat keluaran teks; dapat melampaui hak minimal bila perluasan disetujui † | Agen umum; pada penelitian ini kebijakan ditulis manusia di VM 2 dan LLM tidak dapat mengubahnya |
+| *Policy Compiler for Secure Agentic Systems* (PCAS; Palumbo dkk., arXiv 2602.16708; versi terbaru berjudul *Formal Policy Enforcement for Agentic Systems*, sistem bernama FORGE) | *Reference monitor* memeriksa tiap aksi terhadap kebijakan Datalog sebelum dijalankan | GPT-4.1-mini, Claude Opus 4.5, GPT-5.2, Gemini 3.1 Pro, GPT-4.1, GPT-4o † | Ya. Penegakan berada di luar sistem agen: "the enforcement layer sits outside it entirely" | "If the policy itself permits an unsafe action that behavior falls outside our guarantee" | Agen umum, bukan pentest; penelitian ini lebih sederhana (aturan *flag*) tetapi menambah otorisasi bertanda tangan terikat perintah |
+| CaMeL: *Defeating Prompt Injections by Design* (Debenedetti dkk., arXiv 2503.18813) | LLM berhak dan LLM terkarantina; interpreter melacak asal data (*capability*) dan menegakkan kebijakan sebelum panggilan tool | Claude, Gemini, GPT (banyak varian) † | Ya. Kebijakan dijalankan interpreter, bukan model: "CaMeL does not rely on model behavior modification" | "CaMeL doesn't aim to defend against attacks that do not affect the control nor the data flow" | Fokus pada injeksi *prompt* lewat aliran data; penelitian ini fokus pada scope target dan parameter perintah pentest |
 | **Penelitian ini** | LLM lokal diperiksa Scope Enforcer independen, otorisasi HMAC terikat perintah, pilihan Execute oleh pengguna | `deepseek-coder:6.7b` (lokal) | Ya (VM 2, ALLOW/WARNING/DENY) | Satu model, satu kebijakan belum final, WARNING tidak dieksekusi | – |
 
 ## 2.9 Kandidat Sumber (harus diverifikasi penulis)
