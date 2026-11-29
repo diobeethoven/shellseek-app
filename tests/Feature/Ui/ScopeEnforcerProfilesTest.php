@@ -117,10 +117,25 @@ it('reads with the admin token only, with GET only, and never sends the validati
     Http::assertNotSent(fn (Request $r) => $r->method() !== 'GET');
 });
 
-it('has no write route: every non-GET request to the page is 404 or 405', function (string $method) {
+it('lets a normal account read but never write: every write route answers 403 and nothing is sent', function (string $method, string $url) {
+    expect($this->call($method, $url)->getStatusCode())->toBe(403);
+    Http::assertNothingSent();
+})->with([
+    ['POST', '/scope-enforcer/profiles'],
+    ['POST', '/scope-enforcer/profiles/validate'],
+    ['POST', '/scope-enforcer/profiles/standard-2/2.1.0/activate'],
+    ['POST', '/scope-enforcer/profiles/standard-2/2.1.0/archive'],
+    ['POST', '/scope-enforcer/profiles/standard-2/2.1.0/evaluate'],
+    ['DELETE', '/scope-enforcer/profiles/standard-2/2.1.0'],
+    ['GET', '/scope-enforcer/profiles/upload'],
+    ['GET', '/scope-enforcer/profiles/standard-2/2.1.0/activate'],
+    ['GET', '/scope-enforcer/profiles/standard-2/2.1.0/evaluate'],
+]);
+
+it('has no route that can replace or patch the page', function (string $method) {
     expect($this->call($method, '/scope-enforcer/profiles')->getStatusCode())->toBeIn([404, 405]);
     Http::assertNothingSent();
-})->with(['POST', 'PUT', 'PATCH', 'DELETE']);
+})->with(['PUT', 'PATCH', 'DELETE']);
 
 // ---------------------------------------------------------- failure states
 

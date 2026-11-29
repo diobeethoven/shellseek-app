@@ -46,7 +46,7 @@ function appRequests(): array
 
     return collect(appRoutes())->map(function (RoutingRoute $r) use ($log, $pendingId) {
         $method = collect($r->methods())->reject(fn ($m) => $m === 'HEAD')->first();
-        $uri = '/'.ltrim(str_replace(['{log}', '{pending}'], [(string) $log->id, $pendingId], $r->uri()), '/');
+        $uri = '/'.ltrim(str_replace(['{log}', '{pending}', '{profile}', '{version}'], [(string) $log->id, $pendingId, 'standard-2', '2.1.0'], $r->uri()), '/');
         expect(str_contains($uri, '{'))->toBeFalse("unfilled parameter in {$r->uri()}");
 
         return [$method, $uri === '//' ? '/' : $uri];

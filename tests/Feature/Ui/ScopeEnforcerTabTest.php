@@ -101,11 +101,13 @@ it('shows every page with the main navigation entry', function (string $url) {
         ->and($html)->toContain('Known tools')->toContain('Decision summary')->toContain('Profiles');
 })->with(SET_PAGES);
 
-it('has no write routes: every non-GET request to a page is 404 or 405', function (string $url, string $method) {
+// The Profiles page is different since the admin write routes exist (POST /scope-enforcer/profiles is the upload):
+// it is covered in ScopeEnforcerProfilesTest (normal account: 403, nothing sent).
+it('has no write routes on the status, tools and decisions pages: every non-GET request is 404 or 405', function (string $url, string $method) {
     expect($this->call($method, $url)->getStatusCode())->toBeIn([404, 405]);
 })->with(array_merge(...array_map(
     fn ($url) => array_map(fn ($m) => [$url, $m], ['POST', 'PUT', 'PATCH', 'DELETE']),
-    SET_PAGES,
+    array_values(array_diff(SET_PAGES, ['/scope-enforcer/profiles', '/scope-enforcer/profiles/guide'])),
 )));
 
 it('contains no form and no button that could change anything', function (string $url) {

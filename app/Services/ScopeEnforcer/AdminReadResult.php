@@ -19,11 +19,14 @@ final class AdminReadResult
 
     public const INVALID = 'invalid';
 
+    public const NOT_FOUND = 'not_found';
+
     private const MESSAGES = [
         self::NOT_CONFIGURED => 'The admin token file is missing or not mode 600, so the official profile cannot be read.',
         self::UNAUTHORIZED => 'The Scope Enforcer refused the admin token.',
         self::UNREACHABLE => 'The Scope Enforcer could not be reached.',
         self::INVALID => 'The Scope Enforcer answered with an unexpected format.',
+        self::NOT_FOUND => 'The Scope Enforcer has no such version (it may never have been stored, or it was deleted).',
     ];
 
     private function __construct(

@@ -6,6 +6,7 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\PendingActionController;
+use App\Http\Controllers\PolicyProfileController;
 use App\Http\Controllers\ScopeEnforcerController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StatusController;
@@ -67,4 +68,29 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/decisions', 'decisions')->name('decisions');
         Route::get('/profiles', 'profiles')->name('profiles');
     });
+
+    // Policy profile pages. Reads: any signed-in account. Forms and writes: admin only (the `admin` middleware runs
+    // after auth + active and answers 403 before any call to the Scope Enforcer admin API).
+    Route::controller(PolicyProfileController::class)->prefix('/scope-enforcer/profiles')->name('scope-enforcer.profiles.')
+        ->where(['profile' => '[a-z0-9][a-z0-9_.\-]{0,63}', 'version' => '[0-9A-Za-z][0-9A-Za-z._+\-]{0,31}'])
+        ->group(function () {
+            Route::get('/audit', 'audit')->name('audit');
+            Route::get('/guide', 'guide')->name('guide');
+            Route::get('/{profile}/{version}', 'show')->name('show');
+
+            Route::middleware('admin')->group(function () {
+                Route::get('/upload', 'uploadForm')->name('upload');
+                Route::get('/{profile}/{version}/activate', 'activateForm')->name('activate.form');
+                Route::get('/{profile}/{version}/evaluate', 'evaluateForm')->name('evaluate.form');
+
+                Route::middleware('throttle:20,1')->group(function () {
+                    Route::post('/validate', 'validateFile')->name('validate');
+                    Route::post('/', 'upload')->name('store');
+                    Route::post('/{profile}/{version}/activate', 'activate')->name('activate');
+                    Route::post('/{profile}/{version}/archive', 'archive')->name('archive');
+                    Route::delete('/{profile}/{version}', 'trash')->name('trash');
+                    Route::post('/{profile}/{version}/evaluate', 'evaluate')->name('evaluate');
+                });
+            });
+        });
 });

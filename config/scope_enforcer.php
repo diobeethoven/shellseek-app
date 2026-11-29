@@ -30,6 +30,8 @@ return [
     // Admin API timeouts in seconds (read-only pages must stay responsive when VM 2 is down).
     'admin_connect_timeout' => 3,
     'admin_timeout' => 5,
+    // Admin writes (an upload is up to ~2 MB and is compiled and checked on VM 2).
+    'admin_write_timeout' => 30,
 
     // HTTP timeouts in seconds. Any timeout is treated as DENY (fail-closed).
     'connect_timeout' => (float) env('SCOPE_ENFORCER_CONNECT_TIMEOUT', 3),

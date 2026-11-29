@@ -6,6 +6,13 @@
 @section('content')
     @include('scope-enforcer._nav', ['active' => 'profiles'])
 
+    @php $isAdmin = auth()->user()->isAdmin(); @endphp
+    <div class="row" style="margin-bottom:14px" id="profile-links">
+        <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.audit') }}">Audit trail</a>
+        <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.guide') }}">Guide</a>
+        @if ($isAdmin)<a class="btn btn-sm" href="{{ route('scope-enforcer.profiles.upload') }}" id="upload-link">Upload a version…</a>@endif
+    </div>
+
     @if (! $active->isOk())
         <div class="alert tone-warn" role="status" id="profiles-unavailable">
             <span class="alert-icon">!</span>
@@ -64,7 +71,7 @@
         @else
             <div class="table-wrap">
                 <table id="profile-versions">
-                    <thead><tr><th>Profile</th><th>Version</th><th>State</th><th>Ever active</th><th>Created</th><th>By</th><th>SHA-256</th><th>Size</th></tr></thead>
+                    <thead><tr><th>Profile</th><th>Version</th><th>State</th><th>Ever active</th><th>Created</th><th>By</th><th>SHA-256</th><th>Size</th><th>Actions</th></tr></thead>
                     <tbody>
                     @foreach ($byProfile as $profile => $versions)
                         @foreach ($versions as $v)
@@ -77,6 +84,25 @@
                                 <td class="mono">{{ $v['created_by'] ?? '—' }}</td>
                                 <td class="mono">{{ substr($v['sha256'], 0, 12) }}…</td>
                                 <td>{{ $v['size'] !== null ? number_format($v['size'] / 1024, 0).' KB' : '—' }}</td>
+                                <td>
+                                    <div class="row">
+                                        <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.show', [$profile, $v['version']]) }}">View</a>
+                                        @if ($isAdmin && ! in_array($v['state'], ['trashed'], true))
+                                            @if ($v['state'] !== 'active')<a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.activate.form', [$profile, $v['version']]) }}">Activate…</a>@endif
+                                            <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.evaluate.form', [$profile, $v['version']]) }}">Dry run</a>
+                                            @if ($v['state'] !== 'active' && $v['state'] !== 'archived')
+                                                <form method="POST" action="{{ route('scope-enforcer.profiles.archive', [$profile, $v['version']]) }}" data-confirm="Archive {{ $profile }} {{ $v['version'] }}? It stays stored and in the audit trail.">
+                                                    @csrf<button class="btn btn-ghost btn-sm" type="submit">Archive</button>
+                                                </form>
+                                            @endif
+                                            @if ($v['state'] !== 'active' && ! $v['ever_active'])
+                                                <form method="POST" action="{{ route('scope-enforcer.profiles.trash', [$profile, $v['version']]) }}" data-confirm="Delete {{ $profile }} {{ $v['version'] }}? This is a soft delete of a version that was never active; the audit trail keeps its history.">
+                                                    @csrf @method('DELETE')<button class="btn btn-ghost btn-sm btn-danger" type="submit">Delete</button>
+                                                </form>
+                                            @endif
+                                        @endif
+                                    </div>
+                                </td>
                             </tr>
                         @endforeach
                     @endforeach
@@ -87,7 +113,12 @@
     </section>
 
     <p class="muted" style="margin-top:14px">
-        This page only reads. Uploading, activating, archiving and deleting versions, the version history and the policy guide are
-        not built yet; the active profile is changed on the Scope Enforcer host, not from this application.
+        @if ($isAdmin)
+            You are an admin: you can upload, activate, archive and delete versions. The Scope Enforcer checks every file (schema, ceiling,
+            hash) and records every change; the ceiling can only be changed on its host. Activating a version applies to every account.
+        @else
+            This page only reads. Only an admin account can upload, activate, archive or delete a version.
+        @endif
+        The chat and the validation requests have no profile choice: the active profile is the one an admin activated.
     </p>
 @endsection
