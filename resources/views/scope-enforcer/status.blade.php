@@ -42,6 +42,8 @@
             <div class="card-head"><h2>Policy and validations</h2></div>
             <div class="card-body">
                 <dl class="kv">
+                    <dt>Active profile</dt>
+                    <dd id="official-profile">@if ($official->isOk())<span class="mono">{{ $official->data['pointer']['profile_id'] }}</span> {{ $official->data['pointer']['version'] }} <span class="faint">(official, from the Scope Enforcer)</span>@else<span class="faint">not available</span>@endif</dd>
                     <dt>Last version seen</dt>
                     <dd id="policy-version" class="mono">{{ $policyVersion ?? 'none yet' }}</dd>
                     <dt>Last profile seen</dt>

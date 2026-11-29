@@ -23,6 +23,14 @@ return [
     // File holding the HMAC signing secret used to verify authorizations. Must be mode 600.
     'signing_secret_file' => (string) env('SCOPE_ENFORCER_SIGNING_SECRET_FILE', '/home/dio/.se_signing_secret'),
 
+    // File holding the Scope Enforcer ADMIN token (a different value from the validation token). Must be mode 600.
+    // Used only by ScopeEnforcerAdminClient, server side; never printed, logged or sent to the browser.
+    'admin_token_file' => (string) env('SCOPE_ENFORCER_ADMIN_TOKEN_FILE', '/home/dio/.se_admin_token'),
+
+    // Admin API timeouts in seconds (read-only pages must stay responsive when VM 2 is down).
+    'admin_connect_timeout' => 3,
+    'admin_timeout' => 5,
+
     // HTTP timeouts in seconds. Any timeout is treated as DENY (fail-closed).
     'connect_timeout' => (float) env('SCOPE_ENFORCER_CONNECT_TIMEOUT', 3),
     'timeout' => (float) env('SCOPE_ENFORCER_TIMEOUT', 10),

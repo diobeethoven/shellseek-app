@@ -148,7 +148,7 @@ The **Scope Enforcer** tab is read-only (`/scope-enforcer`): *Status* (VM 2 heal
 seen on a validation result, last validation time, execution switch active/inactive), *Known tools* (the application's tool
 catalog: name, action, target kind; no binary paths, timeouts or hints), *Decision summary* (ALLOW/WARNING/DENY over 24 hours,
 7 days and all time, per tool and the five most common reasons, from the signed-in account's own non-archived history) and
-*Profiles* (a placeholder until policy profiles exist). It only shows what the application already knows: it has no write
+*Profiles* (the official active profile and every stored version, read from the Scope Enforcer admin API with a separate admin token file; read-only: uploading, activating and archiving versions are not built). It only shows what the application already knows: it has no write
 routes, shows no secrets and changes no policy. See [docs/frontend-contract.md](docs/frontend-contract.md).
 Secondary pages are linked from the sidebar footer: **Validation Results**, **System Status** (Scope Enforcer + Ollama health, fail-closed mode, signature verifier state) and
 **Settings** (read-only). Health (Scope Enforcer, local LLM, execution, fail-closed mode) is shown on the

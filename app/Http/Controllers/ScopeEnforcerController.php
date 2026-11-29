@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Services\Execution\ToolAvailability;
 use App\Services\History\DecisionSummary;
+use App\Services\ScopeEnforcer\ScopeEnforcerAdminClient;
 use App\Services\Status\SystemStatusService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -17,7 +18,7 @@ use Illuminate\View\View;
  */
 class ScopeEnforcerController extends Controller
 {
-    public function status(Request $request, SystemStatusService $status): View
+    public function status(Request $request, SystemStatusService $status, ScopeEnforcerAdminClient $admin): View
     {
         $user = $request->user();
 
@@ -29,6 +30,7 @@ class ScopeEnforcerController extends Controller
         return view('scope-enforcer.status', [
             'status' => $status->current(fresh: $request->boolean('refresh')),
             'host' => $this->host(),
+            'official' => $admin->active(),
             'policyVersion' => $lastSeen?->policy_version,
             'profileId' => $lastSeen?->profile_id,
             'policySha256' => $lastSeen?->policy_sha256,
@@ -62,9 +64,44 @@ class ScopeEnforcerController extends Controller
         return view('scope-enforcer.decisions', ['summary' => $summary->for($request->user())]);
     }
 
-    public function profiles(): View
+    /**
+     * Read-only: the OFFICIAL active profile and every stored version, from the Scope Enforcer admin API
+     * (display only; validation never uses it). Compared with the profile of this account's last
+     * validation so a difference is visible. Upload, activate, archive and history are not built yet.
+     */
+    public function profiles(Request $request, ScopeEnforcerAdminClient $admin): View
     {
-        return view('scope-enforcer.profiles');
+        $active = $admin->active();
+        $policies = $admin->policies();
+
+        $lastSeen = ActivityLog::query()->visibleTo($request->user())->whereNotNull('profile_id')->latest('id')
+            ->first(['profile_id', 'policy_sha256', 'policy_version', 'created_at']);
+
+        $pointer = $active->data['pointer'] ?? null;
+        $runtime = $active->data['runtime'] ?? null;
+
+        $byProfile = [];
+        foreach ($policies->data['versions'] ?? [] as $version) {
+            $byProfile[$version['profile_id']][] = $version;
+        }
+        ksort($byProfile);
+        foreach ($byProfile as &$versions) {
+            usort($versions, fn ($a, $b) => strnatcmp($b['version'], $a['version'])); // newest first
+        }
+        unset($versions);
+
+        return view('scope-enforcer.profiles', [
+            'active' => $active,
+            'policies' => $policies,
+            'byProfile' => $byProfile,
+            'lastSeen' => $lastSeen,
+            // the last validation was decided under something other than the official active profile
+            'differsFromLastSeen' => $pointer !== null && $lastSeen !== null
+                && ($lastSeen->profile_id !== $pointer['profile_id'] || ($lastSeen->policy_sha256 !== null && $lastSeen->policy_sha256 !== $pointer['sha256'])),
+            // the running service did not load what the pointer says
+            'runtimeDiffers' => $pointer !== null && $runtime !== null
+                && ($runtime['profile_id'] !== $pointer['profile_id'] || $runtime['version'] !== $pointer['version'] || $runtime['sha256'] !== $pointer['sha256']),
+        ]);
     }
 
     /** host[:port] only, never a path or credentials. */

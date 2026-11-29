@@ -260,8 +260,8 @@ escaped with `{{ }}`.
 | Status | `GET /scope-enforcer` (`scope-enforcer.status`) | `scope-enforcer/status.blade.php` | `SystemStatus` (health, latency, execution switch), host only (no URL path), last policy version and last validation of the account |
 | Known tools | `GET /scope-enforcer/tools` (`scope-enforcer.tools`) | `scope-enforcer/tools.blade.php` | `config/tools.php`: `name`, `action`, `scope` (`network`/`local`), `target`, `installed` |
 | Decision summary | `GET /scope-enforcer/decisions` (`scope-enforcer.decisions`) | `scope-enforcer/decisions.blade.php` | `summary`: `windows` (`24h`, `7d`, `all`: ALLOW, WARNING, DENY, none, total), `tools` (top 15), `tools_hidden`, `reasons` (top 5, or `null` = not available) |
-| Profiles | `GET /scope-enforcer/profiles` (`scope-enforcer.profiles`) | `scope-enforcer/profiles.blade.php` | none (placeholder) |
+| Profiles | `GET /scope-enforcer/profiles` (`scope-enforcer.profiles`) | `scope-enforcer/profiles.blade.php` | `active` (`AdminReadResult`: pointer + runtime), `policies`, `byProfile`, `lastSeen`, `differsFromLastSeen`, `runtimeDiffers`; read-only |
 
 The sub-navigation is `scope-enforcer/_nav.blade.php` (`$active` = `status|tools|decisions|profiles`). Shared files touched by this
 tab: `routes/web.php` and the `$nav` array in `layouts/app.blade.php`. The policy version is "the last version seen on a validation
-result", never an official statement of the active policy. The Profiles page must not show profile data until profiles exist.
+result", never an official statement of the active policy. The Profiles page only reads (admin API `GET` routes); it has no form and no write route, and shows no token or token path.

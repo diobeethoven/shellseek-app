@@ -356,7 +356,7 @@ inside the `auth` + `active` middleware, so any other method answers 404 or 405.
 | Status | `/scope-enforcer` | `SystemStatusService` (cached 15 s, so an unreachable VM 2 renders as "Unreachable", never an error), fail-closed mode (always on), the last `policy_version` and the time of the last validation from the account's own `activity_logs`, execution switch shown only as active or inactive |
 | Known tools | `/scope-enforcer/tools` | `config/tools.php`: name, action, target kind, and whether the binary exists. Never the binary path, timeout, package, version arguments or LLM hint |
 | Decision summary | `/scope-enforcer/decisions` | `DecisionSummary` over `activity_logs` (`decision`, `tool`, `reasons`, `created_at`) |
-| Profiles | `/scope-enforcer/profiles` | Placeholder: policy profiles do not exist yet; no data, no controls |
+| Profiles | `/scope-enforcer/profiles` | `ScopeEnforcerAdminClient` (read-only `GET /admin/v1/active` and `/admin/v1/policies`, admin token from `SCOPE_ENFORCER_ADMIN_TOKEN_FILE`): the official active profile, the versions, and warnings when the last validation or the running service differs from the pointer. No controls |
 
 The policy version is labelled "last version seen": `GET /health` only returns `{"status":"ok"}`, so it is never presented as the
 official active policy. The summary follows the Log and Dashboard rules: only the signed-in account's own rows (`visibleTo`) that are
@@ -378,4 +378,14 @@ The admin flag (`users.is_admin`) is the access check for the write routes of th
 change what any account sees in its own history, and a non-admin gets 403 before any call to the Scope Enforcer admin API.
 The admin token for VM 2 is read from a mode 600 file (planned config key `SCOPE_ENFORCER_ADMIN_TOKEN_FILE`), like the
 validation token and the signing secret, never from `.env`.
+
+### Admin API client (read-only)
+
+`ScopeEnforcerAdminClient` is separate from `ScopeEnforcerClient`: it reads its own mode 600 token file (`SCOPE_ENFORCER_ADMIN_TOKEN_FILE`,
+default `~/.se_admin_token`), never the validation token, and has no write method. It reads `GET /admin/v1/active` (pointer and what the running
+service loaded) and `GET /admin/v1/policies` (stored versions), checks every shape strictly (profile id, version, 64-hex SHA-256, state) and returns an
+`AdminReadResult` whose `state` is `ok`, `not_configured`, `unauthorized`, `unreachable` or `invalid`. The result is display only: validation, the
+gate and execution never consult it, and a failure becomes a labelled state on the page, never an exception or a 500. Writing (upload, activate,
+archive, delete), the version history and the policy guide are not built, because the write contract of the admin API and the `auth_version: 2`
+signature were not available; they are listed as future work.
 

@@ -22,6 +22,7 @@ uses(RefreshDatabase::class);
 const SET_URL = 'http://enforcer.test';
 const SET_TOKEN = 'fake-tab-token-NeverShowMe-987654';
 const SET_SIGNING = 'dummy-signing-secret-NeverShowMe-555';
+const SET_ADMIN_TOKEN = 'fake-admin-token-NeverShowMe-246810';
 const SET_PAGES = ['/scope-enforcer', '/scope-enforcer/tools', '/scope-enforcer/decisions', '/scope-enforcer/profiles'];
 
 function setRow(array $o = [], ?User $owner = null): ActivityLog
@@ -52,15 +53,27 @@ beforeEach(function () {
     mkdir($this->dir, 0700);
     file_put_contents($this->dir.'/token', SET_TOKEN);
     chmod($this->dir.'/token', 0600);
+    file_put_contents($this->dir.'/admin-token', SET_ADMIN_TOKEN);
+    chmod($this->dir.'/admin-token', 0600);
     $this->signingDir = useSigningSecret(SET_SIGNING);
     config([
         'scope_enforcer.base_url' => SET_URL,
         'scope_enforcer.token_file' => $this->dir.'/token',
+        'scope_enforcer.admin_token_file' => $this->dir.'/admin-token',
         'llm.base_url' => 'http://127.0.0.1:11434',
     ]);
 
     $this->health = fn () => Http::response(['status' => 'ok'], 200);
+    $sha = str_repeat('a', 64);
     Http::fake([
+        'enforcer.test/admin/v1/active' => fn () => Http::response([
+            'pointer' => ['profile_id' => 'standard-2', 'version' => '2.1.0', 'sha256' => $sha, 'activated_by' => 'cli-init', 'activated_at' => '2026-11-29T11:42:53.359Z', 'reason' => 'initial import'],
+            'runtime' => ['state' => 'ok', 'profile_id' => 'standard-2', 'version' => '2.1.0', 'sha256' => $sha],
+        ]),
+        'enforcer.test/admin/v1/policies' => fn () => Http::response(['versions' => [
+            ['profile_id' => 'standard-1', 'version' => '1.0.0', 'state' => 'inactive', 'ever_active' => false, 'sha256' => str_repeat('b', 64), 'size' => 822875, 'created_at' => '2026-11-29T11:42:53.317Z', 'created_by' => 'cli-init'],
+            ['profile_id' => 'standard-2', 'version' => '2.1.0', 'state' => 'active', 'ever_active' => true, 'sha256' => $sha, 'size' => 821644, 'created_at' => '2026-11-29T11:42:53.274Z', 'created_by' => 'cli-init'],
+        ]]),
         'enforcer.test/health' => fn (Request $r) => ($this->health)($r),
         '127.0.0.1:11434/api/tags' => fn () => Http::response(['models' => [['name' => 'deepseek-coder:6.7b']]], 200),
     ]);
@@ -68,6 +81,7 @@ beforeEach(function () {
 
 afterEach(function () {
     @unlink($this->dir.'/token');
+    @unlink($this->dir.'/admin-token');
     @rmdir($this->dir);
     removeSigningSecret($this->signingDir);
 });
@@ -263,7 +277,8 @@ it('never shows a token, a signing secret, a secret file path, a binary path or 
 
     $html = $this->get($url)->assertOk()->getContent();
 
-    expect($html)->not->toContain(SET_TOKEN)->not->toContain(SET_SIGNING)
+    expect($html)->not->toContain(SET_TOKEN)->not->toContain(SET_SIGNING)->not->toContain(SET_ADMIN_TOKEN)
+        ->and($html)->not->toContain('admin-token')->not->toContain('se_admin_token')
         ->and($html)->not->toContain($this->dir)->not->toContain($this->signingDir)
         ->and($html)->not->toContain('se_token')->not->toContain('se_signing_secret')
         ->and($html)->not->toContain('/usr/bin')->not->toContain('/usr/sbin')->not->toContain('.env')
@@ -272,13 +287,12 @@ it('never shows a token, a signing secret, a secret file path, a binary path or 
 
 // ----------------------------------------------------------------- profiles
 
-it('shows the profiles page as a placeholder without any profile data', function () {
+it('shows the profiles page as read-only, with no control that could change anything', function () {
     $html = $this->get('/scope-enforcer/profiles')->assertOk()->getContent();
-
     $main = substr($html, (int) strpos($html, '<main'), null); // the layout's logout form is outside <main>
 
-    expect($html)->toContain('Not available yet')->toContain('later update')
-        ->and($main)->not->toContain('<table')->not->toContain('<form')->not->toContain('<button')->not->toContain('<input');
+    expect($html)->toContain('Active profile (official)')->toContain('This page only reads')
+        ->and($main)->not->toContain('<form')->not->toContain('<button')->not->toContain('<input');
 });
 
 // ------------------------------------------------------------ profile metadata
