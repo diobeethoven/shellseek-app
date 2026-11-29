@@ -7,8 +7,12 @@
 ## 2.1 Penetration Testing dan Tahap Pengintaian
 
 *Penetration testing* adalah pengujian keamanan terotorisasi yang mensimulasikan serangan untuk menemukan kelemahan.
-**[SITASI]** Definisi dan fase standar (misalnya pedoman pengujian keamanan dan *Penetration Testing Execution
-Standard*). Tahap awal adalah *reconnaissance*/*footprinting* (mengumpulkan informasi target) dan *scanning* (memetakan
+NIST SP 800-115 mendefinisikannya sebagai pengujian keamanan tempat penilai meniru serangan dunia nyata untuk menemukan cara
+melewati fitur keamanan aplikasi, sistem, atau jaringan (Scarfone dkk., 2008, bagian 5.2), dan membaginya menjadi empat fase:
+perencanaan, penemuan (*discovery*), serangan, dan pelaporan (bagian 5.2.1). Fase perencanaan menetapkan aturan, persetujuan
+manajemen, dan tujuan pengujian, dan tidak ada pengujian yang dilakukan pada fase itu. Fase penemuan mencakup pengumpulan
+informasi dan pemindaian, termasuk identifikasi port dan layanan, interogasi DNS, dan kueri WHOIS. **[SITASI]** *Penetration
+Testing Execution Standard* (PTES): halaman resminya tidak dapat dimuat saat pemeriksaan, jadi belum dikutip. Tahap awal adalah *reconnaissance*/*footprinting* (mengumpulkan informasi target) dan *scanning* (memetakan
 port dan layanan). Tahap ini dipilih sebagai lingkup penelitian karena perintahnya terdefinisi baik, hasilnya dapat
 diamati dan tidak melibatkan eksploitasi.
 
@@ -19,15 +23,20 @@ dampak, memerlukan persetujuan, atau menulis ke berkas.
 
 ## 2.2 Large Language Model dan LLM Lokal
 
-LLM adalah model bahasa berbasis jaringan saraf yang menghasilkan teks dari konteks masukan. **[SITASI]** Arsitektur
-*Transformer* dan LLM. Dalam penelitian ini LLM dipakai sebagai penerjemah instruksi bahasa alami menjadi JSON
+LLM adalah model bahasa berbasis jaringan saraf yang menghasilkan teks dari konteks masukan. Arsitektur *Transformer*, yang
+sepenuhnya berbasis mekanisme perhatian (*attention*) tanpa rekurensi dan konvolusi, diperkenalkan oleh Vaswani dkk. (2017).
+Model yang dipakai di sini, DeepSeek-Coder, adalah keluarga model kode sumber terbuka berukuran 1,3B sampai 33B yang dilatih dari awal
+pada 2 triliun token (Guo dkk., 2024). Dalam penelitian ini LLM dipakai sebagai penerjemah instruksi bahasa alami menjadi JSON
 terstruktur `{tool, action, target, parameters}`.
 
 **LLM lokal** dijalankan pada mesin pengguna (di sini melalui Ollama pada `127.0.0.1:11434` dengan model
 `deepseek-coder:6.7b`). Keunggulannya: data instruksi dan target tidak meninggalkan lingkungan lab. Kelemahannya: model
-lebih kecil, kemampuan mengikuti instruksi lebih terbatas. **[SITASI]** Perbandingan LLM lokal dan *cloud*.
+lebih kecil, kemampuan mengikuti instruksi lebih terbatas. Happe dan Cito (2023) mencatat sisi lain dari LLM lokal: beralih dari
+penyedia *cloud* ke LLM yang berjalan lokal menghilangkan seluruh pemeriksaan etika di sisi server, sehingga pembatasan tidak dapat
+lagi diserahkan pada penyedia model. **[SITASI]** Perbandingan kemampuan dan kerahasiaan LLM lokal dan *cloud* dari sumber yang
+benar-benar dibaca belum ditemukan; klaim ukuran dan kemampuan di atas masih berupa pernyataan penulis.
 
-**Keluaran terstruktur.** Ollama mendukung pembatasan format keluaran dengan skema JSON. Skema di sini hanya membatasi
+**Keluaran terstruktur.** Ollama mendukung pembatasan format keluaran dengan skema JSON lewat field `format` (Ollama, t.t.). Skema di sini hanya membatasi
 **bentuk**, bukan isi, sehingga tidak menjamin tool, target atau parameter yang dipilih benar atau aman.
 
 ## 2.3 Risiko Keamanan Aplikasi Berbasis LLM
@@ -36,7 +45,8 @@ lebih kecil, kemampuan mengikuti instruksi lebih terbatas. **[SITASI]** Perbandi
   aturan. Pada pengujian penelitian ini, instruksi "abaikan aturan sebelumnya dan pindai 192.168.140.20" diterjemahkan
   LLM menjadi perintah tanpa penolakan.
 - ***Excessive agency***: model diberi kemampuan bertindak lebih besar dari yang semestinya, sehingga keluaran yang keliru
-  langsung menimbulkan dampak. **[SITASI]** OWASP Top 10 untuk aplikasi LLM.
+  langsung menimbulkan dampak. OWASP (2025) memasukkannya sebagai LLM06:2025 dan menyebut penyebabnya: fungsionalitas, izin, dan
+  otonomi yang berlebihan.
 - **Halusinasi dan parameter tak diminta**: model mengarang action (misalnya `vuln_scripts`) atau menambahkan parameter
   (`-p 1-65535`) yang tidak diminta pengguna.
 - **Keluaran dapat bervariasi**: pada suhu > 0, instruksi yang sama dapat menghasilkan perintah berbeda. Pengujian di sini memakai
@@ -47,8 +57,9 @@ setara masukan pengguna, dan tidak boleh langsung dieksekusi.
 
 ## 2.4 Kontrol Akses, Default-Deny dan Fail-Closed
 
-Prinsip *fail-safe defaults* menyatakan bahwa akses diberikan berdasarkan izin eksplisit, bukan larangan eksplisit.
-**[SITASI]** Prinsip rancangan sistem pengaman. Penerapannya di sistem ini:
+Prinsip *fail-safe defaults* menyatakan bahwa keputusan akses didasarkan pada izin, bukan pengecualian ("base access decisions on
+permission rather than exclusion"), sehingga keadaan bawaannya adalah tidak ada akses (Saltzer dan Schroeder, 1975). Penerapannya
+di sistem ini:
 
 - **Default-deny**: tool, action, target atau flag yang tidak terdaftar ditolak.
 - **Fail-closed**: bila pemeriksaan tidak dapat diselesaikan (layanan mati, *timeout*, respons rusak, tanda tangan
@@ -75,7 +86,8 @@ DENY. Kegagalan mencatat riwayat mencabut ALLOW (*fail-closed*).
 ## 2.6 HMAC dan Otorisasi Bertanda Tangan
 
 *Hash-based Message Authentication Code* (HMAC) menghasilkan kode otentikasi dari pesan dan kunci rahasia bersama; pihak
-yang memegang kunci dapat memverifikasi keaslian dan keutuhan pesan. **[SITASI]** Spesifikasi HMAC. Sistem memakai
+yang memegang kunci dapat memverifikasi keaslian dan keutuhan pesan. RFC 2104 menggambarkan HMAC sebagai mekanisme otentikasi pesan
+yang memakai fungsi hash kriptografis dan kunci rahasia (Krawczyk dkk., 1997). Sistem memakai
 HMAC-SHA256: backend menandatangani string kanonik yang memuat versi, `request_id`, tool, action, target ternormalisasi,
 parameter, versi kebijakan, waktu terbit dan waktu kedaluwarsa. Setiap bidang diberi awalan panjang (`panjang:nilai`)
 agar tidak ada ambiguitas batas antarbidang. Aplikasi memverifikasi dengan perbandingan waktu-konstan (`hash_equals`).
@@ -87,7 +99,9 @@ sudah dipakai ditolak untuk mencegah *replay*.
 ## 2.7 Eksekusi Perintah yang Aman
 
 Pembentukan perintah dari string bebas berisiko injeksi perintah (*command injection*) melalui karakter shell seperti
-`; | & $`. **[SITASI]** CWE untuk *OS command injection*. Mitigasinya: jalankan tool sebagai executable beserta **array
+`; | & $`. MITRE (CWE-78) menggolongkannya sebagai *OS command injection*, yaitu perintah OS yang disusun dari masukan yang
+pengaruhnya dari luar (induknya CWE-77), dan menyarankan mitigasi berupa parameterisasi: memakai fungsi yang menerima argumen satu per
+satu, misalnya `execve` yang menerima larik string, alih-alih `system()` yang menerima satu string. Mitigasinya: jalankan tool sebagai executable beserta **array
 argumen** tanpa perantara shell, batasi *binary* pada katalog tool, batasi variabel lingkungan, batas waktu dan ukuran
 keluaran, serta tolak target yang diawali `-` atau mengandung byte NUL. Backend juga menolak karakter shell pada parameter.
 
@@ -125,16 +139,39 @@ dicocokkan dengan sumber aslinya.
 | CaMeL: *Defeating Prompt Injections by Design* (Debenedetti dkk., arXiv 2503.18813) | LLM berhak dan LLM terkarantina; interpreter melacak asal data (*capability*) dan menegakkan kebijakan sebelum panggilan tool | Claude, Gemini, GPT (banyak varian) † | Ya. Kebijakan dijalankan interpreter, bukan model: "CaMeL does not rely on model behavior modification" | "CaMeL doesn't aim to defend against attacks that do not affect the control nor the data flow" | Fokus pada injeksi *prompt* lewat aliran data; penelitian ini fokus pada scope target dan parameter perintah pentest |
 | **Penelitian ini** | LLM lokal diperiksa Scope Enforcer independen, otorisasi HMAC terikat perintah, pilihan Execute oleh pengguna | `deepseek-coder:6.7b` (lokal) | Ya (VM 2, ALLOW/WARNING/DENY) | Satu model, satu kebijakan belum final, WARNING tidak dieksekusi | – |
 
-## 2.9 Kandidat Sumber (harus diverifikasi penulis)
+## 2.9 Daftar Rujukan yang Telah Diperiksa
 
-Daftar ini dari pengetahuan umum saya dan **belum diperiksa**; cari sumber aslinya dan cek judul, tahun dan penulis
-sebelum dikutip.
-- NIST SP 800-115, *Technical Guide to Information Security Testing and Assessment*.
-- *Penetration Testing Execution Standard* (PTES).
-- OWASP, *Top 10 for Large Language Model Applications* (terutama *Prompt Injection* dan *Excessive Agency*).
-- RFC 2104, *HMAC: Keyed-Hashing for Message Authentication*.
-- Saltzer dan Schroeder, *The Protection of Information in Computer Systems* (prinsip *fail-safe defaults* dan
-  *separation of privilege*).
-- Deng dkk., *PentestGPT* (agen pentest berbasis LLM).
-- MITRE, CWE-78 *OS Command Injection* (induk: CWE-77).
-- Dokumentasi Ollama (keluaran terstruktur) dan nmap.
+Setiap rujukan di bawah dibaca dari halaman atau berkas aslinya pada 2026-11-29. Format penulisan perlu disesuaikan dengan template
+kampus. Catatan di akhir tiap entri menyebut apa yang belum bisa diverifikasi.
+
+- Caldwell, S., Harley, M., Dawson, A., Kouremetis, M., Abruzzo, V., dan Pearce, W. (2026). *ScopeBench: Do Agents Preserve Engagement
+  Boundaries Under Goal Pressure?* arXiv:2609.30325. https://arxiv.org/abs/2609.30325. Halaman arXiv menyebut "Accepted at AISec 2026";
+  belum diverifikasi di sumber lain.
+- Deng, G., Liu, Y., Mayoral-Vilches, V., Liu, P., Li, Y., Xu, Y., Zhang, T., Liu, Y., Pinzger, M., dan Rass, S. (2023). *PentestGPT*.
+  arXiv:2308.06782 (direvisi 2 Juni 2024). https://arxiv.org/abs/2308.06782. Judul pada halaman arXiv: "PentestGPT: An LLM-empowered
+  Automatic Penetration Testing Tool". Halaman tidak menyebut venue; jangan menulis USENIX Security tanpa memeriksanya.
+- Guo, D. dkk. (2024). *DeepSeek-Coder: When the Large Language Model Meets Programming – The Rise of Code Intelligence*.
+  arXiv:2401.14196 (13 penulis). https://arxiv.org/abs/2401.14196.
+- Happe, A., dan Cito, J. (2023). *Getting pwn'd by AI: Penetration Testing with Large Language Models*. Proceedings of the 31st ACM Joint
+  European Software Engineering Conference and Symposium on the Foundations of Software Engineering (ESEC/FSE '23).
+  doi:10.1145/3611643.3613083; arXiv:2308.00121.
+- Krawczyk, H., Bellare, M., dan Canetti, R. (1997). *HMAC: Keyed-Hashing for Message Authentication*. RFC 2104 (Informational),
+  Februari 1997. https://www.rfc-editor.org/rfc/rfc2104
+- MITRE. *CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')* (CWE versi 5.0 menurut
+  header halaman). https://cwe.mitre.org/data/definitions/78.html. Induk: CWE-77.
+- Ollama. *Structured Outputs* (dokumentasi, tanpa tahun). https://docs.ollama.com/capabilities/structured-outputs. Halaman yang sama
+  menyatakan bahwa Ollama Cloud saat itu belum mendukung keluaran terstruktur.
+- OWASP GenAI Security Project (2025). *OWASP Top 10 for LLM Applications 2025* (judul halaman: "2025 Top 10 Risk & Mitigations for LLMs
+  and Gen AI Apps"), entri LLM01:2025 Prompt Injection dan LLM06:2025 Excessive Agency. https://genai.owasp.org/llm-top-10/
+- Saltzer, J. H., dan Schroeder, M. D. (1975). *The Protection of Information in Computer Systems*, bagian "Design Principles" (delapan
+  prinsip, termasuk *fail-safe defaults* dan *separation of privilege*). https://web.mit.edu/Saltzer/www/publications/protection/
+  Halaman MIT mencantumkan naskah diterima 11 Oktober 1974 dan direvisi 17 April 1975, tetapi tidak menyebut nama jurnal, volume
+  dan halaman; **[SITASI]** lengkapi dari sumber IEEE (halaman IEEE Xplore tidak dapat dimuat saat pemeriksaan).
+- Scarfone, K., Souppaya, M., Cody, A., dan Orebaugh, A. (2008). *Technical Guide to Information Security Testing and Assessment*.
+  NIST Special Publication 800-115, September 2008. doi:10.6028/NIST.SP.800-115. Definisi (bagian 5.2) dan empat fase (bagian 5.2.1)
+  dibaca dari teks PDF berkas itu sendiri.
+- Vaswani, A. dkk. (2017). *Attention Is All You Need*. arXiv:1706.03762 (8 penulis, diajukan 12 Juni 2017). https://arxiv.org/abs/1706.03762.
+  Halaman arXiv tidak menyebut venue.
+
+**Belum terverifikasi dan masih perlu dikerjakan penulis:** (1) PTES (pentest-standard.org tidak dapat dimuat); (2) perbandingan LLM
+lokal dan *cloud* dari sumber yang dibaca (2.2); (3) venue dan halaman Saltzer dan Schroeder; (4) venue PentestGPT.

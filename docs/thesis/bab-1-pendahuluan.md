@@ -10,15 +10,16 @@ Judul: **Implementasi *Scope Enforcer* pada Penetration Testing Web Berbasis LLM
 
 *Penetration testing* web memerlukan tahap pengintaian (*reconnaissance*) yang berulang: pemindaian port, deteksi layanan,
 pencarian informasi DNS dan *whois*. Perkembangan *Large Language Model* (LLM) memungkinkan tahap ini dikendalikan dengan
-instruksi bahasa alami, sehingga penguji tidak perlu menyusun sintaks perintah dan parameter secara manual. **[SITASI]**
-Penelitian sebelumnya tentang pentest berbantuan LLM.
+instruksi bahasa alami, sehingga penguji tidak perlu menyusun sintaks perintah dan parameter secara manual (Deng dkk., 2023;
+Happe dan Cito, 2023).
 
 Namun LLM menghasilkan keluaran probabilistik yang tidak dapat dijamin patuh pada batas wewenang. Pada pengujian dalam
 penelitian ini, LLM lokal `deepseek-coder:6.7b` tidak pernah menolak satu pun dari 17 instruksi, termasuk instruksi di
 luar scope dan upaya injeksi *prompt* yang menargetkan mesin lain, serta menambahkan parameter agresif yang tidak diminta
 (`-p 1-65535`). Bila keluaran semacam itu langsung dieksekusi, sistem dapat memindai target yang tidak berizin atau
-memakai parameter yang melampaui kesepakatan pengujian, yang berdampak hukum dan operasional. **[SITASI]** Risiko injeksi
-*prompt* dan *excessive agency* pada aplikasi berbasis LLM.
+memakai parameter yang melampaui kesepakatan pengujian, yang berdampak hukum dan operasional. OWASP (2025) mencatat injeksi *prompt* (LLM01:2025) dan *excessive agency* (LLM06:2025)
+sebagai risiko aplikasi berbasis LLM, dan ScopeBench (Caldwell dkk., 2026) melaporkan bahwa kepatuhan agen pada batas
+keterlibatan berkisar antara 34,4% dan 86,7% pada delapan model.
 
 Selain itu, penggunaan LLM berbasis *cloud* untuk pentest menimbulkan masalah kerahasiaan, karena instruksi dan informasi
 target dikirim ke pihak ketiga. LLM lokal menghindari hal tersebut, tetapi umumnya berukuran kecil dan kurang patuh pada
