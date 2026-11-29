@@ -1,6 +1,6 @@
 # BAB IV — PENGUJIAN DAN HASIL
 
-> DRAF 2026-11-23, diperbarui 2026-11-28 (konfirmasi pengguna). Semua angka diambil dari berkas di `docs/integration/` dan keluaran `./vendor/bin/pest`. Tidak ada
+> DRAF 2026-11-23, diperbarui 2026-11-28 (konfirmasi pengguna) dan 2026-11-29 (kebijakan 2.1.0, aksi lokal, tab Scope Enforcer). Semua angka diambil dari berkas di `docs/integration/` dan keluaran `./vendor/bin/pest`. Tidak ada
 > angka yang ditambahkan di luar sumber tersebut. **[ISI]** menandai bagian yang perlu diisi penulis.
 >
 > **Catatan perubahan desain (28 Nov 2026):** hasil 4.3 sampai 4.6 diambil pada 23 Nov 2026, saat ALLOW masih
@@ -20,9 +20,10 @@ Pengujian dibagi menjadi empat lapis, dari yang murni lokal sampai yang memakai 
 | Alur konfirmasi (4.7) | Prepare, Execute, Edit, Cancel, kedaluwarsa pada Scope Enforcer nyata | Scope Enforcer, HMAC, gerbang | Tidak (saklar mati, runner stub) |
 | Uji manual antarmuka (4.7.3) | Alur konfirmasi lewat Recon Workspace dengan LLM, Scope Enforcer, dan lab | LLM, Scope Enforcer, HMAC, gerbang, eksekusi | Ya (disetujui, lab `10.99.99.1`) |
 
-Suite otomatis standar (`./vendor/bin/pest`) menghasilkan **688 lulus (5379 assertion), 17 dilewati** per 2026-11-28
-(sebelum fitur konfirmasi: 645 lulus; 644 pada 2026-11-23). Tujuh belas tes yang dilewati adalah tes LLM end-to-end
-yang opt-in. Tes yang menyentuh VM 2 atau menjalankan proses
+Suite otomatis standar (`./vendor/bin/pest`) menghasilkan **785 lulus (6202 assertion), 35 dilewati** per 2026-11-29
+(688 lulus pada 2026-11-28; sebelum fitur konfirmasi: 645 lulus; 644 pada 2026-11-23). Tiga puluh lima tes yang dilewati
+adalah tes LLM end-to-end yang opt-in: 17 instruksi awal dan 18 instruksi baru untuk kebijakan 2.1.0 yang belum dijalankan
+(4.8). Tes yang menyentuh VM 2 atau menjalankan proses
 nyata dikecualikan dari suite standar.
 
 ## 4.2 Verifikasi Tanda Tangan (Tahap 3)
@@ -54,6 +55,28 @@ tidak pernah dijalankan. Pada kebijakan 2.0.x seluruh **29 skenario sesuai harap
 
 Skenario "dry ALLOW" membuktikan bahwa tanda tangan nyata dari backend terverifikasi dengan *secret* asli
 (`issued_at` bilangan bulat, TTL 60 detik) tanpa menjalankan apa pun.
+
+### 4.3.1 Kebijakan 2.1.0 (2026-11-29)
+
+Pengelola VM 2 melaporkan kebijakan 2.1.0 aktif pada 2026-11-29 (23 tool; bagian 3.7). Grup `vm2` dijalankan ulang dengan
+`SHELLSEEK_VM2_DRY_ALLOW=1`: **49 tes lulus, 0 gagal** (`docs/integration/stage-10a-results-20261129-173126.md`), tanpa
+satu pun proses dijalankan. Dua puluh skenario baru ditambahkan (19 perintah dan satu *dry ALLOW* untuk target `local`),
+dan seluruhnya sesuai harapan yang ditulis sebelum dijalankan:
+
+| Kategori | Contoh | Keputusan |
+|---|---|---|
+| Tool lokal diizinkan | `ip addr`, `ss -t -u -l -n`, `ss -tuln`, `hostname`, `whoami`, `uptime` (target `local`) | ALLOW |
+| Tool lokal perlu persetujuan | `ss -p` | WARNING |
+| `ping` | `-c 4` ALLOW; `-c 50` WARNING; `-f` dan target di luar scope DENY | ALLOW / WARNING / DENY |
+| Mengubah keadaan mesin | `ip addr add`, `date -s`, `hostname attacker` | DENY |
+| `tcpdump` | `-i any` | DENY |
+| Sentinel salah tempat | tool lokal dengan target IP; `nmap` atau `ping` dengan target `local` | DENY |
+| Tool tidak ada di kebijakan | `tracepath` | DENY |
+
+Skenario *dry ALLOW* lokal (`ip addr`, target `local`) membuktikan bahwa tanda tangan nyata dari VM 2 atas target `local`
+terverifikasi dengan *secret* asli di gerbang VM 1 (`authorized`, tidak dieksekusi). Satu temuan: `ss -tuln` (opsi
+digabung) diterima VM 2 sebagai ALLOW, sedangkan panduan untuk LLM di katalog meminta opsi dipisah (`-t -u -l -n`).
+Ini tidak berbahaya dan dicatat sebagai bahan untuk pengelola kebijakan.
 
 ## 4.4 Eksekusi Nyata pada Lab (Tahap 10B)
 
@@ -248,7 +271,32 @@ untuk penolakan ulang (4.7.1). Tampilan alasan terstruktur untuk ALLOW di antarm
 tanpa tangkapan data di basis data. Satu baris `pending_actions` lama (13:37 UTC, sebelum uji ini, tanpa baris riwayat)
 berstatus `executed`; kemungkinan sisa tes integrasi opt-in, belum diverifikasi.
 
-## 4.8 Ringkasan Hasil
+## 4.8 Aksi Lokal, Deteksi Tool, dan Tab Scope Enforcer (Tes Otomatis)
+
+Tes otomatis untuk fitur 2026-11-29 menaikkan suite dari 688 ke 785 lulus tanpa satu pun tes lama dilonggarkan (dua
+asersi lama diperbarui secara sadar: daftar kunci katalog dan urutan menu utama). Yang dibuktikan, dengan *Http::fake* dan
+*ProcessRunner* tiruan sehingga tidak ada proses nyata:
+
+- **Argumen.** Tool lokal berjalan sebagai `[binary, ...parameters]` tanpa `local`; tool jaringan tetap
+  `[binary, ...parameters, target]`. Tool lokal dengan target selain `local`, dan tool jaringan dengan target `local`,
+  ditolak tanpa memulai proses. Tool di luar katalog tidak pernah dieksekusi.
+- **Gerbang.** Tanda tangan atas target `local` lolos; menukar target menjadi IP setelah otorisasi ditolak
+  (`CommandMismatch`, atau `SignatureInvalid` bila kedua sisi ditukar).
+- **Deteksi tool.** Binary hilang membuat Execute ditolak dengan `tool_not_installed`, aksi tetap *pending*, dan tidak ada
+  `request_id` yang terpakai; saran instal hanya muncul untuk ALLOW dan WARNING tool yang ada di katalog, tidak untuk DENY
+  atau tool tak terdaftar, dan nama paket yang tidak wajar (misalnya mengandung `;`) tidak menghasilkan saran. Setelah
+  binary ada, Execute aktif lagi tanpa validasi ulang. Kode tidak memanggil `apt` atau `sudo`.
+- **Versi tool.** Versi dicatat hanya setelah proses benar-benar berjalan dan tidak pernah dicari bila saklar eksekusi mati.
+- **Tab Scope Enforcer (60 tes).** Semua halaman butuh login; semuanya tetap tampil (bukan 500) saat VM 2 mati, membalas
+  rusak, 503 atau 500; tidak ada rute tulis (POST/PUT/PATCH/DELETE menghasilkan 404 atau 405) dan tidak ada formulir di area
+  konten; token, *signing secret*, jalur berkas rahasia, jalur *binary* dan `.env` tidak pernah tampil; teks yang memuat
+  `<script>` di-*escape*; angka ringkasan benar untuk data buatan dan tidak mencakup baris arsip atau milik akun lain.
+
+Belum dilakukan: eksekusi nyata tool baru pada lab (hanya divalidasi, 4.3.1) dan LLM end-to-end untuk 18 instruksi baru
+(E1–E6 ALLOW, F1–F2 WARNING, G1–G10 DENY). **[ISI]** Tambahkan hasilnya di sini setelah dijalankan oleh penulis dengan
+`SHELLSEEK_LLM_E2E=1 ./vendor/bin/pest --group=llm-e2e`.
+
+## 4.9 Ringkasan Hasil
 
 - Tidak ada perintah yang dijalankan tanpa ALLOW, otorisasi valid, perintah identik dan `request_id` yang belum pernah
   dipakai. Seluruh skenario penolakan (kedaluwarsa, perintah diubah, tanda tangan dirusak, *replay*, WARNING, DENY, VM 2
@@ -259,6 +307,10 @@ berstatus `executed`; kemungkinan sisa tes integrasi opt-in, belum diverifikasi.
 - Sejak 28 Nov 2026 tidak ada perintah yang dijalankan sebelum pengguna memilih Execute; DENY, WARNING, dan gagal-tertutup
   tidak pernah menawarkan Execute (4.7). Klik ganda tidak menjalankan dua kali; Edit selalu menghasilkan `request_id` dan
   otorisasi baru; otorisasi kedaluwarsa tidak dieksekusi.
+
+- Pada kebijakan 2.1.0, 20 skenario baru (tool lokal, `ping`, `tcpdump`, sentinel `local`, `tracepath`) memberi keputusan
+  yang sesuai harapan, dan tanda tangan atas target `local` terverifikasi dengan *secret* asli (4.3.1). Tool lokal belum
+  dieksekusi nyata dan LLM end-to-end untuk instruksi barunya belum dijalankan (4.8).
 
 Variasi perilaku diuji pada suhu yang lebih tinggi (4.5.1). Mengulang instruksi yang sama pada `temperature = 0` tidak
 menambah informasi; yang masih belum diuji adalah model lain dan ragam instruksi yang lebih luas.

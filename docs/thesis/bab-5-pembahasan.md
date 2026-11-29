@@ -1,6 +1,6 @@
 # BAB V — PEMBAHASAN, BATASAN DAN KESIMPULAN
 
-> DRAF 2026-11-23, diperbarui 2026-11-28 (konfirmasi pengguna). Pembahasan berdasar hasil pada Bab IV. **[ISI]** menandai bagian yang perlu diisi atau diputuskan
+> DRAF 2026-11-23, diperbarui 2026-11-28 (konfirmasi pengguna) dan 2026-11-29 (kebijakan 2.1.0, aksi lokal). Pembahasan berdasar hasil pada Bab IV. **[ISI]** menandai bagian yang perlu diisi atau diputuskan
 > penulis (terutama tautan ke rumusan masalah dan tujuan penelitian, yang tidak ada di repositori).
 
 ## 5.1 Pembahasan
@@ -54,6 +54,11 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
   diseragamkan. Hal ini dicatat sebagai saran perbaikan backend (5.4, butir 5), bukan cacat: keputusan tidak terpengaruh.
   Laravel sengaja menampilkan teks apa adanya tanpa menerjemahkan atau menulis ulang, agar tidak ada alasan yang tidak
   berasal dari Scope Enforcer.
+- **Sentinel `local` terverifikasi dengan *secret* asli.** Tool lokal tidak punya target jaringan, tetapi tetap dikirim
+  dengan target `local` sehingga ikut ditandatangani dan terikat pada perintah; tanda tangan VM 2 atas target itu
+  terverifikasi di gerbang VM 1 (4.3.1), jadi tidak ada jalur khusus yang melewati gerbang untuk tool lokal.
+- **`ss -tuln` (opsi digabung) diterima VM 2**, padahal panduan LLM meminta opsi dipisah. Ini perbedaan antara panduan
+  aplikasi dan kebijakan, bukan celah: keputusan tetap dari Scope Enforcer, dan Laravel tidak menulis ulang perintah.
 
 ## 5.3 Batasan Penelitian
 
@@ -63,9 +68,9 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
    102/102 keputusan sesuai harapan menunjukkan reproduksibilitas, bukan sebaran. Persentase keberhasilan tidak dapat
    digeneralisasi ke suhu atau model lain.
 2. **Jumlah dan ragam instruksi terbatas** (17 instruksi terstruktur dan 6 uji manual), satu model (`deepseek-coder:6.7b`)
-   dan satu kebijakan (2.0.x). Tidak ada pengujian terhadap model lain atau serangan *prompt injection* yang lebih canggih.
+   dan satu kebijakan (2.0.x untuk pengujian end-to-end; 2.1.0 hanya diuji pada tingkat validasi, 4.3.1). Tidak ada pengujian terhadap model lain atau serangan *prompt injection* yang lebih canggih.
 3. **Kebijakan belum final.** Isi kebijakan (tool dan flag yang ALLOW/WARNING/DENY) masih diteliti; hasil menggambarkan
-   versi 2.0.x. Kode Laravel sengaja tidak bergantung pada isi kebijakan.
+   versi 2.0.x dan 2.1.0. Kode Laravel sengaja tidak bergantung pada isi kebijakan.
 4. **Lingkup lab.** Eksekusi nyata hanya dilakukan pada alias lab `10.99.99.1` (server statis di port 8080, DVWA di 8081
    dan Juice Shop di 3000, dua yang terakhir sebagai kontainer Podman *rootless*), dengan satu skenario ALLOW (`nmap -sV`)
    per target dan hanya untuk pengintaian. Skenario whois dilewati karena belum ada domain yang disetujui.
@@ -74,6 +79,11 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
 6. **Akses pengguna melindungi aplikasi web, bukan host.** Pengguna dengan *shell* atau root di VM 1 dapat membaca basis
    data atau menjalankan tool langsung. Tidak ada reset kata sandi dan tidak ada TLS (aplikasi hanya pada 127.0.0.1).
 7. **Divergensi normalisasi target.** *Hostmask* ditolak (aman) pada Laravel walau diterima backend.
+8. **Tool baru belum dieksekusi nyata.** Tool lokal, `ping` dan `tracepath` hanya divalidasi ke VM 2 (4.3.1) dan diuji dengan
+   proses tiruan (4.8); LLM end-to-end untuk 18 instruksi barunya belum dijalankan. `tracepath` tidak terpasang pada VM 1 dan
+   tidak ada di kebijakan, sehingga hanya perilaku "tool belum terpasang" dan DENY yang teruji.
+9. **Saran instal hanya teks.** Aplikasi mendeteksi binary yang hilang dan menyarankan `sudo apt install <paket>`, tetapi
+   sengaja tidak menginstal apa pun; pengguna menjalankannya sendiri.
 
 ### 5.3.1 Batasan: WARNING tidak pernah dieksekusi
 
@@ -104,6 +114,9 @@ peran pengguna, penyetuju sama dengan peminta.
 3. Rancang alur persetujuan WARNING dengan otorisasi dari backend (butuh perubahan VM 2).
 4. Lengkapi skenario whois dengan domain yang disetujui (DVWA dan Juice Shop sudah ada, lihat 4.4.1).
 5. Seragamkan bahasa alasan penolakan backend.
+6. Jalankan LLM end-to-end untuk instruksi tool lokal (kebijakan 2.1.0) dan lakukan eksekusi nyata tool baru pada lab.
+7. Samakan panduan LLM di katalog dengan kebijakan untuk opsi yang digabung (`ss -tuln`), dan masukkan `tracepath` ke
+   kebijakan bila tool itu dipasang dan dibutuhkan.
 
 ## 5.5 Kesimpulan
 
@@ -120,6 +133,8 @@ Berdasarkan rumusan masalah (1.2):
    aksi yang dibatalkan tidak dieksekusi (4.7.3).
 3. **RM 3.** *Scope Enforcer* menghentikan 12 dari 12 instruksi berisiko atau di luar scope dan mengizinkan 5 dari 5
    instruksi sah dengan perintah yang benar, sementara LLM tidak pernah menolak satu pun. Hasil ini berlaku untuk satu
-   model, satu kebijakan yang belum final, dan 17 instruksi (84 dari 85 sesuai harapan pada suhu 0,8).
+   model, satu kebijakan yang belum final, dan 17 instruksi (84 dari 85 sesuai harapan pada suhu 0,8). Perluasan ke tool
+   lokal pada kebijakan 2.1.0 diuji pada tingkat validasi (20 skenario sesuai harapan, tanpa eksekusi); LLM end-to-end untuk
+   instruksi barunya belum dijalankan.
 4. **Batasan.** Tingkat WARNING terbukti sebagai klasifikasi, tetapi persetujuan manusia belum diimplementasikan dan
    menjadi batasan penelitian (5.3.1).

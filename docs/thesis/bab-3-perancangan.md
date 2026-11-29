@@ -1,6 +1,6 @@
 # BAB III — PERANCANGAN DAN IMPLEMENTASI SISTEM
 
-> DRAF 2026-11-23, diperbarui 2026-11-28 (konfirmasi pengguna). Disusun dari `docs/architecture.md`, `CLAUDE.md` dan laporan di `docs/integration/`. Penomoran bab,
+> DRAF 2026-11-23, diperbarui 2026-11-28 (konfirmasi pengguna) dan 2026-11-29 (aksi lokal, kebijakan 2.1.0, tab Scope Enforcer). Disusun dari `docs/architecture.md`, `CLAUDE.md` dan laporan di `docs/integration/`. Penomoran bab,
 > sitasi dan gaya bahasa perlu disesuaikan dengan template kampus. Bagian bertanda **[ISI]** perlu diisi penulis.
 
 ## 3.1 Gambaran Umum
@@ -30,7 +30,7 @@ pihak yang menjalankan perintah (Laravel) bukan pihak yang menerbitkan izin.
 
 ```
 Browser -> VM 1 (Parrot OS, Host-Only 192.168.140.1)
-             Laravel 12 (Blade), Ollama 127.0.0.1:11434 (hanya lokal), nmap, traceroute, whois
+             Laravel 12 (Blade), Ollama 127.0.0.1:11434 (hanya lokal), nmap, whois, dig, ping, traceroute dan perintah dasar Linux
              ScopeEnforcerClient --HTTP/JSON--> VM 2 (Ubuntu Server 24.04, FastAPI 192.168.140.20:8000)
 ```
 
@@ -65,7 +65,8 @@ Arsitektur MVC dengan lapisan layanan (*service layer*), basis data SQLite, tamp
 5. **Validasi.** `ScopeEnforcerClient` mengirim perintah ke VM 2 tanpa perubahan.
 6. **Keputusan dan aksi tertunda.** Jawaban VM 2 disimpan di server sebagai *aksi tertunda* (`pending_actions`).
    Permintaan ini **tidak menjalankan apa pun**. Alasan keputusan selalu ditampilkan.
-   - **ALLOW**: pengguna memilih **Execute**, **Edit**, atau **Cancel**.
+   - **ALLOW**: pengguna memilih **Execute**, **Edit**, atau **Cancel**. Bila binary tool belum terpasang, Execute tidak
+     ditawarkan dan pengguna hanya melihat saran instal sebagai teks (bagian 3.6.7).
    - **WARNING**: ditahan dan tidak dijalankan (lihat 5.3.1); hanya Edit dan Cancel.
    - **DENY** dan gagal-tertutup: tidak dapat dijalankan; hanya Edit (validasi ulang) dan Cancel.
 7. **Konfirmasi.** Pengguna selalu memilih lebih dulu (bagian 3.6.6). Tidak ada eksekusi otomatis.
@@ -101,7 +102,8 @@ pengguna harus mengonfirmasi lagi (bagian 3.6.6).
 
 `ExecutionService` memakai Symfony Process dengan array argumen. Fungsi shell (`exec`, `shell_exec`, `system`,
 `passthru`, `popen`, `proc_open`, backtick) dilarang dan dijaga oleh tes arsitektur (`tests/Unit/ArchTest.php`). Proses
-anak hanya menerima variabel lingkungan `PATH` dan `LANG`, dengan batas waktu dan batas ukuran keluaran 1 MB.
+anak hanya menerima variabel lingkungan `PATH` dan `LANG`, dengan batas waktu dan batas ukuran keluaran 1 MB. Susunan argumen adalah `[binary, ...parameters, target]` untuk tool
+jaringan dan `[binary, ...parameters]` untuk tool lokal (bagian 3.6.7).
 
 ### 3.6.5 Rahasia dan identitas
 
@@ -145,21 +147,47 @@ Enforcer maupun gerbang.
 
 Kontrak JSON untuk antarmuka ada di `docs/frontend-contract.md`.
 
+### 3.6.7 Aksi lokal, deteksi tool, dan versi tool
+
+Sejak 2026-11-29 katalog memuat perintah dasar Linux yang hanya membaca keadaan mesin sendiri (`ip`, `ss`, `hostname`,
+`pwd`, `whoami`, `id`, `date`, `uptime`, `uname`, `df`, `free`, `ifconfig`, `arp`, `netstat`, `route`), serta `ping` dan
+`tracepath`. Tool lokal memakai action `local_info` dan target sentinel `local`; `ping` memakai `connectivity_check` dan
+`tracepath` memakai `trace_path`. Kontrak ke VM 2 tidak berubah: `local` dikirim sebagai `target` biasa dan ikut dalam
+tanda tangan seperti target lain, dan `TargetCanonicalizer` membiarkannya. Yang berbeda hanya susunan argumen. Entri
+katalog (bukan LLM dan bukan nilai target dari respons) menandai sebuah tool sebagai `local`, sehingga `ExecutionService`
+menjalankan `[binary, ...parameters]` tanpa `local`. Dua invarian lokal menolak argumen yang tidak dimaksudkan: tool lokal
+hanya berjalan dengan target `local`, dan tool jaringan tidak pernah berjalan dengan target `local`. Menukar `local` menjadi
+IP setelah otorisasi ditolak gerbang (`CommandMismatch`). `tcpdump` tidak ada di katalog; bila diminta, perintahnya tetap
+dikirim ke VM 2 dan ditolak di sana.
+
+`ToolAvailability` memeriksa apakah binary tool yang ada di katalog terpasang. Bila tidak, tombol Execute tidak ditawarkan,
+Execute ditolak server dengan status `tool_not_installed` tanpa mengambil klaim atas aksi, dan pengguna diberi saran instal
+berupa teks (`sudo apt install <paket>`) yang disusun dari field `package` katalog, bukan dari LLM. Aplikasi tidak pernah
+menginstal apa pun dan tidak memanggil `apt` atau `sudo`. DENY dan tool di luar katalog tidak pernah mendapat saran instal.
+Setelah pengguna menginstal sendiri dan memuat ulang halaman, Execute aktif lagi tanpa validasi ulang selama otorisasi belum
+kedaluwarsa. Setelah sebuah perintah berjalan, baris pertama keluaran versi tool (argumen versi tetap dari katalog) dicatat
+di `activity_logs.tool_version` hanya untuk audit; kegagalannya diabaikan dan tidak mengubah hasil.
+
 ## 3.7 Kebijakan Scope Enforcer
 
-Kebijakan aktif adalah versi **2.0.2** (sejak 2026-11-23), berbasis *flag* dan *default-deny*. Enam tool aktif: whois,
-dig, nslookup, host, nmap (`service_detection` dan `port_scan`) dan traceroute. Parameter atau nilai yang tidak dikenal
-ditolak. Untuk `nmap -p`: sampai 1000 port ALLOW, 1001–5000 WARNING, di atasnya serta `-p-` DENY. Target yang terdaftar
-adalah alias lab `10.99.99.1` dan alamat dokumentasi `192.0.2.1`. Kebijakan adalah milik pengelola backend dan tidak
-direplikasi di kode Laravel; pengetahuan tool di sisi Laravel hanya berupa katalog sementara `config/tools.php`
-(panduan untuk LLM dan nama *binary*).
+Kebijakan aktif adalah versi **2.1.0** (sejak 2026-11-29, dilaporkan oleh pengelola VM 2; sebelumnya 2.0.2 sejak
+2026-11-23), berbasis *flag* dan *default-deny*. Kebijakan memuat 23 tool. Enam tool pengintaian awal tidak berubah sejak
+2.0.2: whois, dig, nslookup, host, nmap (`service_detection` dan `port_scan`) dan traceroute. Ditambahkan perintah dasar
+Linux: ping (`connectivity_check`); ip, ss, hostname, ifconfig, arp, netstat, route, pwd, whoami, id, date, uptime, uname, df
+dan free (`local_info`, target `local`); serta tcpdump (`packet_capture`) yang selalu DENY. `tracepath` tidak ada di kebijakan,
+sehingga ditolak. Sentinel `local` hanya diterima aksi `local_info` dan bukan target yang diizinkan. Parameter atau nilai
+yang tidak dikenal ditolak. Untuk `nmap -p`: sampai 1000 port ALLOW, 1001–5000 WARNING, di atasnya serta `-p-` DENY. Target
+jaringan yang terdaftar adalah alias lab `10.99.99.1` dan alamat dokumentasi `192.0.2.1`. Kebijakan adalah milik pengelola
+backend dan tidak direplikasi di kode Laravel; pengetahuan tool di sisi Laravel hanya berupa katalog sementara
+`config/tools.php` (panduan untuk LLM, nama *binary*, bentuk argumen, dan teks saran paket).
 
 ## 3.8 Lingkungan Uji
 
 Lab: alias `10.99.99.1/32` pada antarmuka *loopback* dengan server web statis di port 8080 (bukan Docker), serta DVWA
 (`10.99.99.1:8081`) dan OWASP Juice Shop (`10.99.99.1:3000`) sebagai kontainer Podman *rootless* yang hanya terikat ke
 alias itu. Hanya untuk pengintaian, tanpa eksploitasi. Lab tidak dibuat ulang otomatis setelah *reboot* (alias harus
-dibuat lebih dulu, lalu `podman start dvwa juiceshop`).
+dibuat lebih dulu, lalu `podman start dvwa juiceshop`). Pengujian tool lokal tidak memerlukan alias lab; `ping` ke
+`10.99.99.1` memerlukannya.
 Spesifikasi VM 1 (Parrot Security 7.4, kernel 7.1.13): 16 vCPU, RAM 15 GiB, PHP 8.4.28, Laravel 12.73.0, Ollama 0.40.6 dan
 nmap 7.95. Spesifikasi VM 2 (Scope Enforcer, `192.168.140.20:8000`): Ubuntu 24.04.5 LTS, kernel 6.8.0-149-generic, 2 vCPU, RAM
 1,9 GiB, Python 3.12.3, FastAPI 0.162.5, Pydantic 2.14.3, Uvicorn 0.54.0, Starlette 1.10.0 dan pytest 9.2.0. Versi paket
@@ -167,13 +195,20 @@ diambil pada 2026-11-29 dari *virtualenv* layanan `/opt/scope-enforcer/venv` sec
 
 ## 3.9 Antarmuka Pengguna
 
-Tampilan *dashboard* gelap, responsif, tanpa CDN eksternal. Menu: Recon Workspace, Dashboard dan Log; halaman Validation
-Results, System Status dan Settings ada di *footer* sidebar. Lencana keputusan: ALLOW hijau, WARNING kuning, DENY merah.
+Tampilan *dashboard* gelap, responsif, tanpa CDN eksternal. Menu utama: Recon Workspace, Dashboard, Log dan Scope Enforcer; halaman
+Validation Results, System Status dan Settings ada di *footer* sidebar. Lencana keputusan: ALLOW hijau, WARNING kuning, DENY merah.
 Bila Scope Enforcer tidak terjangkau, UI menyatakan bahwa kondisi itu "diperlakukan sebagai DENY".
 Setelah validasi, halaman hasil menampilkan tombol Execute, Edit, dan Cancel sesuai keputusan (bagian 3.6.6); antarmuka
 ini dibangun dengan Blade, CSS dan JavaScript biasa dalam aplikasi yang sama.
-Gambar 3.1 sampai 3.5 adalah tangkapan layar aplikasi yang berjalan dengan *execution kill switch* mati
-(`EXECUTION_ENABLED=false`) pada riwayat pengujian lokal. Akun yang tampil adalah akun sementara dan basis datanya
+Tab **Scope Enforcer** bersifat hanya-baca dan terdiri atas empat halaman: *Status* (kesehatan VM 2, mode gagal-tertutup,
+versi kebijakan terakhir yang terlihat pada hasil validasi, waktu validasi terakhir, dan saklar eksekusi aktif atau tidak),
+*Known tools* (katalog aplikasi: nama, action dan jenis target, tanpa jalur *binary*), *Decision summary* (jumlah ALLOW,
+WARNING dan DENY untuk 24 jam, 7 hari dan seluruhnya, per tool, serta lima alasan terbanyak dari riwayat akun sendiri) dan
+*Profiles* (penanda sampai profil kebijakan tersedia). Tab ini hanya menampilkan data yang sudah ada di aplikasi: tidak
+ada rute tulis, tidak ada rahasia yang tampil, dan kebijakan tidak dapat diubah dari sini. Versi kebijakan diberi label
+"versi terakhir yang terlihat" karena `GET /health` hanya mengembalikan `{"status":"ok"}`.
+Gambar 3.1 sampai 3.7 adalah tangkapan layar aplikasi yang berjalan dengan *execution kill switch* mati
+(`EXECUTION_ENABLED=false`) pada riwayat pengujian lokal tanggal 28 November 2026 (saat itu kebijakan 2.0.2). Akun yang tampil adalah akun sementara dan basis datanya
 adalah salinan; basis data aplikasi tidak diubah.
 
 ![Gambar 3.1 Halaman awal Recon Workspace](images/recon-workspace-home.png)
@@ -201,3 +236,13 @@ Delete.*
 
 *Gambar 3.5 Detail validasi sebuah permintaan yang dieksekusi: perintah, keputusan dan pemeriksaan Scope Enforcer,
 serta keluaran terminal (`exit 0`).*
+
+![Gambar 3.6 Tab Scope Enforcer: Status](images/scope-enforcer-status.png)
+
+*Gambar 3.6 Tab Scope Enforcer, halaman Status: kesehatan VM 2, mode gagal-tertutup, versi kebijakan terakhir yang terlihat
+(bukan pernyataan resmi kebijakan aktif), waktu validasi terakhir dan status saklar eksekusi.*
+
+![Gambar 3.7 Tab Scope Enforcer: Decision summary](images/scope-enforcer-decisions.png)
+
+*Gambar 3.7 Tab Scope Enforcer, halaman Decision summary: jumlah keputusan per periode dan per tool serta alasan yang paling
+sering muncul, dari riwayat akun yang sedang masuk.*
