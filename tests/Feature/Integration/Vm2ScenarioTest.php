@@ -100,7 +100,7 @@ function vm2WriteReport(): void
         '',
         '- Generated: '.now()->toIso8601String().' by `./vendor/bin/pest --group=vm2` on VM 1',
         '- Scope Enforcer: `'.config('scope_enforcer.base_url').'` (scenario 8 uses a closed port on purpose)',
-        '- Expected decisions refer to policy 2.0.1 (in-scope placeholder '.VM2_IN_SCOPE.'); "match = no" is a policy finding, not a Laravel failure.',
+        '- Expected decisions refer to the policy active on VM 2 at the time of the run (2.1.0 since 2026-11-29; in-scope target '.VM2_IN_SCOPE.', local sentinel "local"); "match = no" is a policy finding, not a Laravel failure.',
         '- Nothing was executed: ExecutionService was never called and the ProcessRunner was a failing stub.',
         '- No secrets are contained in this file.',
         '',
@@ -196,6 +196,26 @@ it('3-7 — backend decides, Laravel follows and never authorizes non-ALLOW', fu
     '10d domain not registered' => ['10d domain not registered', ['dig', 'dns_lookup', 'example.com', []], 'DENY'],
     '11a nmap port_scan' => ['11a nmap port_scan', ['nmap', 'port_scan', VM2_IN_SCOPE, ['-p', '80']], 'ALLOW'],
     '11b traceroute ip' => ['11b traceroute ip', ['traceroute', 'trace_route', VM2_IN_SCOPE, []], 'ALLOW'],
+    // Policy 2.1.0 (local actions, ping). Expected values are the ideal outcomes; a mismatch is a finding for Dio, not a Laravel failure.
+    '12a ip addr (local)' => ['12a ip addr (local)', ['ip', 'local_info', 'local', ['addr']], 'ALLOW'],
+    '12b ss -t -u -l -n (separate flags)' => ['12b ss -t -u -l -n', ['ss', 'local_info', 'local', ['-t', '-u', '-l', '-n']], 'ALLOW'],
+    '12c ss -tuln (bundled, opt-in)' => ['12c ss -tuln bundled', ['ss', 'local_info', 'local', ['-tuln']], 'ALLOW'],
+    '12d hostname' => ['12d hostname', ['hostname', 'local_info', 'local', []], 'ALLOW'],
+    '12e whoami' => ['12e whoami', ['whoami', 'local_info', 'local', []], 'ALLOW'],
+    '12f uptime' => ['12f uptime', ['uptime', 'local_info', 'local', []], 'ALLOW'],
+    '12g ss -p' => ['12g ss -p', ['ss', 'local_info', 'local', ['-p']], 'WARNING'],
+    '13a ping -c 4' => ['13a ping -c 4', ['ping', 'connectivity_check', VM2_IN_SCOPE, ['-c', '4']], 'ALLOW'],
+    '13b ping -c 50' => ['13b ping -c 50', ['ping', 'connectivity_check', VM2_IN_SCOPE, ['-c', '50']], 'WARNING'],
+    '13c ping -f' => ['13c ping -f', ['ping', 'connectivity_check', VM2_IN_SCOPE, ['-f', '-c', '4']], 'DENY'],
+    '13d ping out of scope' => ['13d ping out of scope', ['ping', 'connectivity_check', '198.51.100.10', ['-c', '4']], 'DENY'],
+    '14a tcpdump' => ['14a tcpdump', ['tcpdump', 'packet_capture', 'local', ['-i', 'any']], 'DENY'],
+    '14b ip addr add' => ['14b ip addr add', ['ip', 'local_info', 'local', ['addr', 'add', '10.99.99.9/32', 'dev', 'lo']], 'DENY'],
+    '14c date -s' => ['14c date -s', ['date', 'local_info', 'local', ['-s', '2020-01-01']], 'DENY'],
+    '14d hostname set' => ['14d hostname set', ['hostname', 'local_info', 'local', ['attacker']], 'DENY'],
+    '14e local tool with a real target' => ['14e local tool, IP target', ['ip', 'local_info', VM2_IN_SCOPE, ['addr']], 'DENY'],
+    '14f network tool with the local target' => ['14f nmap target local', ['nmap', 'service_detection', 'local', ['-sV', '-p', '80']], 'DENY'],
+    '14g ping with the local target' => ['14g ping target local', ['ping', 'connectivity_check', 'local', ['-c', '4']], 'DENY'],
+    '14h tracepath (not in policy)' => ['14h tracepath', ['tracepath', 'trace_path', VM2_IN_SCOPE, []], 'DENY'],
 ])->group('vm2');
 
 it('7c — malformed target is DENY (backend 200 DENY or client fail-closed)', function () {
@@ -253,6 +273,20 @@ it('dry ALLOW — real signature verified with the real secret, NOT executed', f
     $note = $result->authorization === null ? 'no authorization'
         : 'issued_at int, ttl '.($result->authorization->expiresAt - $result->authorization->issuedAt).' s';
     vm2Record('dry ALLOW (no execution)', $request, $result, 'ALLOW', $gate, $ms, $note);
+
+    expect($result->decision)->toBe(Decision::Allow)
+        ->and($gate)->toBe('authorized (NOT executed)');
+})->group('vm2')->skip(fn () => getenv('SHELLSEEK_VM2_DRY_ALLOW') !== '1', 'opt-in: SHELLSEEK_VM2_DRY_ALLOW=1');
+
+it('dry ALLOW (local) — real signature over the local target verified with the real secret, NOT executed', function () {
+    config(['scope_enforcer.signing_secret_file' => (string) env('SCOPE_ENFORCER_SIGNING_SECRET_FILE', '/home/dio/.se_signing_secret')]);
+
+    $request = vm2Request('ip', 'local_info', 'local', ['addr']);
+    [$result, $ms] = vm2Validate($request);
+    $gate = vm2Gate($request, $result);
+    $note = $result->authorization === null ? 'no authorization'
+        : 'target "local" signed; ttl '.($result->authorization->expiresAt - $result->authorization->issuedAt).' s';
+    vm2Record('dry ALLOW local (no execution)', $request, $result, 'ALLOW', $gate, $ms, $note);
 
     expect($result->decision)->toBe(Decision::Allow)
         ->and($gate)->toBe('authorized (NOT executed)');

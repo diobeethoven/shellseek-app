@@ -331,3 +331,12 @@ field, for example `sudo apt install iputils-tracepath`. The user runs it in the
 installs anything and the package name never comes from the LLM. DENY, fail-closed and uncatalogued tools get no
 suggestion. After the install a reload re-checks, and Execute works again without a new validation while the authorization
 has not expired.
+
+### Policy 2.1.0 (active since 2026-11-29)
+
+VM 2 reported policy 2.1.0 as active: 23 tools, the original six unchanged plus basic Linux commands. Local tools use the
+action `local_info` with the sentinel target `local` (accepted only by that action, never an allowed target), `ping` uses
+`connectivity_check`, and `tcpdump` (`packet_capture`) is always DENY. `tracepath` is not in the policy, so it is DENY.
+Stage 10A was re-run: 49 scenarios, all decisions as expected, nothing executed, and the real HMAC signature over the target
+`local` verified with the real secret (`docs/integration/stage-10a-results-20261129-173126.md`). Laravel still decides nothing:
+the catalog only describes how a tool runs (section 14).

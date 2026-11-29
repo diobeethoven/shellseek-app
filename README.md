@@ -22,8 +22,9 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 >   With the switch on and the secret readable, a signed ALLOW from VM 2 **is executed**. The HMAC verifier is ported from the backend's `signing.py`, proven with its
 >   test vectors (`docs/signing/`) and verified against a real VM 2 signature (stage 10A, "dry ALLOW").
 > - **Real execution against a lab target was proven in stage 10B** (23 Nov 2026): one `nmap -sV -p 8080 10.99.99.1`
->   run against an isolated loopback lab alias; everything else was refused at the gate. Active backend policy 2.0.2
->   (flag-based, default-deny; whois, dig, nslookup, host, nmap, traceroute) allows the lab address `10.99.99.1` and the
+>   run against an isolated loopback lab alias; everything else was refused at the gate. Backend policy 2.0.2
+>   was active then; since 2026-11-29 policy 2.1.0 is active (flag-based, default-deny; the six recon tools plus basic Linux
+>   commands such as ping, ip and ss, with the sentinel target `local` for local tools). It allows the lab address `10.99.99.1` and the
 >   documentation address `192.0.2.1` (TEST-NET-1, RFC 5737, never a real host). Each authorization passes the gate only
 >   once (`replayed`).
 > - **Nothing runs without the user's confirmation** (since 2026-11-28): a validated command is stored as a pending
@@ -32,7 +33,8 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 >   validated again and must be confirmed again. See [docs/frontend-contract.md](docs/frontend-contract.md).
 > - **WARNING is always held** and never executed.
 > - Stage 10A (real VM 2, no execution) passed under policy 1.0, 1.0.1 and 2.0.x (29/29 scenarios as expected under
->   2.0.x, [stage-10a-v2-results.md](docs/integration/stage-10a-v2-results.md)). Stage 10B (real execution, replay,
+>   2.0.x, [stage-10a-v2-results.md](docs/integration/stage-10a-v2-results.md); 49 passed under 2.1.0 with the local-target
+>   signature verified, [stage-10a-results-20261129-173126.md](docs/integration/stage-10a-results-20261129-173126.md)). Stage 10B (real execution, replay,
 >   fail-closed): `docs/integration/stage-10b-results-*.md`.
 
 ---

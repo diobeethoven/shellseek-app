@@ -64,8 +64,12 @@ are ALLOW / WARNING / DENY (user, 2026-11-18). ShellSeek must not depend on poli
 flag rules in Laravel code or prompts. Tool knowledge lives only in the provisional catalog
 `config/tools.php` (LLM guidance + local binary/timeout, `scope` network|local, `package` text, `version_args`), editable without code changes.
 
-Backend policy **2.0.2 is active since 2026-11-23** (flag-based v2 file with a top-level `meta` key; the loader
-autodetects it; API contract unchanged): six tools (whois `domain_lookup`; dig/nslookup/host `dns_lookup`; nmap
+Backend policy **2.1.0 is active since 2026-11-29** (reported by Dio from VM 2; flag-based v2 file with a top-level `meta`
+key; API contract unchanged): 23 tools. The original six are unchanged since 2.0.2; the rest are basic Linux commands (ping
+`connectivity_check`; ip, ss, hostname, ifconfig, arp, netstat, route, pwd, whoami, id, date, uptime, uname, df, free
+`local_info` with the sentinel target `local`; tcpdump `packet_capture`, always DENY). `tracepath` is NOT in the policy, so
+VM 2 DENYs it. The sentinel `local` is accepted only by `local_info`, never as an allowed target. Previous 2.0.2 is
+kept on VM 2 as `scope_rules.json.bak-2.0.2`. Description of the six original tools (unchanged): six tools (whois `domain_lookup`; dig/nslookup/host `dns_lookup`; nmap
 `service_detection` and `port_scan`; traceroute `trace_route`), default-deny, unknown flag or value DENY, `nmap -p`
 ALLOW up to 1000 ports, WARNING up to 5000, DENY above and `-p-`. Allowed targets: the lab alias `10.99.99.1` and the
 documentation address `192.0.2.1`. The policy belongs to Dio (VM 2) and is replaced ONLY by the manual procedure
@@ -390,4 +394,12 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   `package` as plain text (the app never installs, never runs apt/sudo; the LLM never names a package). `ToolVersionProbe` stores the
   tool version in `activity_logs.tool_version` after a run (audit only; stubbed in tests). Not installed on this VM: `tracepath`
   (path `/usr/bin/tracepath` unverified). Needs `php artisan migrate` on VM 1. New LLM E2E instructions are written but NOT run until
-  policy 2.1.0 is active on VM 2.
+  policy 2.1.0 is active on VM 2 (now active: Dio may run `--group=llm-e2e`).
+
+- [x] Stage 10A under policy 2.1.0 (2026-11-29): `--group=vm2` with `SHELLSEEK_VM2_DRY_ALLOW=1`: 49 passed, 0 failed, nothing executed.
+  New scenarios 12a-g (local `ip`, `ss` incl. bundled `-tuln`, `hostname`, `whoami`, `uptime`, `ss -p` WARNING), 13a-d (ping
+  `-c 4` ALLOW, `-c 50` WARNING, `-f` DENY, out-of-scope DENY) and 14a-h (tcpdump, `ip addr add`, `date -s`, `hostname` set, a
+  local tool with a real target, a network tool or ping with target `local`, tracepath: all DENY). Every decision matched
+  the expectation. "dry ALLOW local" proved that the real HMAC signature over target `local` verifies with the real secret
+  (gate authorized, NOT executed). Report: `docs/integration/stage-10a-results-20261129-173126.md`. Not run: real execution of
+  the new tools (stage 10B style) and `--group=llm-e2e` (needs Dio's approval).
