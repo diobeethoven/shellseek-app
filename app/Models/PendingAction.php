@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PendingStatus;
+use App\Services\ScopeEnforcer\ApprovalGrant;
 use App\Services\ScopeEnforcer\Authorization;
 use App\Services\ScopeEnforcer\Decision;
 use App\Services\ScopeEnforcer\FailureCode;
@@ -25,9 +26,9 @@ class PendingAction extends Model
     use HasUlids;
 
     // identity, ownership, links and state are set explicitly, never mass-assigned
-    protected $guarded = ['id', 'user_id', 'activity_log_id', 'parent_id', 'status', 'status_changed_at'];
+    protected $guarded = ['id', 'user_id', 'activity_log_id', 'parent_id', 'status', 'status_changed_at', 'approval', 'approval_state', 'approved_at'];
 
-    protected $hidden = ['authorization'];
+    protected $hidden = ['authorization', 'approval'];
 
     protected function casts(): array
     {
@@ -38,6 +39,9 @@ class PendingAction extends Model
             'checks' => 'array',
             'validation' => 'array',
             'authorization' => 'array',
+            'approval' => 'array',
+            'approvable' => 'boolean',
+            'approved_at' => 'datetime',
             'execution_allowed' => 'boolean',
             'expires_at' => 'integer',
             'status_changed_at' => 'datetime',
@@ -66,6 +70,72 @@ class PendingAction extends Model
             && $this->decision === Decision::Allow->value
             && $this->execution_allowed === true
             && is_array($this->authorization);
+    }
+
+    /**
+     * A backend WARNING that the Scope Enforcer reported as approvable and for which no approval was asked for yet.
+     * Only an offer: the approval itself can only come from the Scope Enforcer.
+     */
+    public function isApprovalCandidate(): bool
+    {
+        return $this->origin === ValidationResult::ORIGIN_BACKEND
+            && $this->decision === Decision::Warning->value
+            && $this->execution_allowed === false
+            && $this->approvable === true
+            && $this->approval_state === null;
+    }
+
+    /** The signed approval the Scope Enforcer issued for this WARNING, if one is held and well-formed. */
+    public function approvalGrant(): ?ApprovalGrant
+    {
+        return $this->approval_state === 'granted' && $this->decision === Decision::Warning->value && $this->origin === ValidationResult::ORIGIN_BACKEND
+            ? ApprovalGrant::fromArray($this->approval)
+            : null;
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->approvalGrant() !== null;
+    }
+
+    /** Atomically take the right to ask for an approval (a double click or a second tab gets false). */
+    public function beginApprovalRequest(): bool
+    {
+        $changed = static::query()->whereKey($this->getKey())
+            ->where('status', PendingStatus::Pending->value)->whereNull('approval_state')->where('decision', Decision::Warning->value)
+            ->update(['approval_state' => 'requesting']);
+
+        if ($changed !== 1) {
+            return false;
+        }
+        $this->forceFill(['approval_state' => 'requesting'])->syncOriginal();
+
+        return true;
+    }
+
+    /** The Scope Enforcer approved: keep the signed approval (server side only); its lifetime now governs `expires_at`. */
+    public function storeApproval(ApprovalGrant $grant): void
+    {
+        $this->forceFill([
+            'approval_state' => 'granted',
+            'approval' => $grant->toArray(),
+            'approved_at' => now(),
+            'expires_at' => $grant->authorization->expiresAt,
+        ])->save();
+    }
+
+    /** No approval was given: allow another attempt, or (when it can never succeed here) stop offering it. */
+    public function endApprovalRequest(bool $stillApprovable): void
+    {
+        $this->forceFill(['approval_state' => null, 'approvable' => $stillApprovable])->save();
+    }
+
+    /** Edit / Cancel: the approval is revoked and never kept. */
+    public function discardApproval(): void
+    {
+        if ($this->approval !== null || $this->approval_state !== null) {
+            $this->forceFill(['approval' => null, 'approval_state' => null])->save();
+        }
     }
 
     public function isExpired(): bool

@@ -161,6 +161,7 @@ itself is not stored.
 | LLM | `llm_model`, `llm_output` (≤ 4 KB), `llm_failure`, `llm_duration_ms` |
 | Parse | `parse_failure`, `parse_detail`, `tool`, `action`, `target` (canonical: sent, signed, executed), `target_original` (as the LLM wrote it), `parameters` (JSON) |
 | Decision | `decision`, `risk_level`, `execution_allowed`, `reasons` (JSON), `validation` (JSON), `policy_version`, `profile_id`, `policy_sha256` (the profile and policy hash the backend decided under; audit and display only, null for older rows), `origin`, `failure_code`, `authorization_issued_at`, `authorization_expires_at` |
+| Approval (phase 4, only with `WARNING_APPROVAL_ENABLED=true`) | `approvable` (WARNING only: the Scope Enforcer says a human may approve it), `approval_status` (`requested`, `granted` or the refusal code), `approved_by` (the fixed label sent to VM 2, never an account name), `approved_at`, `approval_profile_id`, `approval_policy_sha256` (what the approval was issued under), `approval_policy_changed`; the signed approval itself is never stored here |
 | Gate | `gate_refusal` |
 | Execution | `execution_status`, `exit_code`, `argv` (JSON), `stdout`/`stderr` (≤ 64 KB), `execution_duration_ms`, `execution_reason`, `tool_version` |
 | Ownership | `user_id` (nullable FK to `users`, null on delete; local only, never sent to the Scope Enforcer; null for rows created before login existed) |
@@ -194,7 +195,7 @@ gate refused and nothing ran. Only `pending` can be acted on.
 | Extension | Today | How to enable |
 |---|---|---|
 | HMAC verification | `HmacSignatureVerifier` (active once the signing secret file is readable) | Re-run the vector tests whenever the backend's `signing.py` changes |
-| WARNING approval | `WarningApprovalPolicy` bound to `DisabledWarningApproval` | Not planned (research limitation, decided 2026-11-23, option B). Would need a backend mechanism that issues a signed authorization; must still pass the gate |
+| WARNING approval | `WarningApprovalPolicy`: `DisabledWarningApproval` (default) or `EnabledWarningApproval` (`WARNING_APPROVAL_ENABLED=true`) | Phase 4, see §18. The approval only comes from the Scope Enforcer and must still pass the gate |
 | Tools | `config/tools.php` (network and local tools, provisional) | Add/edit entries; no code change |
 
 ## 8. Access control (accounts)
@@ -314,6 +315,9 @@ confirmation" is not implemented. A future flow needs a VM 2 change (approval en
 new signature marker and test vectors) plus ownership, single-use and TTL checks on VM 1; without roles the approver
 equals the requester.
 
+> Phase 4 (§18) adds an optional, default-off approval flow. The text of this section describes the default
+> (switch off), which is also the behaviour that the earlier evidence (stages 10A/10B, LLM end-to-end, evaluation) was gathered with.
+
 ## 14. Local actions and missing tools (phase 2)
 
 Read-only tools of this machine (`ip`, `ss`, `hostname`, `pwd`, `whoami`, `id`, `date`, `uptime`, `uname`, `df`, `free`,
@@ -414,3 +418,38 @@ validation makes Execute fail with `signature_invalid`. Proof: `docs/signing/vec
 `docs/signing/generate_vectors_v2.py`) with the DUMMY secret, and the real v2 signature of VM 2 verifies at the gate (stage 10A, dry ALLOW). On 2026-11-29 VM 2 started issuing v2 before this was in
 place; every ALLOW was then refused at the gate (fail-closed, nothing executed) until the v2 verifier was added.
 
+## 18. Human approval of a WARNING (phase 4)
+
+Off by default (`config/approval.php`, `WARNING_APPROVAL_ENABLED=true` exactly). Roles stay as before: the Scope Enforcer is the only
+source of decisions and of signed authorizations; Laravel only asks, stores and verifies.
+
+**Flow.** `/api/v1/validate` answers WARNING and (VM 2 feature on) `approvable: true|false`. The pending action keeps
+`approvable`. With the switch on, `ActionPresenter::allowedActions` gives `approve|edit|cancel` for an approvable, not yet
+approved WARNING. `POST /recon/pending/{id}/approve` (auth + CSRF + throttle, owner only, others 404) calls
+`ConfirmationService::approve`, which: checks the switch, status `pending`, backend WARNING (DENY/ALLOW/fail-closed: 403),
+`approvable` (403) and takes an atomic `approval_state: requesting` (a double click gives 409 and one call to VM 2); records
+`approval_status = requested`; asks `ScopeEnforcerApprovalClient` (own token file `SCOPE_ENFORCER_APPROVAL_TOKEN_FILE`, no retry,
+fail-closed) with the stored command, the label `laravel-app` and the reason codes the user was shown.
+
+| Answer of VM 2 | Result here |
+|---|---|
+| 200, well formed and consistent with the request (`approved`, `kind`, `approval_of`, `approved_by`, auth v3, hex signature, profile, hash) | stored server side (`approval`, hidden), `expires_at` becomes the approval lifetime (60 s), history `granted`, allowed actions `execute|edit|cancel` |
+| 409 `reasons_changed` | the new `reason_details` are stored for display, nothing runs, the user chooses again |
+| 410 `expired` | not executed; the same command is validated again as a new pending action (new `request_id`, `parent_id`) |
+| 403 `now_denied`, `not_approvable`; 409 `already_approved`, `approver_mismatch`, `command_mismatch`, `not_warning`; 404 | refused; `approvable` becomes false (only Edit / Cancel) |
+| 401, 5xx, timeout, bad JSON, unknown error, a 200 that does not match the request, token file missing | `approval_unavailable` (503): the WARNING stays held with no authorization, the user may try again |
+
+**Gate.** `ExecutionGate::authorizeApproved` accepts only a backend WARNING with a grant whose `auth_version` is 3, `kind` is
+`approval`, `approval_of` is this request, `approved_by` is the fixed label, command identical, lifetime valid (<= 60 s), and a
+signature that `HmacSignatureVerifier::verifyApproval` proves over `v3|kind|approval_of|approved_by|tool|action|target|parameters|
+policy_version|profile_id|policy_sha256|issued_at|expires_at` (each `len:value`, the profile and hash of the approval itself); the
+request id is then consumed (single use, shared with the ALLOW path). `authorize()` still refuses `auth_version` 3 by name, and
+`authorizeApproved` refuses an ALLOW. Vectors: `docs/signing/vectors_v3.json`, generated from VM 2's real module
+(`docs/signing/generate_vectors_v3.py`, `signing_v3.py`). Execute on a WARNING works only with the switch on and a held, well-formed
+approval; Edit and Cancel discard the approval; the kill switch and `ExecutionService` are unchanged.
+
+**Audit.** `activity_logs` has `approvable`, `approval_status` (`requested`, `granted` or the refusal code), `approved_by` (the fixed
+label), `approved_at`, `approval_profile_id`, `approval_policy_sha256`, `approval_policy_changed`; who pressed Continue is the row's
+local owner. The signature is never stored in the history. **Install order** (lesson of the v2 incident): VM 1 code first with the
+switch off; VM 2 code with `APPROVAL_ENABLED=false`; tokens on both sides; `APPROVAL_ENABLED=true` on VM 2; the VM 1 switch last.
+Rollback in reverse order. **Not verified** against the real VM 2 yet (no execution of an approved WARNING has been run).

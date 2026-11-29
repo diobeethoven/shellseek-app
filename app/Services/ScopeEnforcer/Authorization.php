@@ -17,6 +17,10 @@ final class Authorization
         public readonly string $signature,
         /** null = a v1 token (the key is absent); 2 = the signature also binds profile_id and policy_sha256. */
         public readonly ?int $authVersion = null,
+        /** Approval authorizations only (auth_version 3): kind "approval", the WARNING request_id and the approver label. */
+        public readonly ?string $kind = null,
+        public readonly ?string $approvalOf = null,
+        public readonly ?string $approvedBy = null,
     ) {}
 
     public function toArray(): array
@@ -26,6 +30,7 @@ final class Authorization
             'expires_at' => $this->expiresAt,
             'algorithm' => $this->algorithm,
             'signature' => $this->signature,
-        ] + ($this->authVersion === null ? [] : ['auth_version' => $this->authVersion]);
+        ] + ($this->authVersion === null ? [] : ['auth_version' => $this->authVersion])
+          + ($this->kind === null ? [] : ['kind' => $this->kind, 'approval_of' => $this->approvalOf, 'approved_by' => $this->approvedBy]);
     }
 }

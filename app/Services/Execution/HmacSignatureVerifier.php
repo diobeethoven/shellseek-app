@@ -2,6 +2,7 @@
 
 namespace App\Services\Execution;
 
+use App\Services\ScopeEnforcer\ApprovalGrant;
 use App\Services\ScopeEnforcer\ScopeEnforcerClient;
 use App\Services\ScopeEnforcer\ValidationRequest;
 use App\Services\ScopeEnforcer\ValidationResult;
@@ -23,7 +24,7 @@ use Throwable;
  * checked by ExecutionGate before this class is called. Never throws.
  * The secret is read per call and never stored, logged or returned.
  */
-final class HmacSignatureVerifier implements SignatureVerifier
+final class HmacSignatureVerifier implements ApprovalSignatureVerifier, SignatureVerifier
 {
     public function __construct(
         private readonly SecretFileReader $reader,
@@ -79,6 +80,43 @@ final class HmacSignatureVerifier implements SignatureVerifier
             $expected = hash_hmac('sha256', $message, $secret->reveal());
 
             return hash_equals($expected, $auth->signature) ? SignatureCheck::Valid : SignatureCheck::Invalid;
+        } catch (Throwable) {
+            return SignatureCheck::Invalid;
+        }
+    }
+
+    /**
+     * Approval of a WARNING (auth_version 3): the signature covers kind, approval_of, approved_by, the command, the
+     * policy version, the profile and the policy hash the approval was issued under (taken from the stored grant).
+     * Port of verify_approval_authorization() in docs/signing/signing_v3.py. Lifetime, binding and single use are
+     * checked by ExecutionGate. Never throws; anything but an exact match is Invalid.
+     */
+    public function verifyApproval(ValidationRequest $command, ApprovalGrant $grant): SignatureCheck
+    {
+        try {
+            $secret = $this->secret();
+        } catch (Throwable) {
+            return SignatureCheck::Unavailable;
+        }
+
+        try {
+            $auth = $grant->authorization;
+            if ($auth->authVersion !== 3 || $auth->kind !== CanonicalString::KIND_APPROVAL
+                || $auth->approvalOf !== $grant->approvalOf || $auth->approvedBy !== $grant->approvedBy
+                || $grant->approvalOf !== $command->requestId
+                || $auth->algorithm !== ScopeEnforcerClient::AUTH_ALGORITHM
+                || preg_match('/^[0-9a-f]{64}$/D', $auth->signature) !== 1) {
+                return SignatureCheck::Invalid;
+            }
+
+            $message = CanonicalString::buildV3(
+                CanonicalString::KIND_APPROVAL, $grant->approvalOf, $grant->approvedBy,
+                $command->tool, $command->action, $command->target, $command->parameters,
+                $grant->policyVersion, $grant->profileId, $grant->policySha256,
+                $auth->issuedAt, $auth->expiresAt,
+            );
+
+            return hash_equals(hash_hmac('sha256', $message, $secret->reveal()), $auth->signature) ? SignatureCheck::Valid : SignatureCheck::Invalid;
         } catch (Throwable) {
             return SignatureCheck::Invalid;
         }

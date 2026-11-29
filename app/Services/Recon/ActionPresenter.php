@@ -23,6 +23,7 @@ class ActionPresenter
         private readonly Config $config,
         private readonly ToolCatalog $catalog,
         private readonly ToolAvailability $availability,
+        private readonly WarningApprovalPolicy $approvalPolicy,
     ) {}
 
     /**
@@ -51,6 +52,7 @@ class ActionPresenter
             'expires_at' => $pending?->expires_at === null ? null : date(DATE_ATOM, $pending->expires_at),
             'expires_at_unix' => $pending?->expires_at,
             'allowed_actions' => $this->allowedActions($pending),
+            'approval' => $this->approval($pending),
             'tool_not_installed' => $this->toolNotInstalled($pending),
             'policy_version' => $pending?->policy_version,
             'execution_enabled' => $this->config->get('execution.enabled') === true,
@@ -67,17 +69,49 @@ class ActionPresenter
         ];
     }
 
-    /** @return list<string> subset of execute|edit|cancel */
+    /** @return list<string> subset of approve|execute|edit|cancel */
     public function allowedActions(?PendingAction $pending): array
     {
         if ($pending === null || ! $pending->isPending()) {
             return [];
         }
 
-        // A catalogued tool whose binary is missing cannot be executed here.
-        $canExecute = $pending->isAllowCandidate() && ! $this->availability->isMissing($pending->tool);
+        $enabled = $this->approvalPolicy->isEnabled();
+
+        // "Continue" (approve) only for a WARNING the Scope Enforcer reported as approvable, with the switch on.
+        if ($enabled && $pending->isApprovalCandidate()) {
+            return ['approve', 'edit', 'cancel'];
+        }
+
+        // A catalogued tool whose binary is missing cannot be executed here. An approved WARNING is
+        // executable like an ALLOW, but only while the switch is on.
+        $executable = $pending->isAllowCandidate() || ($enabled && $pending->isApproved());
+        $canExecute = $executable && ! $this->availability->isMissing($pending->tool);
 
         return $canExecute ? ['execute', 'edit', 'cancel'] : ['edit', 'cancel'];
+    }
+
+    /**
+     * Display summary of the human-approval state; never the signed authorization. Null when the feature is off.
+     *
+     * @return array{enabled: bool, approvable: bool|null, approved: bool, approved_by: string|null, approved_at: string|null, policy_changed: bool|null, profile_id: string|null}|null
+     */
+    public function approval(?PendingAction $pending): ?array
+    {
+        if ($pending === null || $pending->decision !== 'WARNING' || ! $this->approvalPolicy->isEnabled()) {
+            return null;
+        }
+        $grant = $pending->approvalGrant();
+
+        return [
+            'enabled' => true,
+            'approvable' => $pending->approvable,
+            'approved' => $grant !== null,
+            'approved_by' => $grant?->approvedBy,
+            'approved_at' => $grant === null ? null : $pending->approved_at?->toAtomString(),
+            'policy_changed' => $grant?->policyChanged,
+            'profile_id' => $grant?->profileId,
+        ];
     }
 
     /**

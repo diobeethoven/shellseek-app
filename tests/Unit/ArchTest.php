@@ -60,3 +60,15 @@ test('only ExecutionGate creates AuthorizedCommand instances', function () {
 
     expect($creators)->toBe(['ExecutionGate.php']);
 });
+
+test('only ConfirmationService and the container use the approval client', function () {
+    $users = [];
+    foreach (array_keys(appTokens()) as $path) {
+        if (basename($path) !== 'ScopeEnforcerApprovalClient.php' && str_contains((string) file_get_contents($path), 'ScopeEnforcerApprovalClient')) {
+            $users[] = basename($path);
+        }
+    }
+    sort($users);
+
+    expect($users)->toBe(['ConfirmationService.php']);
+});

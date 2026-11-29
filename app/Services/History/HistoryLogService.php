@@ -8,6 +8,7 @@ use App\Services\Execution\ExecutionResult;
 use App\Services\Execution\ExecutionStatus;
 use App\Services\Execution\GateDecision;
 use App\Services\Llm\LlmResult;
+use App\Services\ScopeEnforcer\ApprovalGrant;
 use App\Services\ScopeEnforcer\Decision;
 use App\Services\ScopeEnforcer\ValidationRequest;
 use App\Services\ScopeEnforcer\ValidationResult;
@@ -95,6 +96,31 @@ class HistoryLogService
         return $this->write($log, $attributes);
     }
 
+    /**
+     * One step of the human-approval flow for a WARNING: `requested` (before VM 2 is asked), `granted`, or the
+     * refusal code (`reasons_changed`, `now_denied`, `approval_unavailable`, ...). Audit only: who approved is the
+     * fixed label sent to VM 2 plus the row's local owner; the signature is never stored here.
+     * A grant makes the row wait for Execute / Edit / Cancel again.
+     */
+    public function recordApproval(ActivityLog $log, string $status, ?ApprovalGrant $grant = null): ActivityLog
+    {
+        $attributes = ['stage' => 'approve', 'approval_status' => $this->text($status, 24)];
+        if ($grant !== null) {
+            $attributes += [
+                'outcome' => Outcome::AwaitingConfirmation->value,
+                'approved_by' => $this->text($grant->approvedBy, 64),
+                'approved_at' => now(),
+                'approval_profile_id' => $this->text($grant->profileId, 64),
+                'approval_policy_sha256' => $this->text($grant->policySha256, 64),
+                'approval_policy_changed' => $grant->policyChanged,
+                'authorization_issued_at' => $grant->authorization->issuedAt,
+                'authorization_expires_at' => $grant->authorization->expiresAt,
+            ];
+        }
+
+        return $this->write($log, $attributes);
+    }
+
     public function recordLlm(ActivityLog $log, LlmResult $result): ActivityLog
     {
         return $this->write($log, [
@@ -158,6 +184,7 @@ class HistoryLogService
             'policy_sha256' => $this->text($result->policySha256, 64),
             'origin' => $result->origin,
             'failure_code' => $result->failureCode?->value,
+            'approvable' => $result->approvable,
             'authorization_issued_at' => $result->authorization?->issuedAt,
             'authorization_expires_at' => $result->authorization?->expiresAt,
         ]);

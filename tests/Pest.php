@@ -47,6 +47,12 @@ function signingVectorsV2(): array
     return json_decode(file_get_contents(dirname(__DIR__).'/docs/signing/vectors_v2.json'), true, 512, JSON_THROW_ON_ERROR);
 }
 
+/** Test vectors of the v3 (approval) authorization format, generated from VM 2's real signing module (docs/signing/generate_vectors_v3.py). */
+function signingVectorsV3(): array
+{
+    return json_decode(file_get_contents(dirname(__DIR__).'/docs/signing/vectors_v3.json'), true, 512, JSON_THROW_ON_ERROR);
+}
+
 /**
  * Write a test-only signing secret to a fresh mode-600 file and point the
  * config at it. Returns the directory; remove it with removeSigningSecret().

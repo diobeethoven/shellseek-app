@@ -27,6 +27,10 @@ return [
     // Used only by ScopeEnforcerAdminClient, server side; never printed, logged or sent to the browser.
     'admin_token_file' => (string) env('SCOPE_ENFORCER_ADMIN_TOKEN_FILE', '/home/dio/.se_admin_token'),
 
+    // File holding the Scope Enforcer APPROVAL token (a third, separate value). Must be mode 600.
+    // Used only by ScopeEnforcerApprovalClient when WARNING_APPROVAL_ENABLED=true; never printed, logged or sent to the browser.
+    'approval_token_file' => (string) env('SCOPE_ENFORCER_APPROVAL_TOKEN_FILE', '/home/dio/.se_approval_token'),
+
     // Admin API timeouts in seconds (read-only pages must stay responsive when VM 2 is down).
     'admin_connect_timeout' => 3,
     'admin_timeout' => 5,

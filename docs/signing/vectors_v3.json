@@ -1,0 +1,1076 @@
+{
+ "note": "Generated from VM 2's real signing module (docs/signing/signing_v3.py) with the DUMMY secret of vectors.json. Canonical v3: v3|kind|approval_of|approved_by|tool|action|target|parameters|policy_version|profile_id|policy_sha256|issued_at|expires_at, each field len:value joined with |.",
+ "secret_dummy": "TEST-ONLY-DUMMY-SECRET-not-for-production-0123456789",
+ "secret_wrong": "TEST-ONLY-WRONG-SECRET-not-for-production-9876543210",
+ "algorithm": "HMAC-SHA256",
+ "version": "v3",
+ "approved_by": "laravel-app",
+ "clock_skew_seconds": 5,
+ "ttl_seconds": 60,
+ "now": 1800000000,
+ "approval_token_verifies_as_allow": false,
+ "vectors": [
+  {
+   "name": "nmap_basic",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approved_by": "laravel-app",
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 3,
+   "kind": "approval",
+   "approval_of": "REQ-001",
+   "canonical": "2:v3|8:approval|7:REQ-001|11:laravel-app|4:nmap|17:service_detection|14:192.168.100.50|21:[\"-sV\",\"-p\",\"80,443\"]|3:1.0|10:standard-2|64:c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2|10:1800000000|10:1800000060",
+   "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a"
+  },
+  {
+   "name": "nmap_with_timing",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "22",
+     "-T",
+     "3"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-1",
+    "policy_sha256": "ed4e6ba0ece79492ec1798f4ef8a51d0d6f34e34193a552fe3c00577d13fcc46"
+   },
+   "approved_by": "laravel-app",
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 3,
+   "kind": "approval",
+   "approval_of": "REQ-001",
+   "canonical": "2:v3|8:approval|7:REQ-001|11:laravel-app|4:nmap|17:service_detection|14:192.168.100.50|26:[\"-sV\",\"-p\",\"22\",\"-T\",\"3\"]|3:1.0|10:standard-1|64:ed4e6ba0ece79492ec1798f4ef8a51d0d6f34e34193a552fe3c00577d13fcc46|10:1800000000|10:1800000060",
+   "signature": "bec5e3e13cc37dcdfa398e2821849ed1560e986eefe071783039c43e826ad97f"
+  },
+  {
+   "name": "whois_domain_no_params",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "whois",
+    "action": "domain_lookup",
+    "target": "example.com",
+    "parameters": [],
+    "policy_version": "1.0",
+    "profile_id": "custom-demo",
+    "policy_sha256": "1332153b4eaa7dd7f50f9e8c243af474e6a339fdd602f4f9a8bc6bf9e1ff642e"
+   },
+   "approved_by": "laravel-app",
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 3,
+   "kind": "approval",
+   "approval_of": "REQ-001",
+   "canonical": "2:v3|8:approval|7:REQ-001|11:laravel-app|5:whois|13:domain_lookup|11:example.com|2:[]|3:1.0|11:custom-demo|64:1332153b4eaa7dd7f50f9e8c243af474e6a339fdd602f4f9a8bc6bf9e1ff642e|10:1800000000|10:1800000060",
+   "signature": "664f10f96a96832b77644896ed8d72f5d41a04b15e7f9b3fb24e0dd9d77aa116"
+  },
+  {
+   "name": "param_with_slash",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-oN",
+     "/tmp/a/b"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "027b77c55fd769e18b2378f9e4b1c670ecd2aa0c4cb05aba61f74436481d4e04"
+   },
+   "approved_by": "laravel-app",
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 3,
+   "kind": "approval",
+   "approval_of": "REQ-001",
+   "canonical": "2:v3|8:approval|7:REQ-001|11:laravel-app|4:nmap|17:service_detection|14:192.168.100.50|24:[\"-sV\",\"-oN\",\"/tmp/a/b\"]|3:1.0|10:standard-2|64:027b77c55fd769e18b2378f9e4b1c670ecd2aa0c4cb05aba61f74436481d4e04|10:1800000000|10:1800000060",
+   "signature": "4124e394abfc8b9c68d9d2260cfc32e5fc545a1309233191e815a8524424c405"
+  },
+  {
+   "name": "param_non_ascii_bmp",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-x",
+     "\u00e9",
+     "\u65e5\u672c"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-1",
+    "policy_sha256": "9421884ea61ac40d30ccdc1d15a2fcaecc5495845a38963024609fbd798a3c9e"
+   },
+   "approved_by": "laravel-app",
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 3,
+   "kind": "approval",
+   "approval_of": "REQ-001",
+   "canonical": "2:v3|8:approval|7:REQ-001|11:laravel-app|4:nmap|17:service_detection|14:192.168.100.50|30:[\"-x\",\"\\u00e9\",\"\\u65e5\\u672c\"]|3:1.0|10:standard-1|64:9421884ea61ac40d30ccdc1d15a2fcaecc5495845a38963024609fbd798a3c9e|10:1800000000|10:1800000060",
+   "signature": "8fbfb6acd9f9f88e372c661985cb14de5d82058cde058efae8864a68957a1f33"
+  },
+  {
+   "name": "param_astral_surrogate_pair",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-x",
+     "\ud83d\ude00"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "a3f112738914b2378668171ff2ef2eeeca29db51e47b3389cc7c6c5ec8c14198"
+   },
+   "approved_by": "laravel-app",
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 3,
+   "kind": "approval",
+   "approval_of": "REQ-001",
+   "canonical": "2:v3|8:approval|7:REQ-001|11:laravel-app|4:nmap|17:service_detection|14:192.168.100.50|21:[\"-x\",\"\\ud83d\\ude00\"]|3:1.0|10:standard-2|64:a3f112738914b2378668171ff2ef2eeeca29db51e47b3389cc7c6c5ec8c14198|10:1800000000|10:1800000060",
+   "signature": "c895bb8745f0d269149784033ed32dde37154d3b60dc2a5ce513e176fc24a588"
+  },
+  {
+   "name": "param_del_char_0x7f",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-x",
+     "a\u007fb"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-1",
+    "policy_sha256": "413955b07faeab6c9ae9cf29d610733507635adb8ea46369b5490d5fadb28651"
+   },
+   "approved_by": "laravel-app",
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 3,
+   "kind": "approval",
+   "approval_of": "REQ-001",
+   "canonical": "2:v3|8:approval|7:REQ-001|11:laravel-app|4:nmap|17:service_detection|14:192.168.100.50|17:[\"-x\",\"a\\u007fb\"]|3:1.0|10:standard-1|64:413955b07faeab6c9ae9cf29d610733507635adb8ea46369b5490d5fadb28651|10:1800000000|10:1800000060",
+   "signature": "d5c248e5748e7db13a4566c0ceaf2e77f63221a05ccd10dfccb0f8ba73716666"
+  },
+  {
+   "name": "param_order_swapped",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "80,443",
+     "-p",
+     "-sV"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "custom-demo",
+    "policy_sha256": "b3516494024821d14bf3055c5b1b4fda0013bca8b6ddb062f282de985443e375"
+   },
+   "approved_by": "laravel-app",
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 3,
+   "kind": "approval",
+   "approval_of": "REQ-001",
+   "canonical": "2:v3|8:approval|7:REQ-001|11:laravel-app|4:nmap|17:service_detection|14:192.168.100.50|21:[\"80,443\",\"-p\",\"-sV\"]|3:1.0|11:custom-demo|64:b3516494024821d14bf3055c5b1b4fda0013bca8b6ddb062f282de985443e375|10:1800000000|10:1800000060",
+   "signature": "57dcbd57f1008947e996cbf1d5bcc7ca51de20ad5bed09c6dc79fbad1e1d7578"
+  },
+  {
+   "name": "policy_version_1_0_0",
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "3f4ada2169cd8df32b6655203f03315be39b18d56ac086ddeb394e052a90409e"
+   },
+   "approved_by": "laravel-app",
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 3,
+   "kind": "approval",
+   "approval_of": "REQ-001",
+   "canonical": "2:v3|8:approval|7:REQ-001|11:laravel-app|4:nmap|17:service_detection|14:192.168.100.50|21:[\"-sV\",\"-p\",\"80,443\"]|5:1.0.0|10:standard-2|64:3f4ada2169cd8df32b6655203f03315be39b18d56ac086ddeb394e052a90409e|10:1800000000|10:1800000060",
+   "signature": "2e71bc8ebe0cc97b5a9ee89a44c661ea886a0c5cccfd795c187480d2697d13a8"
+  },
+  {
+   "name": "request_id_max_64_chars",
+   "input": {
+    "request_id": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR_-------------------------------",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-1",
+    "policy_sha256": "d37b64c44c97f56fe868c5584ba32dd0a44c4cd1e592223df1a78741ca6b364e"
+   },
+   "approved_by": "laravel-app",
+   "issued_at": 1800000000,
+   "expires_at": 1800000060,
+   "algorithm": "HMAC-SHA256",
+   "auth_version": 3,
+   "kind": "approval",
+   "approval_of": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR_-------------------------------",
+   "canonical": "2:v3|8:approval|64:RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR_-------------------------------|11:laravel-app|4:nmap|17:service_detection|14:192.168.100.50|21:[\"-sV\",\"-p\",\"80,443\"]|3:1.0|10:standard-1|64:d37b64c44c97f56fe868c5584ba32dd0a44c4cd1e592223df1a78741ca6b364e|10:1800000000|10:1800000060",
+   "signature": "b10a2bb723bb3b44c0f588e8663eba35a6bf08d0ef7d65f15a621e1d35f5a555"
+  }
+ ],
+ "verify_cases": [
+  {
+   "name": "v3_valid",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": true
+  },
+  {
+   "name": "v3_valid_one_second_before_expiry",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000059,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": true
+  },
+  {
+   "name": "v3_expired_exactly",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000060,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_issued_in_future_beyond_skew",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1799999990,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_tampered_tool",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "whois",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_tampered_action",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "port_scan",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_tampered_target",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "10.99.99.1",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_tampered_parameters",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_tampered_policy_version",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "9.9",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_tampered_profile_id",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-1",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_tampered_policy_sha256",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "100ef6a71bac925f709fe9c114c60460bf6e472cfdb9d44bd8adf1698135260f"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_wrong_approval_of",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-999",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_wrong_approved_by",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "someone-else",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_token_approval_of_differs_from_signed",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-999",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "the token field was changed after signing",
+   "expected": false
+  },
+  {
+   "name": "v3_wrong_kind",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "allow",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_missing_kind",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_wrong_secret",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "wrong",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_signature_uppercase",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321ABF3062AF93BACC577CE06C6D0AAF37BC9F18BA5913C0386973022EFF872A",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_signature_truncated",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_auth_version_2_with_approval_fields",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 2,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_auth_version_4",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 4,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "v3_expires_extended_without_resign",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000660,
+    "algorithm": "HMAC-SHA256",
+    "signature": "321abf3062af93bacc577ce06c6d0aaf37bc9f18ba5913c0386973022eff872a",
+    "auth_version": 3,
+    "kind": "approval",
+    "approval_of": "REQ-001",
+    "approved_by": "laravel-app"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "c1f5446a92e142b1fdcf4500b21032a37ef473c6e14c17ab186cdc27f699e3f2"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "allow_v2_token_is_not_an_approval",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "18188fb1e2ab7d46cd6e6124185fdeac446cc455fc9a7166d817042ec1765737",
+    "auth_version": 2
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0",
+    "profile_id": "standard-2",
+    "policy_sha256": "88b50667cf14d5ab7c14da9222d4609d55b0e256daf33ede28bf75783b2b1cf3"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  },
+  {
+   "name": "allow_v1_token_is_not_an_approval",
+   "vector": "nmap_basic",
+   "token": {
+    "issued_at": 1800000000,
+    "expires_at": 1800000060,
+    "algorithm": "HMAC-SHA256",
+    "signature": "6bc4760e95cd46dd27995bc53da21b29ad728b94ecd0a47656dc7b8c0a13a504"
+   },
+   "input": {
+    "request_id": "REQ-001",
+    "tool": "nmap",
+    "action": "service_detection",
+    "target": "192.168.100.50",
+    "parameters": [
+     "-sV",
+     "-p",
+     "80,443"
+    ],
+    "policy_version": "1.0"
+   },
+   "approval_of": "REQ-001",
+   "approved_by": "laravel-app",
+   "now": 1800000000,
+   "secret_used": "dummy",
+   "note": "",
+   "expected": false
+  }
+ ]
+}

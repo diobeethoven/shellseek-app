@@ -12,7 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Execute / Edit / Cancel on a pending action. The browser sends only the
+ * Approve (WARNING only) / Execute / Edit / Cancel on a pending action. The browser sends only the
  * action id (and, for edit, target + parameters) plus the CSRF token; the
  * decision and the signed authorization stay on the server. Only the owner
  * may act; anyone else gets 404 (no probing of ids).
@@ -28,6 +28,13 @@ class PendingActionController extends Controller
         $this->authorizeOwner($request, $pending);
 
         return response()->json($presenter->payload($pending, $pending->status, 'Current state of the action.'));
+    }
+
+    public function approve(Request $request, PendingAction $pending, ConfirmationService $confirmations, ActionPresenter $presenter): JsonResponse|RedirectResponse
+    {
+        $this->authorizeOwner($request, $pending);
+
+        return $this->respond($request, $presenter, $confirmations->approve($pending), $pending);
     }
 
     public function execute(Request $request, PendingAction $pending, ConfirmationService $confirmations, ActionPresenter $presenter): JsonResponse|RedirectResponse

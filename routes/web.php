@@ -44,6 +44,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     // Execute / Edit / Cancel on a validated command (state and authorization stay on the server)
     Route::prefix('/recon/pending/{pending}')->where(['pending' => '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}'])->middleware('throttle:30,1')->group(function () {
         Route::get('/', [PendingActionController::class, 'show'])->name('pending.show');
+        Route::post('/approve', [PendingActionController::class, 'approve'])->name('pending.approve');
         Route::post('/execute', [PendingActionController::class, 'execute'])->name('pending.execute');
         Route::post('/edit', [PendingActionController::class, 'edit'])->name('pending.edit');
         Route::post('/cancel', [PendingActionController::class, 'cancel'])->name('pending.cancel');

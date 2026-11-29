@@ -141,8 +141,10 @@ Flow: (`auth` + `active` middleware; guests/inactive users never reach the pipel
 Dio and the supervisor), there is no automatic execution:
 - ALLOW -> Execute / Edit / Cancel. Execute -> atomic claim -> ExecutionGate -> ExecutionService -> show result. If the
   authorization is > 60 s old: NOT executed; validated again as a new pending action; the user confirms again.
-- WARNING -> reasons shown, held, only Edit / Cancel. Not executed (backend issues no authorization for WARNING). Keep an
-  extension point for human approval, **disabled**.
+- WARNING -> reasons shown, held, only Edit / Cancel. Not executed (backend issues no authorization for WARNING) **unless the
+  optional phase 4 approval flow is on** (`WARNING_APPROVAL_ENABLED=true`, default off): then an approvable WARNING also offers
+  Continue (= `approve`); only VM 2 can issue the signed approval (`auth_version: 3`, `kind: approval`) and Execute still needs the
+  ExecutionGate (`authorizeApproved`). DENY can never be approved.
 - DENY (and fail-closed) -> reasons shown, only Edit / Cancel (Edit = validate again).
 - Edit changes only `target` and `parameters` (never `tool`/`action`), no LLM, always validated again with a NEW
   `request_id`; the old action becomes `superseded`. The signed authorization and the pending state stay on the server;
@@ -202,7 +204,8 @@ changed) · 11 English README.
 - Lab target: a minimal lab is in use (alias `10.99.99.1/32` on `lo` + static web server on port 8080, not Docker, not
   re-created after a reboot). DVWA (`10.99.99.1:8081`) and Juice Shop (`10.99.99.1:3000`) run as rootless Podman containers
   bound to the alias; start them again with `podman start dvwa juiceshop` once the alias exists.
-- WARNING: **decided 2026-11-23 (option B): held and never executed — a documented research limitation**, no approval
+- WARNING: **decided 2026-11-23 (option B): held and never executed — a documented research limitation**; REVERSED for an optional,
+  default-off flow on 2026-11-30 (phase 4, supervisor guidance, VM 2 built the approval endpoint). The old text follows: no approval
   flow will be built now (README "Limitation: WARNING is never executed", `docs/architecture.md` §13). A future flow needs a
   backend change (Dio). Dio's `flag_classification.md` says WARNING "may run after confirmation" — mismatch, to be
   explained in the thesis.
@@ -477,3 +480,15 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   `--group=vm2` 49 passed. VM 2 now also holds `custom-form` 1.0.0 as an ARCHIVED version (never deletable because it was active). The real database was only migrated (`policy_admin_actions`); no real account was made admin
   (that choice stays with Dio: `php artisan shellseek:admin-grant <username>`). Thesis 4.12.
 
+- [x] Phase 4, VM 1 (2026-11-30, built from VM 2's `approval-api.md` and `signing_v3.py`; NOT yet run against the real VM 2): optional human approval of a
+  WARNING, `config/approval.php` (`WARNING_APPROVAL_ENABLED`, only the literal `true`, default false; `phpunit.xml` forces false). New: `ScopeEnforcerApprovalClient`
+  (`POST /api/v1/approve`, own token file `SCOPE_ENFORCER_APPROVAL_TOKEN_FILE` mode 600, fixed approver label `laravel-app`, the reason codes the user saw, NO retry, fail-closed,
+  only `ConfirmationService` may use it: ArchTest), `ApprovalGrant`/`ApprovalResult`/`ApprovalRefusal`, `EnabledWarningApproval` (provider binds it only when the config is exactly true),
+  `CanonicalString::buildV3`, `HmacSignatureVerifier::verifyApproval` (`ApprovalSignatureVerifier`), `ExecutionGate::authorizeApproved` (v3 only, kind, approval_of, approver, command,
+  lifetime, signature, single use shared with ALLOW; `authorize()` still refuses auth_version 3 by name; one `new AuthorizedCommand` in the gate). `ValidationResult::approvable` (WARNING
+  only), migration `2026_11_30_000001` (pending_actions: `approvable`, `approval_state`, `approval` hidden, `approved_at`; activity_logs: `approvable`, `approval_status`, `approved_by`,
+  `approved_at`, `approval_profile_id`, `approval_policy_sha256`, `approval_policy_changed`; needs `php artisan migrate` on VM 1). `POST /recon/pending/{id}/approve` (owner only, CSRF,
+  throttle); `allowed_actions` gains `approve`; Edit/Cancel discard the approval; an expired approval or window re-validates as a new pending action; `reasons_changed` shows the new
+  reasons. Vectors `docs/signing/vectors_v3.json` from VM 2's real module (`generate_vectors_v3.py`, DUMMY secret): all 24 verify cases agree through the real gate. Tests: `AuthV3Test`,
+  `WarningApprovalFlowTest` (suite 1047 passed, 42 skipped, switch off by default so every older test is unchanged). LLM e2e gained I1-I3 and an `Approvable` column (not run).
+  Install order (VM 2 runbook `deploy-approval.md`): VM 1 code with the switch off -> VM 2 code `APPROVAL_ENABLED=false` -> tokens -> VM 2 on -> VM 1 on. Open: a real run against VM 2.

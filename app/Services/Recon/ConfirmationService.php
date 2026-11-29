@@ -15,18 +15,25 @@ use App\Services\Execution\ToolVersionProbe;
 use App\Services\History\HistoryLogService;
 use App\Services\History\HistoryWriteException;
 use App\Services\History\Outcome;
+use App\Services\ScopeEnforcer\ApprovalRefusal;
+use App\Services\ScopeEnforcer\ScopeEnforcerApprovalClient;
+use App\Services\ScopeEnforcer\Decision;
 use App\Services\ScopeEnforcer\ValidationRequest;
+use App\Services\ScopeEnforcer\ValidationResult;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * The user's choice on a pending action: Execute, Edit or Cancel.
+ * The user's choice on a pending action: Approve (WARNING only, feature switch), Execute, Edit or Cancel.
  *
  * Laravel decides nothing about scope here. Execute needs a stored backend
  * ALLOW and still goes through the ExecutionGate (signature, expiry, binding,
  * single use) and the ExecutionService (kill switch). An action is claimed
  * atomically (pending -> other state) BEFORE anything else happens, so a
  * double click or a second tab can never run it twice.
+ *
+ * Approve asks the Scope Enforcer to approve a WARNING the user chose to continue; only VM 2 can issue the signed
+ * approval (auth_version 3) and the ExecutionGate verifies it like an ALLOW. DENY can never be approved.
  *
  * Ownership is checked by the controller.
  */
@@ -41,6 +48,8 @@ class ConfirmationService
         private readonly TargetCanonicalizer $targets,
         private readonly ToolAvailability $availability,
         private readonly ToolVersionProbe $versions,
+        private readonly WarningApprovalPolicy $approvalPolicy,
+        private readonly ScopeEnforcerApprovalClient $approvals,
     ) {}
 
     public function execute(PendingAction $pending): ActionResult
@@ -49,8 +58,12 @@ class ConfirmationService
             if (! $pending->isPending()) {
                 return ActionResult::error(409, 'not_pending', 'This action was already handled ('.$pending->status.'). Nothing was executed.', $pending);
             }
-            if (! $pending->isAllowCandidate()) {
-                return ActionResult::error(403, 'execution_not_permitted', 'Only an ALLOW decision can be executed. This action was not executed.', $pending);
+            // an ALLOW, or (switch on) a WARNING the Scope Enforcer approved after the user chose to continue
+            $approved = ! $pending->isAllowCandidate() && $this->approvalPolicy->isEnabled() && $pending->isApproved();
+            if (! $pending->isAllowCandidate() && ! $approved) {
+                return ActionResult::error(403, 'execution_not_permitted', $this->approvalPolicy->isEnabled()
+                    ? 'Only an ALLOW decision, or a WARNING approved by the Scope Enforcer, can be executed. This action was not executed.'
+                    : 'Only an ALLOW decision can be executed. This action was not executed.', $pending);
             }
             $log = $pending->activityLog;
             if ($log === null) {
@@ -72,7 +85,7 @@ class ConfirmationService
             // An authorization lives 60 s: after that it is never executed, the
             // command is validated again and the user must confirm again.
             if ($pending->isExpired()) {
-                return $this->reauthorize($pending, $log);
+                return $this->reauthorize($pending, $log, $approved ? 'approval' : 'authorization');
             }
 
             if (! $pending->claim(PendingStatus::Executed)) {
@@ -82,7 +95,9 @@ class ConfirmationService
             $this->history->recordConfirmation($log, 'confirmed');
 
             $request = $pending->toValidationRequest();
-            $gate = $this->gate->authorize($request, $pending->toValidationResult(), $request);
+            $gate = $approved
+                ? $this->gate->authorizeApproved($request, $pending->toValidationResult(), $pending->approvalGrant(), $request)
+                : $this->gate->authorize($request, $pending->toValidationResult(), $request);
             $this->history->recordGate($log, $gate);
             if (! $gate->isAuthorized()) {
                 $pending->markRefused();
@@ -114,6 +129,85 @@ class ConfirmationService
     }
 
     /**
+     * "Continue" on a WARNING: ask the Scope Enforcer for a human approval. The user is the owner of the action (checked by
+     * the controller); VM 2 evaluates the same command again under the policy active now and only then issues a signed,
+     * short-lived, single-use approval. Any failure leaves the WARNING held with no authorization (fail-closed).
+     * Nothing is executed here: after a grant the user still chooses Execute, Edit or Cancel.
+     */
+    public function approve(PendingAction $pending): ActionResult
+    {
+        try {
+            if (! $this->approvalPolicy->isEnabled()) {
+                return ActionResult::error(403, 'approval_disabled', 'Human approval of WARNING decisions is switched off. Nothing was executed.', $pending);
+            }
+            if (! $pending->isPending()) {
+                return ActionResult::error(409, 'not_pending', 'This action was already handled ('.$pending->status.'). Nothing was executed.', $pending);
+            }
+            // DENY, ALLOW and fail-closed results never reach the Scope Enforcer's approval route from here
+            if ($pending->origin !== ValidationResult::ORIGIN_BACKEND || $pending->decision !== Decision::Warning->value) {
+                return ActionResult::error(403, 'approval_not_permitted', 'Only a WARNING decision can be approved. Nothing was executed.', $pending);
+            }
+            if ($pending->approval_state !== null) {
+                return ActionResult::error(409, 'already_approved', 'An approval was already requested for this action. Nothing was executed.', $pending);
+            }
+            if ($pending->approvable !== true) {
+                return ActionResult::error(403, 'not_approvable', ApprovalRefusal::NotApprovable->message().' Nothing was executed.', $pending);
+            }
+            $log = $pending->activityLog;
+            if ($log === null) {
+                return ActionResult::error(409, 'history_missing', 'The history record of this action no longer exists. For safety nothing was done.', $pending);
+            }
+            if (! $pending->beginApprovalRequest()) {
+                return ActionResult::error(409, 'approval_in_progress', 'An approval for this action is already being requested.', $pending->refresh());
+            }
+
+            try {
+                $this->history->recordApproval($log, 'requested');
+            } catch (HistoryWriteException $e) {
+                $pending->endApprovalRequest(true);
+                throw $e;
+            }
+
+            $codes = [];
+            foreach ($pending->reason_details ?? [] as $detail) {
+                if (is_string($detail['code'] ?? null)) {
+                    $codes[] = $detail['code'];
+                }
+            }
+            $result = $this->approvals->approve($pending->toValidationRequest(), $codes);
+
+            if ($result->isGranted()) {
+                $pending->storeApproval($result->grant);
+                $this->history->recordApproval($log, 'granted', $result->grant);
+
+                return new ActionResult(
+                    200, 'approved',
+                    'Approved by the Scope Enforcer'.($result->grant->policyChanged ? ' (the active policy changed since the WARNING; it was evaluated with the one active now)' : '')
+                    .'. Nothing has been executed yet; choose Execute, Edit or Cancel.',
+                    'ok', $pending, $log->refresh(),
+                );
+            }
+
+            $refusal = $result->refusal;
+            $this->history->recordApproval($log, $refusal->value);
+
+            if ($refusal === ApprovalRefusal::Expired) {
+                $pending->endApprovalRequest(false);
+
+                return $this->reauthorize($pending, $log, 'approval window');
+            }
+            if ($refusal === ApprovalRefusal::ReasonsChanged && $result->reasonDetails !== null) {
+                $pending->forceFill(['reason_details' => $result->reasonDetails]);
+            }
+            $pending->endApprovalRequest(! $refusal->isFinalForThisAction());
+
+            return new ActionResult($refusal->httpStatus(), $refusal->value, $refusal->message(), $refusal === ApprovalRefusal::ReasonsChanged ? 'warn' : 'deny', $pending, $log->refresh());
+        } catch (Throwable $e) {
+            return $this->failure($e, $pending);
+        }
+    }
+
+    /**
      * Change target and/or parameters. tool and action cannot be edited (that
      * would be a new request). The result is ALWAYS validated again, under a
      * new request_id, so an old signature can never cover the new command.
@@ -133,6 +227,7 @@ class ConfirmationService
             if (! $pending->claim(PendingStatus::Superseded)) {
                 return ActionResult::error(409, 'not_pending', 'This action was already handled. It cannot be edited.', $pending->refresh());
             }
+            $pending->discardApproval();
             $this->history->recordConfirmation($log, 'superseded', Outcome::Superseded);
 
             $request = new ValidationRequest(
@@ -161,6 +256,7 @@ class ConfirmationService
             if (! $pending->claim(PendingStatus::Cancelled)) {
                 return ActionResult::error(409, 'not_pending', 'This action was already handled.', $pending->refresh());
             }
+            $pending->discardApproval();
             $this->history->recordConfirmation($log, 'cancelled', Outcome::Cancelled);
 
             return new ActionResult(200, 'cancelled', 'Cancelled. Nothing was executed.', 'neutral', $pending, $log->refresh());
@@ -169,8 +265,8 @@ class ConfirmationService
         }
     }
 
-    /** Expired authorization: not executed; identical command validated again as a new pending action. */
-    private function reauthorize(PendingAction $pending, ActivityLog $log): ActionResult
+    /** Expired authorization or approval: not executed; identical command validated again as a new pending action. */
+    private function reauthorize(PendingAction $pending, ActivityLog $log, string $what = 'authorization'): ActionResult
     {
         if (! $pending->claim(PendingStatus::Expired)) {
             return ActionResult::error(409, 'not_pending', 'This action was already handled. Nothing was executed.', $pending->refresh());
@@ -186,7 +282,7 @@ class ConfirmationService
 
         return new ActionResult(
             200, 'reauthorization_required',
-            'The authorization expired, so nothing was executed. The command was validated again ('.$new->decision.'); confirm again to continue.',
+            'The '.$what.' expired, so nothing was executed. The command was validated again ('.$new->decision.'); '.($new->decision === 'WARNING' ? 'choose again to continue.' : 'confirm again to continue.'),
             'warn', $new, $newLog->refresh(), $pending,
         );
     }

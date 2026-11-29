@@ -46,7 +46,8 @@ user always chooses **Execute / Edit / Cancel** first.
 | `checks` | `[{code, field, message}]` checks that passed, empty if not sent |
 | `reason_notice` | Text to show when `reasons`, `reason_details` and `checks` are all empty, else `null` |
 | `expires_at`, `expires_at_unix` | When the authorization stops being valid (ALLOW only, 60 s lifetime), else `null` |
-| `allowed_actions` | Subset of `execute`, `edit`, `cancel`; empty once the action is no longer `pending`; no `execute` when the tool's binary is not installed |
+| `allowed_actions` | Subset of `approve`, `execute`, `edit`, `cancel`; empty once the action is no longer `pending`; no `execute` when the tool's binary is not installed; `approve` only for an approvable WARNING when `WARNING_APPROVAL_ENABLED=true` (never for DENY or fail-closed) |
+| `approval` | `null` unless the switch is on and the decision is WARNING; then `{enabled, approvable, approved, approved_by, approved_at, policy_changed, profile_id}`. The signed approval is never sent |
 | `tool_not_installed` | `null`, or `{tool, message, package, install_suggestion}` for a pending ALLOW/WARNING whose catalogued binary is missing; `install_suggestion` is plain text (`sudo apt install <package>`) for the user to run themselves, never a button |
 | `policy_version` | Backend policy version, `null` on fail-closed |
 | `execution_enabled` | `false` when the kill switch is off: Execute then validates and verifies but starts nothing |
@@ -274,3 +275,35 @@ escaped with `{{ }}`.
 The sub-navigation is `scope-enforcer/_nav.blade.php` (`$active` = `status|tools|decisions|profiles`). Shared files touched by this
 tab: `routes/web.php` and the `$nav` array in `layouts/app.blade.php`. The policy version is "the last version seen on a validation
 result", never an official statement of the active policy. The Profiles list is readable by everyone; its forms and write routes exist only for an admin (a normal account gets 403 and nothing is sent to the Scope Enforcer), and no page shows a token or a token path. Flash messages use the existing `recon` session key.
+
+## Approving a WARNING ("Continue", phase 4, only when `WARNING_APPROVAL_ENABLED=true`)
+
+`POST /recon/pending/{pending_id}/approve` (CSRF token, owner only; others 404; no body). It answers with the usual payload.
+Nothing is executed by it: after an approval the user still chooses `execute`, `edit` or `cancel`. Without the switch it answers
+403 `approval_disabled`; for DENY, ALLOW and fail-closed 403 `approval_not_permitted`; for a WARNING that is not approvable 403 `not_approvable`.
+
+WARNING that may be approved (`allowed_actions` has `approve`):
+
+```json
+{"status": "warning_held", "decision": "WARNING", "pending_status": "pending", "allowed_actions": ["approve", "edit", "cancel"],
+ "approval": {"enabled": true, "approvable": true, "approved": false, "approved_by": null, "approved_at": null, "policy_changed": null, "profile_id": null}, "...": "..."}
+```
+
+After the Scope Enforcer approved (HTTP 200; `expires_at_unix` is now the approval's 60 s lifetime):
+
+```json
+{"status": "approved", "message": "Approved by the Scope Enforcer. Nothing has been executed yet; choose Execute, Edit or Cancel.",
+ "decision": "WARNING", "allowed_actions": ["execute", "edit", "cancel"],
+ "approval": {"enabled": true, "approvable": true, "approved": true, "approved_by": "laravel-app", "approved_at": "2026-11-30T10:00:00+07:00", "policy_changed": false, "profile_id": "standard-2"}, "...": "..."}
+```
+
+Refusals (the action stays `pending`, `reason_details` etc. in the payload are current):
+
+| HTTP | `status` | Meaning | `allowed_actions` after |
+|---|---|---|---|
+| 409 | `reasons_changed` | The reasons changed; `reason_details` now holds the new ones, show them and let the user choose again | `approve`, `edit`, `cancel` |
+| 403 | `now_denied`, `not_approvable` | VM 2 now denies it / does not allow approval | `edit`, `cancel` |
+| 409 | `already_approved`, `approver_mismatch`, `command_mismatch`, `not_warning`; 404 `not_found` | Cannot be approved from here | `edit`, `cancel` |
+| 503 | `approval_unavailable` | VM 2 unreachable, timeout, error or unusable answer: still a held WARNING, no authorization | `approve`, `edit`, `cancel` |
+| 200 | `reauthorization_required` | The approval window (or, at Execute, the approval's 60 s) expired; nothing was executed; the identical command was validated again as a NEW pending action (`pending_id` is the new one, `previous_pending_id` the old) | per the new decision |
+| 409 | `approval_in_progress`, `not_pending` | Double click or already handled | unchanged |

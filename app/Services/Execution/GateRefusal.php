@@ -18,6 +18,9 @@ enum GateRefusal: string
     case SignatureUnavailable = 'signature_unavailable';
     case SignatureInvalid = 'signature_invalid';
     case Replayed = 'replayed';
+    case NotApprovedWarning = 'not_approved_warning';
+    case MissingApproval = 'missing_approval';
+    case ApprovalMismatch = 'approval_mismatch';
     case Unexpected = 'unexpected_error';
 
     public function message(): string
@@ -37,6 +40,9 @@ enum GateRefusal: string
             self::SignatureUnavailable => 'The authorization signature cannot be verified (signing verification not configured).',
             self::SignatureInvalid => 'The authorization signature is invalid.',
             self::Replayed => 'This authorization was already used; the command must be validated again.',
+            self::NotApprovedWarning => 'This is not a WARNING decision from the Scope Enforcer, so there is nothing to approve.',
+            self::MissingApproval => 'The WARNING carries no signed approval from the Scope Enforcer.',
+            self::ApprovalMismatch => 'The approval does not belong to this request, kind or approver.',
             self::Unexpected => 'Unexpected error while checking the authorization.',
         }.' Not executed.';
     }

@@ -26,6 +26,10 @@ final class CanonicalString
 
     public const VERSION_V2 = 'v2';
 
+    public const VERSION_V3 = 'v3';
+
+    public const KIND_APPROVAL = 'approval';
+
     /** Python json ESCAPE_DCT short escapes. */
     private const SHORT_ESCAPES = [
         0x22 => '\\"',
@@ -86,6 +90,46 @@ final class CanonicalString
         $parts = [
             self::VERSION_V2,
             $requestId,
+            $tool,
+            $action,
+            $target,
+            self::jsonList($parameters),
+            $policyVersion,
+            $profileId,
+            $policySha256,
+            (string) $issuedAt,
+            (string) $expiresAt,
+        ];
+
+        return implode('|', array_map(self::field(...), $parts));
+    }
+
+    /**
+     * v3 (auth_version 3, human approval of a WARNING): kind, approval_of (the WARNING request_id) and approved_by are
+     * signed with the command, profile and policy hash. From canonical_string_v3() in docs/signing/signing_v3.py,
+     * proven against docs/signing/vectors_v3.json.
+     *
+     * @param  list<string>  $parameters
+     */
+    public static function buildV3(
+        string $kind,
+        string $approvalOf,
+        string $approvedBy,
+        string $tool,
+        string $action,
+        string $target,
+        array $parameters,
+        string $policyVersion,
+        string $profileId,
+        string $policySha256,
+        int $issuedAt,
+        int $expiresAt,
+    ): string {
+        $parts = [
+            self::VERSION_V3,
+            $kind,
+            $approvalOf,
+            $approvedBy,
             $tool,
             $action,
             $target,

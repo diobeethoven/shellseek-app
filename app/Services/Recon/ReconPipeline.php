@@ -76,7 +76,9 @@ final class ReconPipeline
                 ],
                 $pending->decision === Decision::Warning->value => [
                     ReconStatus::WarningHeld,
-                    'WARNING: execution is held. Human approval is not available in this version; the command was not executed.',
+                    $this->warningApproval->isEnabled() && $pending->isApprovalCandidate()
+                        ? 'WARNING: execution is held and nothing was executed. Read the reasons, then choose Continue (ask the Scope Enforcer for approval), Edit or Cancel.'
+                        : 'WARNING: execution is held. Human approval is not available for this command; the command was not executed.',
                 ],
                 $pending->isAllowCandidate() => [
                     ReconStatus::AwaitingConfirmation,

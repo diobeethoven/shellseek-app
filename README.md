@@ -31,7 +31,9 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 >   action and the user always chooses **Execute / Edit / Cancel** (ALLOW), or **Edit / Cancel** (WARNING, DENY, fail-closed).
 >   Execute still goes through the ExecutionGate and the kill switch; an authorization older than 60 s is never executed but
 >   validated again and must be confirmed again. See [docs/frontend-contract.md](docs/frontend-contract.md).
-> - **WARNING is always held** and never executed.
+> - **WARNING is always held** and, by default, never executed. Since phase 4 an optional human-approval flow exists, switched
+>   off by default (`WARNING_APPROVAL_ENABLED`): even then a WARNING is held until a human chose Continue and the Scope
+>   Enforcer itself approved it. See "Limitation: WARNING is never executed" below.
 > - Stage 10A (real VM 2, no execution) passed under policy 1.0, 1.0.1 and 2.0.x (29/29 scenarios as expected under
 >   2.0.x, [stage-10a-v2-results.md](docs/integration/stage-10a-v2-results.md); 49 passed under 2.1.0 with the local-target
 >   signature verified, [stage-10a-results-20261129-173126.md](docs/integration/stage-10a-results-20261129-173126.md)). Stage 10B (real execution, replay,
@@ -266,11 +268,26 @@ research note "WARNING may run after confirmation" is deliberately not implement
 a backend change on VM 2 (an approval endpoint or signed authorization for approved WARNINGs); without admin roles the
 approver would also be the requester. The extension point is `WarningApprovalPolicy` (bound to `DisabledWarningApproval`).
 
+**Phase 4 (optional, off by default): human approval of a WARNING.** The 2026-11-23 decision is reversed for the case where
+the Scope Enforcer itself offers an approval (guidance of the supervisor): with `WARNING_APPROVAL_ENABLED=true` (the literal
+value `true`; default `false`) a WARNING that VM 2 reports as `approvable` shows **Continue / Edit / Cancel**. Continue makes
+the app call `POST /api/v1/approve` on VM 2 with a separate approval token (a mode 600 file,
+`SCOPE_ENFORCER_APPROVAL_TOKEN_FILE`, never `.env`), the command exactly as stored, a fixed approver label (`laravel-app`, no
+account name or id) and the reason codes the user saw. VM 2 re-evaluates the same command under the policy active now and only
+then issues a signed, 60-second, single-use approval (`auth_version: 3`, `kind: approval`, bound to the command, the request, the
+approver, the profile and the policy hash). Laravel never approves anything: DENY can never be approved, an unreachable or
+inconsistent VM 2 leaves the WARNING held, `reasons_changed` shows the new reasons and asks again, and an expired approval is
+validated again as a new pending action. After an approval the user still chooses **Execute / Edit / Cancel**; Execute goes
+through the same ExecutionGate (`authorizeApproved`: version 3 only, kind, request, approver, command, lifetime, signature, single
+use) and the kill switch. An approval can never pass as an ALLOW and an ALLOW never as an approval. With the switch off the
+behaviour is exactly the one described above and nothing calls the approval route. Install order and rollback: VM 1 first
+(switch off), then VM 2 (`APPROVAL_ENABLED=false`), tokens, `APPROVAL_ENABLED=true` on VM 2, and last the VM 1 switch.
+
 ## Pending (outside this repository)
 
 - Stage 10B is done for nmap on an isolated loopback lab alias, including two intentionally vulnerable web apps as
   targets (DVWA on `10.99.99.1:8081`, OWASP Juice Shop on `10.99.99.1:3000`, rootless Podman containers bound to the lab
   alias only; recon only, no exploitation). The LLM end-to-end test and a manual UI run are done too. Open: a whois
   scenario (needs an approved domain in the policy).
-- Human approval of WARNING is a documented research limitation (see "Limitation: WARNING is never executed"); a future
-  version needs a backend mechanism (the extension point `WarningApprovalPolicy` exists, disabled).
+- Human approval of WARNING exists since phase 4 but is OFF by default and has not been run against the real VM 2 (see
+  "Limitation: WARNING is never executed"); by default WARNING is held and never executed.

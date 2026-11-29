@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Execution\ApprovalSignatureVerifier;
 use App\Services\Execution\HmacSignatureVerifier;
 use App\Services\Execution\ProcessRunner;
 use App\Services\Execution\ProcessToolVersionProbe;
@@ -9,6 +10,7 @@ use App\Services\Execution\SignatureVerifier;
 use App\Services\Execution\SymfonyProcessRunner;
 use App\Services\Execution\ToolVersionProbe;
 use App\Services\Recon\DisabledWarningApproval;
+use App\Services\Recon\EnabledWarningApproval;
 use App\Services\Recon\WarningApprovalPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -26,9 +28,13 @@ class AppServiceProvider extends ServiceProvider
         // Without a readable signing secret file it reports Unavailable, so
         // nothing can execute (fail-closed).
         $this->app->singleton(SignatureVerifier::class, HmacSignatureVerifier::class);
+        $this->app->singleton(ApprovalSignatureVerifier::class, HmacSignatureVerifier::class);
 
-        // WARNING is held; human approval needs a backend change (disabled).
-        $this->app->singleton(WarningApprovalPolicy::class, DisabledWarningApproval::class);
+        // WARNING is held. Human approval (phase 4) exists only when WARNING_APPROVAL_ENABLED=true; it is read on the
+        // first resolution, so the switch can only be on if the configuration says exactly `true`.
+        $this->app->singleton(WarningApprovalPolicy::class, fn () => config('approval.enabled') === true
+            ? new EnabledWarningApproval
+            : new DisabledWarningApproval);
 
         // The only class allowed to start a process (argv array, no shell).
         $this->app->singleton(ProcessRunner::class, SymfonyProcessRunner::class);

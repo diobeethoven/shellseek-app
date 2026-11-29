@@ -300,6 +300,7 @@ final class ScopeEnforcerClient
             self::displayEntries($data['checks'] ?? null, ['code', 'field', 'message']),
             $profileId,
             $policySha256,
+            $decision === Decision::Warning && is_bool($data['approvable'] ?? null) ? $data['approvable'] : null,
         );
     }
 
@@ -326,7 +327,7 @@ final class ScopeEnforcerClient
      * @param  list<string>  $keys
      * @return list<array<string, string>>|null
      */
-    private static function displayEntries(mixed $raw, array $keys): ?array
+    public static function displayEntries(mixed $raw, array $keys): ?array
     {
         if (! is_array($raw) || ! array_is_list($raw)) {
             return null;

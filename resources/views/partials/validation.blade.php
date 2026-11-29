@@ -54,6 +54,9 @@
             @endif
             @if ($log->decision === 'WARNING')
                 <p class="note tone-warn">Execution is held. Human approval for WARNING is {{ $warningApprovalEnabled ? 'enabled' : 'not available in this version' }}.</p>
+                @if ($log->approval_status)
+                    <p class="note">Approval: {{ $log->approval_status }}@if ($log->approved_at) by {{ $log->approved_by }} at {{ $log->approved_at->format('H:i:s') }}@endif @if ($log->approval_profile_id) · profile {{ $log->approval_profile_id }}@endif</p>
+                @endif
             @endif
         @else
             <p class="muted">Not sent to the Scope Enforcer.</p>

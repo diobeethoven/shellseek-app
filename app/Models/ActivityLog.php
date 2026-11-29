@@ -34,6 +34,9 @@ class ActivityLog extends Model
             'authorization_expires_at' => 'integer',
             'archived_at' => 'datetime',
             'confirmed_at' => 'datetime',
+            'approvable' => 'boolean',
+            'approved_at' => 'datetime',
+            'approval_policy_changed' => 'boolean',
         ];
     }
 

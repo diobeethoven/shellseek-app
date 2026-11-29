@@ -18,7 +18,8 @@
              @if ($open && $remaining !== null) data-remaining="{{ $remaining }}" data-window="60" @endif>
         <header class="confirm-head">
             <span class="confirm-title">
-                @if ($open && $pending->decision === 'ALLOW') Confirm before running
+                @if ($open && in_array('approve', $allowed, true)) Review required: continue?
+                @elseif ($open && ($pending->decision === 'ALLOW' || in_array('execute', $allowed, true))) Confirm before running
                 @elseif ($open) Not runnable as it stands
                 @else Closed @endif
             </span>
@@ -56,7 +57,17 @@
                 <noscript><p class="muted confirm-note">Approval valid until {{ date('H:i:s', $pending->expires_at) }}; after that the command is validated again and must be confirmed again.</p></noscript>
             @endif
 
+            @if ($pending->decision === 'WARNING' && $pending->isApproved())
+                <p class="confirm-note" role="status" data-approved>Approved by the Scope Enforcer. Choose Execute, Edit or Cancel.</p>
+            @endif
+
             <div class="confirm-actions">
+                @if (in_array('approve', $allowed, true))
+                    <form method="POST" action="{{ route('pending.approve', $pending) }}" data-confirm-form>
+                        @csrf
+                        <button class="btn" type="submit" data-approve>Continue</button>
+                    </form>
+                @endif
                 @if (in_array('execute', $allowed, true))
                     <form method="POST" action="{{ route('pending.execute', $pending) }}" data-confirm-form>
                         @csrf

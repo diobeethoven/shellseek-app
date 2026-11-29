@@ -3,12 +3,12 @@
 namespace App\Services\Recon;
 
 /**
- * Extension point for a future human-approval flow for WARNING decisions.
+ * Switch for the human-approval flow of WARNING decisions (phase 4).
  *
- * A WARNING can only ever be executed with a valid signed authorization
- * from the Scope Enforcer, which the backend does not issue today. Any
- * future implementation must obtain such an authorization from the backend
- * and still pass the ExecutionGate; it must never execute on its own.
+ * A WARNING can only ever be executed with a valid signed approval from the
+ * Scope Enforcer (auth_version 3, kind "approval"), which it issues only after
+ * a human chose to continue. It must still pass the ExecutionGate; this
+ * switch never executes anything on its own. Off by default.
  */
 interface WarningApprovalPolicy
 {
