@@ -471,3 +471,9 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   accepted by check-only (`ok`, no ceiling violation, 6 changes), a loosening attempt was refused by the form, standard-1 vs standard-2 gave 12 meaningful changes, and the batch dry run showed `-p 1-500`
   as WARNING on standard-1 and ALLOW on standard-2. NOT done: phase 4 (WARNING approval; needs a backend endpoint and reverses the 2026-11-23 decision), editing rules other than numbers and tool switches.
 
+- [x] Real admin cycle through the UI against the real VM 2 (2026-11-29, temporary admin on a COPY of the database, real admin token): check-only (4 changes, nothing stored) -> upload `custom-form` 1.0.0 INACTIVE (within the
+  ceiling) -> dry run `-p 1-80` WARNING -> compare + batch dry run -> activate (reason, confirmation page) -> with `custom-form` active `-p 80` ALLOW carried `auth_version: 2` bound to `custom-form` and its hash and the gate
+  authorized it (dry ALLOW), `-p 1-80` WARNING, `-p 1-500` DENY, `netstat` (switched off) DENY -> rollback to standard-2 (VM 2 audited it as `rollback`) -> archive `custom-form`. Final state: standard-2 2.1.0 active, runtime ok,
+  `--group=vm2` 49 passed. VM 2 now also holds `custom-form` 1.0.0 as an ARCHIVED version (never deletable because it was active). The real database was only migrated (`policy_admin_actions`); no real account was made admin
+  (that choice stays with Dio: `php artisan shellseek:admin-grant <username>`). Thesis 4.12.
+

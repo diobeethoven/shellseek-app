@@ -123,9 +123,9 @@ peran pengguna, penyetuju sama dengan peminta.
 6. Lakukan eksekusi nyata tool baru pada lab (LLM end-to-end pada kebijakan 2.1.0 sudah dijalankan, 4.10).
 7. Samakan panduan LLM di katalog dengan kebijakan untuk opsi yang digabung (`ss -tuln`), dan masukkan `tracepath` ke
    kebijakan bila tool itu dipasang dan dibutuhkan.
-8. **Uji nyata pengelolaan profil.** Unggah, aktivasi, arsip dan rollback sudah dibangun dan diuji (3.6.8, 4.8), tetapi dari aplikasi
-   ke VM 2 sungguhan baru aksi yang tidak mengubah apa pun yang dicoba. Lakukan siklus penuh dari antarmuka (unggah, dry-run,
-   aktivasi, rollback) dan evaluasi dampaknya pada keputusan, serta rancang peran admin yang lebih rinci.
+8. **Perluas uji pengelolaan profil.** Siklus penuh dari antarmuka ke VM 2 sungguhan sudah berhasil sekali (4.12). Ulangi dengan beberapa
+   admin dan profil, ukur dampak profil pada keputusan untuk himpunan instruksi yang lebih besar, dan rancang peran admin yang lebih
+   rinci (misalnya persetujuan ganda untuk aktivasi).
 9. **Alur persetujuan WARNING** dengan otorisasi sekali pakai dari backend yang dievaluasi ulang saat disetujui (butuh perubahan VM 2;
    lihat 5.3.1).
 10. **Perluas editor form** (kini hanya memperketat angka dan mematikan tool) ke aturan lain dengan jaminan yang sama, dan lakukan

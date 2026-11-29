@@ -330,9 +330,8 @@ tentang peran). Yang dibuktikan, dengan *Http::fake* dan
   memanggil `/api/v1/validate`. Satu bug ditemukan oleh tes ini dan diperbaiki: variabel `$errors` yang dikirim ke view bentrok dengan
   `$errors` bawaan Laravel sehingga halaman editor memberi 500.
 
-Belum dilakukan: eksekusi nyata tool baru pada lab (hanya divalidasi, 4.3.1), serta unggah dan aktivasi **nyata** dari aplikasi ke VM 2
-(yang dicoba pada VM 2 sungguhan hanyalah aksi yang tidak mengubah apa pun: membaca, *check only* dengan berkas 821 KB, dan
-dry-run; keduanya lolos). Pada editor form, berkas yang diturunkan dari dokumen `standard-2` asli (41 aturan angka, 23 tool aktif;
+Belum dilakukan: eksekusi nyata tool baru pada lab (hanya divalidasi, 4.3.1). Siklus admin penuh dari antarmuka ke VM 2 sungguhan sudah
+dilakukan (4.12). Sebelumnya yang dicoba hanyalah aksi yang tidak mengubah apa pun (membaca, *check only* dengan berkas 821 KB, dan dry-run). Pada editor form, berkas yang diturunkan dari dokumen `standard-2` asli (41 aturan angka, 23 tool aktif;
 batas `-p` 50 dan 100, `--min-rate` 50 dan 500, tanpa `netstat` dan `route`) diterima VM 2 pada *check only* (`ok`, tanpa pelanggaran
 *ceiling*, enam perubahan yang tepat) dan upaya menaikkan batas `-p` ditolak oleh form; perbandingan `standard-1` dengan `standard-2` memberi
 12 perubahan bermakna dan dry-run massal menunjukkan `nmap -sV -p 1-500` WARNING di `standard-1` dan ALLOW di `standard-2`. Hasil LLM end-to-end untuk instruksi baru ada di 4.10.
@@ -421,4 +420,27 @@ Perbaikannya adalah verifier v2 (3.6.2), dibangun dari `signing_v2.py` yang disa
 modul itu (4.8). Setelah itu skenario *dry ALLOW* dan *dry ALLOW lokal* kembali `authorized (NOT executed)` memakai tanda tangan v2
 asli dan *secret* asli (laporan `docs/integration/stage-10a-results-20261129-213409.md`: 49 lulus). Pelajaran untuk rancangan: perubahan format otorisasi harus dirilis dua tahap (penerima menerima keduanya
 lebih dulu, baru penerbit mengeluarkan format baru) dan konfirmasi "penerima siap" harus berupa hasil uji, bukan pernyataan.
+
+## 4.12 Siklus Admin Penuh dari Antarmuka ke VM 2 Sungguhan
+
+Pada 2026-11-29 siklus pengelolaan profil dijalankan dari antarmuka aplikasi (peramban tanpa kepala) terhadap Scope Enforcer di VM 2
+sungguhan, memakai akun admin sementara pada salinan basis data (akun asli tidak diubah) dan token admin asli. Urutan dan hasilnya:
+
+| Langkah | Hasil teramati |
+|---|---|
+| *Check only* dari editor form (salinan `standard-2`: `-p` 50 dan 100, tanpa `netstat` dan `route`) | Lolos; empat perubahan terhadap versi aktif; tidak ada yang tersimpan |
+| Unggah | Tersimpan sebagai `custom-form` 1.0.0 **tidak aktif**, dalam *ceiling*; `standard-2` tetap aktif |
+| Dry-run `-p 1-80` pada `custom-form` | WARNING (80 melebihi batas otomatis 50) |
+| Perbandingan dan dry-run massal | Empat perintah dievaluasi pada dua versi; selisih ditandai |
+| Aktivasi (halaman konfirmasi, alasan wajib) | `custom-form` aktif; layanan memuatnya (`runtime ok`) |
+| Validasi nyata saat `custom-form` aktif | `-p 80` ALLOW dengan otorisasi **v2 terikat ke `custom-form` dan hash barunya**, diterima gerbang (*dry ALLOW*: `authorized (NOT executed)`); `-p 1-80` WARNING; `-p 1-500` DENY; `netstat` (dimatikan) DENY |
+| Rollback ke `standard-2` 2.1.0 | Dicatat VM 2 sebagai `rollback`; `standard-2` aktif lagi, `runtime ok` |
+| Arsip `custom-form` | Berstatus `archived`; jejak audit tetap ada |
+
+Setelah siklus, grup `vm2` penuh kembali **49 lulus** dan dua skenario *dry ALLOW* kembali `authorized (NOT executed)` pada `standard-2`. Jejak audit
+VM 2 mencatat urutan `upload`, `dry_run`, `activate`, `rollback`, dan `archive` dengan aktor `laravel-admin`, sedangkan tabel lokal
+`policy_admin_actions` mencatat aksi yang sama dengan akun admin yang melakukannya. Temuan penting bagi rancangan: karena tanda tangan v2 mengikat
+`profile_id` dan hash kebijakan, otorisasi yang diterbitkan di bawah satu profil tidak dapat dipakai di bawah profil lain, dan perubahan profil tidak
+memerlukan perubahan kode di VM 1. Keterbatasan: satu siklus, satu admin, dan jendela waktu singkat saat `custom-form` aktif (semua validasi
+saat itu memakainya).
 
