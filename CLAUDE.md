@@ -491,4 +491,19 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   throttle); `allowed_actions` gains `approve`; Edit/Cancel discard the approval; an expired approval or window re-validates as a new pending action; `reasons_changed` shows the new
   reasons. Vectors `docs/signing/vectors_v3.json` from VM 2's real module (`generate_vectors_v3.py`, DUMMY secret): all 24 verify cases agree through the real gate. Tests: `AuthV3Test`,
   `WarningApprovalFlowTest` (suite 1047 passed, 42 skipped, switch off by default so every older test is unchanged). LLM e2e gained I1-I3 and an `Approvable` column (not run).
-  Install order (VM 2 runbook `deploy-approval.md`): VM 1 code with the switch off -> VM 2 code `APPROVAL_ENABLED=false` -> tokens -> VM 2 on -> VM 1 on. Open: a real run against VM 2.
+  Install order (VM 2 runbook `deploy-approval.md`): VM 1 code with the switch off -> VM 2 code `APPROVAL_ENABLED=false` -> tokens -> VM 2 on -> VM 1 on. The real run against VM 2 is recorded in the next entry.
+
+- [x] Phase 4 active and tested against the real VM 2 (2026-11-30, run by Dio, results confirmed by Dio): VM 2 approval switched on, approval token fingerprints equal on both sides
+  (8-char SHA-256 comparison, never the token). Opt-in `SHELLSEEK_VM2_APPROVAL=1 ./vendor/bin/pest --group=vm2-approval` (`tests/Feature/Integration/Vm2ApprovalTest.php`, writes to the VM 2 audit log
+  as `IT4APP-` ids, nothing executed): 5/5 (approval v3 granted and gate-authorized, replay `replayed`, second approve `already_approved`, changed command `command_mismatch`, DENY and ALLOW not approvable).
+  Through the UI with `WARNING_APPROVAL_ENABLED=true`: WARNING -> Continue -> approved (`granted`, `laravel-app`) -> kill switch off = `execution_disabled`; DENY has no approval; ALLOW unchanged; three real executions of
+  `nmap -p 1-2000 10.99.99.1` (exit 0, distinct `request_id`, none replayed). The first two ran while the lab alias was down ("Host seems down"); the third saw the host (ports 22 and 902; lab ports 8081/3000 lie outside
+  1-2000). Not tested: a second Execute click in the UI, a real approval expiry (both only by automated tests and the gate). Reports: `docs/integration/phase4-approval-results-20261130-082217.md`,
+  `docs/integration/phase4-ui-results-20261130.md`. Thesis 4.13, 5.3.1. The switch is default off; `EXECUTION_ENABLED` must go back to `false` after approved runs.
+
+- [x] Phase 6, system part (2026-11-30, dry run only, nothing executed, no profile activated): `tests/Feature/Integration/ProfileEvaluationTest.php` (group `profile-eval`, opt-in `SHELLSEEK_PROFILE_EVAL=1`; optional `_VERSIONS`, `_RUNS`,
+  `SHELLSEEK_LLM_E2E_TEMPERATURE`) runs the real LLM per instruction and dry-runs the same command on every stored version via `ScopeEnforcerAdminClient::evaluate`. Instruction set with a `label_source` column
+  (all `author`, NOT independent) in `tests/Feature/Integration/EvaluationInstructions.php` (42 instructions). Results: temperature 0 (`docs/integration/profile-eval-results-20261130-103730.md`) standard-2 41/42, standard-1 and custom-form 39/42;
+  temperature 0.8 x3 (`...-110907.md`) standard-2 123/126, standard-1 and custom-form 117/126 (differences come from stricter port limits A3/I1 and LLM changes G3/E6). Thesis 4.14, 5.3 items 12-13. Still needs the independent labels from Dio.
+- [x] `local` target vectors (2026-11-30): `docs/signing/local_target_vectors.json` (from VM 2, DUMMY secret) verified by `tests/Feature/Execution/LocalTargetVectorsTest.php` (23 passed: v1 and v2 canonical + HMAC equal for the 11 ALLOW cases, gate authorizes both).
+  Finding: `TargetCanonicalizer` lowercases `LOCAL`/`Local` to `local`, so VM 2's two DENY cases for those never reach VM 2 (reported to Dio, not changed). `docs/vm1-local-target.md` from VM 2 is not on VM 1.

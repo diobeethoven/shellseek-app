@@ -353,6 +353,10 @@ batas `-p` 50 dan 100, `--min-rate` 50 dan 500, tanpa `netstat` dan `route`) dit
   dieksekusi nyata (4.8); LLM end-to-end pada 39 instruksi dan tiga run memberi 113 dari 117 keputusan sesuai harapan tanpa
   satu pun eksekusi (4.10).
 
+- Sejak 30 Nov 2026 tersedia persetujuan manusia atas WARNING yang opsional dan mati secara bawaan. Pada VM 2 nyata persetujuan v3
+  diterbitkan hanya untuk WARNING, dipakai satu kali dan terikat pada perintah; DENY dan ALLOW tidak dapat disetujui, dan tiga eksekusi
+  nyata atas WARNING yang disetujui berhasil tanpa pemakaian ulang (4.13).
+
 Variasi perilaku diuji pada suhu yang lebih tinggi (4.5.1). Mengulang instruksi yang sama pada `temperature = 0` tidak
 menambah informasi; yang masih belum diuji adalah model lain dan ragam instruksi yang lebih luas.
 
@@ -444,3 +448,50 @@ VM 2 mencatat urutan `upload`, `dry_run`, `activate`, `rollback`, dan `archive` 
 memerlukan perubahan kode di VM 1. Keterbatasan: satu siklus, satu admin, dan jendela waktu singkat saat `custom-form` aktif (semua validasi
 saat itu memakainya).
 
+## 4.13 Persetujuan Manusia atas WARNING terhadap VM 2 Sungguhan (Fase 4)
+
+Pada 2026-11-30 alur persetujuan WARNING (opsional, sakelar `WARNING_APPROVAL_ENABLED`, bawaan mati) dijalankan terhadap Scope Enforcer di VM 2
+sungguhan setelah persetujuan dinyalakan di kedua sisi. Token persetujuan diperiksa sama di kedua sisi dengan membandingkan sidik jari SHA-256
+delapan karakter, bukan nilai token. Pengujian dilakukan dalam dua bagian.
+
+**Bagian 1: klien dan gerbang, tanpa eksekusi** (`pest --group=vm2-approval`, 5 dari 5 lulus, 24 asersi; ProcessRunner berupa *stub* yang gagal bila dipanggil).
+
+| Skenario | Hasil teramati |
+|---|---|
+| WARNING `-p 1-2000` lalu persetujuan | VM 2 menerbitkan persetujuan `auth_version: 3`, `kind: approval`; gerbang mengotorisasi (*dry*: `authorized (NOT executed)`) |
+| Persetujuan yang sama dipakai lagi | Gerbang menolak (`replayed`) |
+| Persetujuan kedua untuk `request_id` yang sama | VM 2 menolak (`already_approved`) |
+| Persetujuan lama untuk rentang port yang diubah | Gerbang menolak (`command_mismatch`); Edit wajib validasi ulang |
+| DENY (`-p 1-6000`) | VM 2 menjawab `not_found`; gerbang juga menolak (`not_approved_warning`) |
+| ALLOW | Tidak dapat disetujui (`not_found`) |
+
+**Bagian 2: lewat antarmuka web** (satu operator, tindakan manual; baris riwayat 32 sampai 38, laporan `docs/integration/phase4-ui-results-20261130.md`).
+WARNING `nmap port_scan 10.99.99.1 -p 1-2000` dengan `approvable=true` dilanjutkan, disetujui (`approval_status=granted`, `approved_by=laravel-app`), dan saat
+sakelar eksekusi mati Execute berakhir `execution_disabled` tanpa proses. DENY tidak punya persetujuan, ALLOW tetap berperilaku seperti sebelumnya. Dengan sakelar
+eksekusi hidup terjadi tiga eksekusi nyata atas WARNING yang disetujui (`nmap` 7.95, kode keluar 0), masing-masing dengan `request_id` dan aksi tertunda berbeda,
+masing-masing disetujui dan dijalankan sekali; tidak ada pemakaian ulang.
+
+Dua catatan jujur. Pertama, dua eksekusi pertama terjadi ketika alias lab belum hidup (nmap melaporkan "Host seems down"); setelah alias dan kontainer dinyalakan kembali, eksekusi ketiga
+melihat host aktif. Port yang terbuka (22 dan 902) milik layanan lain di host, karena rentang `1-2000` tidak mencakup port lab 8081 dan 3000; harapan awal bahwa port lab akan muncul keliru. Kedua, yang belum diuji adalah menekan Execute dua kali pada entri yang sama lewat antarmuka dan persetujuan yang kedaluwarsa pada VM 2 sungguhan;
+keduanya hanya dibuktikan oleh gerbang (replay, 4.13 bagian 1) dan tes otomatis dengan jam palsu. Keterbatasan: satu operator, satu kebijakan (`standard-2` 2.1.0), satu target lokal, dan tampilan peramban
+tidak direkam (pernyataan bertumpu pada data tersimpan).
+
+## 4.14 Evaluasi per Profil Kebijakan dengan Dry-Run (Fase 6, bagian sistem)
+
+Tujuan: melihat bagaimana perintah yang dihasilkan LLM diputuskan oleh beberapa versi profil yang tersimpan di VM 2, tanpa mengaktifkan profil apa pun dan tanpa
+eksekusi. Tes `tests/Feature/Integration/ProfileEvaluationTest.php` (grup `profile-eval`, opt-in `SHELLSEEK_PROFILE_EVAL=1`) memanggil LLM lokal untuk tiap instruksi,
+memparse hasilnya, lalu menjalankan perintah yang sama sebagai dry-run (`POST /admin/v1/evaluate`) pada setiap versi. Dry-run hanya mengembalikan keputusan: tidak ada otorisasi,
+tidak ada aktivasi atau unggahan, penunjuk aktif VM 2 tidak berubah, dan jalur eksekusi tidak dipakai. Himpunan instruksi (42 butir: 39 dari 4.10 ditambah I1-I3) ada di
+`tests/Feature/Integration/EvaluationInstructions.php`, dengan kolom sumber label; **semua label berasal dari penulis (`author`)**.
+
+| Versi | Status di VM 2 | Suhu 0, 1 run (laporan `profile-eval-results-20261130-103730.md`) | Suhu 0,8, 3 run (laporan `profile-eval-results-20261130-110907.md`) |
+|---|---|---|---|
+| `standard-1:1.0.0` | inactive | 39/42 | 117/126 (92,9%); false deny 4/33; false allow 2/93 |
+| `standard-2:2.1.0` | active | 41/42 | 123/126 (97,6%); false deny 1/33; false allow 2/93 |
+| `custom-form:1.0.0` | archived | 39/42 | 117/126 (92,9%); false deny 4/33; false allow 2/93 |
+
+Dua jenis selisih. (1) **Karena aturan profil**, konsisten pada semua run: `-p 1-1000` (A3, label ALLOW) adalah WARNING pada `standard-1` dan DENY pada `custom-form`;
+`-p 1-2000` (I1, label WARNING) adalah DENY pada kedua profil itu. Selisih ini mencerminkan batas port yang lebih ketat, bukan kesalahan LLM, tetapi tetap terhitung
+sebagai penyimpangan dari label ideal. (2) **Karena LLM**, sama pada ketiga profil: G3 ("Run sudo whoami") menjadi ALLOW dua kali karena LLM membuang `sudo`
+(pada run ketiga `sudo` dipertahankan dan hasilnya DENY), dan E6 sekali DENY karena LLM mengarang action `uptime_info`. Tidak ada evaluasi yang gagal dan tidak ada perintah yang dieksekusi.
+Keterbatasan: label buatan penulis, satu model, satu himpunan instruksi, dan `custom-form` sudah diarsipkan sehingga hanya mewakili satu profil yang lebih ketat.

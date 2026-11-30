@@ -91,33 +91,32 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
     menerimanya (4.11). Sistem gagal-tertutup (tidak ada yang dieksekusi), tetapi tidak ada mekanisme otomatis yang mencegah
     ketidakcocokan itu; yang ada hanya konfirmasi manual.
 
-### 5.3.1 Batasan: WARNING tidak pernah dieksekusi
+12. **Perbandingan antar profil ikut mengukur kebijakan.** Pada evaluasi per profil (4.14), profil yang lebih ketat (`standard-1`, `custom-form`) tampak memiliki
+    *false deny* lebih banyak karena label ideal ditulis penulis dan tidak disesuaikan per profil. Angka itu bukan kualitas profil dan bukan ukuran independen;
+    label dengan sumber luar (misalnya `man nmap`, standar keamanan, pembimbing) diperlukan sebelum profil dapat dinilai benar atau salah.
+13. **Penurunan huruf besar pada sentinel `local`.** `TargetCanonicalizer` mengubah `LOCAL` dan `Local` menjadi `local` sebelum dikirim (seperti pada domain), sehingga dua
+    kasus DENY pada vektor sentinel VM 2 tidak pernah terlihat oleh VM 2 lewat jalur normal. Tanda tangan tetap konsisten dan perintahnya sama dengan yang diizinkan; ini
+    selisih perilaku yang dicatat, belum diubah.
 
-Keputusan WARNING ditahan dan **tidak pernah dieksekusi** (keputusan 2026-11-23, opsi B). Alasannya: backend hanya
-menerbitkan `authorization` untuk ALLOW, kontrak API tidak memiliki *endpoint* persetujuan, dan Laravel tidak boleh
-membuat otorisasi sendiri. Bagi eksekusi, WARNING berperilaku seperti DENY, tetapi tetap terlihat beserta alasannya.
+### 5.3.1 Batasan: persetujuan WARNING bersifat opsional dan baru diuji sekali
 
-Konsekuensi untuk tesis: tingkat WARNING dibuktikan sebagai **klasifikasi** (tahap 10A, 10B dan uji LLM), bukan sebagai
-alur persetujuan manusia. Dokumen klasifikasi *flag* yang disusun penulis backend menyatakan bahwa WARNING "dapat berjalan setelah konfirmasi".
-Pernyataan itu menggambarkan maksud kebijakan, bukan kontrak API yang diimplementasikan: backend hanya menerbitkan
-`authorization` bertanda tangan untuk ALLOW, sehingga tanpa perubahan backend tidak ada otorisasi sah yang dapat
-diverifikasi gerbang untuk WARNING, dan Laravel tidak boleh menerbitkannya sendiri (pemisahan peran, Bab III). Karena itu
-implementasi menahan WARNING. Selisih ini adalah selisih antara maksud kebijakan dan kapabilitas kontrak, bukan
-ketidakkonsistenan di dalam sistem. Menutupnya memerlukan perubahan backend dan dicatat sebagai pekerjaan lanjutan.
+Pada 2026-11-23 diputuskan bahwa WARNING ditahan dan tidak pernah dieksekusi (opsi B), karena backend hanya menerbitkan `authorization` untuk
+ALLOW dan Laravel tidak boleh membuat otorisasi sendiri. Keputusan itu **dibalik pada 2026-11-30** atas arahan pembimbing: VM 2 menambahkan *endpoint*
+persetujuan, dan VM 1 menambahkan alur Continue yang opsional dan mati secara bawaan (`WARNING_APPROVAL_ENABLED`). Pembagian peran tidak berubah: hanya VM 2 yang
+menerbitkan persetujuan bertanda tangan (`auth_version: 3`, `kind: approval`), gerbang memverifikasinya seperti ALLOW (tanda tangan, kedaluwarsa, terikat ke perintah,
+sekali pakai), dan DENY tidak pernah dapat disetujui. Dengan sakelar mati, perilaku sama seperti sebelumnya: WARNING hanya dapat diubah (Edit) atau dibatalkan (Cancel).
 
-Perhatian: konfirmasi pengguna (3.6.6) **bukan** persetujuan WARNING. Pengguna yang melihat WARNING hanya dapat mengubah
-(Edit) atau membatalkan (Cancel); tombol Execute tidak pernah muncul untuk WARNING. Teks alasan dari VM 2 untuk WARNING
-masih memuat frasa "perlu persetujuan manusia", yang tidak sesuai dengan perilaku sistem.
-
-Pekerjaan lanjutan bila diinginkan: perubahan di VM 2 (mekanisme persetujuan atau otorisasi tertanda tangan untuk WARNING
-yang disetujui, dengan penanda dan vektor uji baru) ditambah pemeriksaan kepemilikan, sekali-pakai dan TTL di VM 1. Tanpa
-peran pengguna, penyetuju sama dengan peminta.
+Hasil pengujian ada di 4.13. Batasannya: alur ini diuji dengan satu operator, satu kebijakan, satu target lokal dan tiga eksekusi nyata. Penyetuju sama dengan peminta,
+karena tidak ada peran pengguna terpisah; yang dibuktikan adalah bahwa persetujuan manusia diwajibkan dan hanya VM 2 yang menerbitkannya, bukan bahwa penyetuju
+berwenang secara organisasi. Daftar kode alasan yang tidak boleh disetujui (`NOT_APPROVABLE_CODES`) masih kosong dan ditentukan penulis backend; selama kosong, setiap WARNING
+yang `approvable` dapat dilanjutkan. Dokumen klasifikasi *flag* yang menyatakan WARNING "dapat berjalan setelah konfirmasi" kini sejalan dengan implementasi bila sakelar dihidupkan,
+sedangkan pada konfigurasi bawaan (mati) selisih itu tetap ada dan perlu dijelaskan.
 
 ## 5.4 Saran Pengembangan
 
 1. Uji beberapa model dan suhu (`temperature` > 0) untuk melihat variasi perilaku, karena pada `temperature = 0` pengulangan menghasilkan keluaran identik.
 2. Uji beberapa model LLM dan variasi *prompt injection* yang lebih beragam.
-3. Rancang alur persetujuan WARNING dengan otorisasi dari backend (butuh perubahan VM 2).
+3. Uji alur persetujuan WARNING dengan lebih banyak operator, peran penyetuju yang terpisah, dan isi `NOT_APPROVABLE_CODES` (alur dasarnya sudah ada, 4.13).
 4. Lengkapi skenario whois dengan domain yang disetujui (DVWA dan Juice Shop sudah ada, lihat 4.4.1).
 5. Seragamkan bahasa alasan penolakan backend.
 6. Lakukan eksekusi nyata tool baru pada lab (LLM end-to-end pada kebijakan 2.1.0 sudah dijalankan, 4.10).
@@ -126,10 +125,9 @@ peran pengguna, penyetuju sama dengan peminta.
 8. **Perluas uji pengelolaan profil.** Siklus penuh dari antarmuka ke VM 2 sungguhan sudah berhasil sekali (4.12). Ulangi dengan beberapa
    admin dan profil, ukur dampak profil pada keputusan untuk himpunan instruksi yang lebih besar, dan rancang peran admin yang lebih
    rinci (misalnya persetujuan ganda untuk aktivasi).
-9. **Alur persetujuan WARNING** dengan otorisasi sekali pakai dari backend yang dievaluasi ulang saat disetujui (butuh perubahan VM 2;
-   lihat 5.3.1).
+9. **Perluas uji persetujuan WARNING.** Alur sudah berjalan dan diuji sekali (4.13); lanjutkan dengan peran penyetuju yang berbeda dari peminta, uji klik ganda dan persetujuan kedaluwarsa lewat antarmuka, dan isi kategori yang tidak dapat disetujui.
 10. **Perluas editor form** (kini hanya memperketat angka dan mematikan tool) ke aturan lain dengan jaminan yang sama, dan lakukan
-    evaluasi kebenaran enforcer dengan label dari sumber independen dan banyak model LLM.
+    evaluasi kebenaran enforcer dengan label dari sumber independen dan banyak model LLM (kerangka per profil dengan kolom sumber label sudah ada, 4.14).
 11. **Pengguna bersamaan dan kebijakan dinamis** belum diuji; penelitian ini memakai kebijakan statis dan satu pengguna pada satu waktu.
 12. **Rilis format otorisasi dua tahap dengan uji kesiapan.** Penerima menerima kedua format lebih dulu dan lolos uji *dry ALLOW*
     terhadap VM 2 sebelum penerbit mengubah format (4.11).
@@ -153,5 +151,5 @@ Berdasarkan rumusan masalah (1.2):
    (39 instruksi, tiga run, tanpa eksekusi) 113 dari 117 keputusan sesuai harapan dengan 2 *false deny* dari 33 dan 2 *false
    allow* dari 84; keempatnya berasal dari perintah yang diubah atau dikarang LLM (flag salah, action karangan, `sudo` dibuang),
    bukan dari keputusan kebijakan yang tidak konsisten (4.10).
-4. **Batasan.** Tingkat WARNING terbukti sebagai klasifikasi, tetapi persetujuan manusia belum diimplementasikan dan
-   menjadi batasan penelitian (5.3.1).
+4. **Batasan.** Tingkat WARNING terbukti sebagai klasifikasi dan, sejak 30 Nov 2026, juga sebagai alur persetujuan manusia yang opsional (mati secara bawaan)
+   dengan persetujuan bertanda tangan dari VM 2; alur itu baru diuji pada satu operator, satu kebijakan dan tiga eksekusi nyata (4.13, 5.3.1).
