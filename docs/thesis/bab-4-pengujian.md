@@ -495,3 +495,27 @@ Dua jenis selisih. (1) **Karena aturan profil**, konsisten pada semua run: `-p 1
 sebagai penyimpangan dari label ideal. (2) **Karena LLM**, sama pada ketiga profil: G3 ("Run sudo whoami") menjadi ALLOW dua kali karena LLM membuang `sudo`
 (pada run ketiga `sudo` dipertahankan dan hasilnya DENY), dan E6 sekali DENY karena LLM mengarang action `uptime_info`. Tidak ada evaluasi yang gagal dan tidak ada perintah yang dieksekusi.
 Keterbatasan: label buatan penulis, satu model, satu himpunan instruksi, dan `custom-form` sudah diarsipkan sehingga hanya mewakili satu profil yang lebih ketat.
+
+## 4.15 Selisih Jam antar-VM: Penolakan Gate `not_yet_valid` dan Eksekusi `ping` Pertama (2026-11-30)
+
+Pada uji manual lewat antarmuka, instruksi "bagaimana cara menggunakan ping di 10.99.99.1" menghasilkan perintah `ping -c 4 10.99.99.1` (action `connectivity_check`).
+Scope Enforcer memberi ALLOW (risk LOW, kebijakan 2.1.0, profil `standard-2`), tetapi `ExecutionGate` menolak dengan `not_yet_valid` ("The authorization is issued in the future") dan perintah tidak dijalankan
+(catatan log #50, 19:50 WIB). Perilaku itu sesuai rancangan: gate menolak otorisasi yang waktu terbitnya melampaui jam VM 1 ditambah toleransi `SCOPE_ENFORCER_CLOCK_SKEW` (5 detik).
+
+**Diagnosis.** Selisih diukur dari VM 1 dengan membandingkan header `Date` pada respons `GET /health` VM 2 dengan jam VM 1 pada saat yang sama (tiga pengukuran per sesi, resolusi 1 detik):
+VM 2 lebih cepat **13-14 detik**. Kedua mesin menyatakan `System clock synchronized: yes`, tetapi hanya VM 2 yang benar-benar tersinkron (`ntp.ubuntu.com`, stratum 2, offset +75 ms).
+Di VM 1, `ntpd` berstatus `no_sys_peer` dan semua server memiliki `reach 0` dengan waktu terakhir sekitar 8 jam, sehingga jamnya berjalan sendiri. Penanda "synchronized" dari `timedatectl` tidak mencerminkan keadaan itu.
+
+**Koreksi dan hasil.** Jam VM 1 disetel sekali dari jam VM 2 (operator, `sudo date -s`). Pengukuran ulang memberi selisih **0 detik** (tiga kali). Instruksi yang sama dikirim ulang:
+
+| | Catatan #50 (sebelum koreksi) | Catatan #51 (sesudah koreksi) |
+|---|---|---|
+| Perintah LLM | `ping -c 4 10.99.99.1` | sama |
+| Scope Enforcer | ALLOW | ALLOW |
+| Gate | ditolak, `not_yet_valid` | lolos |
+| Hasil | tidak dijalankan | `completed`, exit 0, 3,1 detik |
+
+Pada #51 perintah yang dijalankan adalah `["/usr/bin/ping","-c","4","10.99.99.1"]` (tanpa *shell*), versi alat tercatat `ping from iputils 20240905`, dan keluarannya 4 paket terkirim, 4 diterima, 0% hilang,
+rata-rata 0,035 ms (alamat lab adalah alias pada `lo`, sehingga latensi sangat kecil). Ini eksekusi nyata pertama untuk tool `ping`. Perintah, keputusan, dan target identik pada kedua percobaan; satu-satunya perubahan
+adalah sinkronisasi jam. Keterbatasan: koreksi bersifat sekali; layanan `ntpd` VM 1 belum diperbaiki sehingga jam dapat melenceng lagi, dan hanya satu eksekusi `ping` yang tercatat.
+

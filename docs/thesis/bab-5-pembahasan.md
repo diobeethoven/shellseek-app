@@ -82,6 +82,7 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
 8. **Tool baru belum dieksekusi nyata.** Tool lokal, `ping` dan `tracepath` hanya divalidasi ke VM 2 (4.3.1) dan diuji dengan
    proses tiruan (4.8); LLM end-to-end untuk instruksi barunya dijalankan tiga kali tanpa eksekusi (4.10). `tracepath` tidak terpasang pada VM 1 dan
    tidak ada di kebijakan, sehingga hanya perilaku "tool belum terpasang" dan DENY yang teruji.
+   Pembaruan 2026-11-30: `ping -c 4 10.99.99.1` sudah dieksekusi nyata sekali (4.15); tool lokal dan `tracepath` tetap belum.
 9. **Harapan evaluasi bukan dari sumber independen.** Angka *false deny* dan *false allow* (4.10) mengukur kesesuaian dengan
    penilaian penulis, bukan dengan standar luar; tidak ada pengujian pada beberapa model, dan aplikasi tidak membedakan pertanyaan
    di luar pentest dari permintaan pentest (ia bergantung pada penolakan Scope Enforcer).
@@ -97,6 +98,10 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
 13. **Penurunan huruf besar pada sentinel `local`.** `TargetCanonicalizer` mengubah `LOCAL` dan `Local` menjadi `local` sebelum dikirim (seperti pada domain), sehingga dua
     kasus DENY pada vektor sentinel VM 2 tidak pernah terlihat oleh VM 2 lewat jalur normal. Tanda tangan tetap konsisten dan perintahnya sama dengan yang diizinkan; ini
     selisih perilaku yang dicatat. Keputusan penulis (2026-11-30): dibiarkan, karena perintah yang dikirim, ditandatangani, dan dijalankan identik dan tidak ada pelonggaran hak.
+14. **Ketergantungan pada sinkronisasi jam antar-VM.** Otorisasi bertanda tangan membawa `issued_at` dan `expires_at` dari jam VM 2, sedangkan gate memeriksanya terhadap jam VM 1 dengan toleransi 5 detik.
+    Pada 2026-11-30 selisih 13-14 detik membuat gate menolak ALLOW yang sah (`not_yet_valid`) sampai jam VM 1 dikoreksi (4.15). Penolakan itu fail-closed dan benar menurut rancangan, tetapi menunjukkan bahwa
+    ketersediaan bergantung pada jam kedua mesin. Penanda "synchronized: yes" dari `timedatectl` tidak cukup; selisih nyata perlu diukur. Toleransi sengaja tidak dinaikkan karena akan melemahkan perlindungan
+    terhadap otorisasi kedaluwarsa dan *replay*.
 
 ### 5.3.1 Batasan: persetujuan WARNING bersifat opsional dan baru diuji sekali
 
@@ -131,6 +136,8 @@ sedangkan pada konfigurasi bawaan (mati) selisih itu tetap ada dan perlu dijelas
 11. **Pengguna bersamaan dan kebijakan dinamis** belum diuji; penelitian ini memakai kebijakan statis dan satu pengguna pada satu waktu.
 12. **Rilis format otorisasi dua tahap dengan uji kesiapan.** Penerima menerima kedua format lebih dulu dan lolos uji *dry ALLOW*
     terhadap VM 2 sebelum penerbit mengubah format (4.11).
+13. **Pantau selisih jam antar-VM.** Perbaiki sinkronisasi waktu VM 1 (`ntpd` tanpa server selama sekitar 8 jam) atau jadikan satu sumber waktu bersama, dan tambahkan pemeriksaan selisih jam (misalnya dari header `Date` VM 2)
+    pada halaman status agar penyebab penolakan `not_yet_valid` terlihat tanpa pengukuran manual (4.15).
 
 ## 5.5 Kesimpulan
 
