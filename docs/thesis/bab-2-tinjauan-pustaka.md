@@ -114,14 +114,8 @@ keluaran, serta tolak target yang diawali `-` atau mengandung byte NUL. Backend 
 
 ## 2.8 Penelitian Terkait
 
-**[ISI]** Tabel perbandingan sudah terisi (di bawah); narasi pembahasan per kelompok dan sitasi resmi masih harus ditulis
-penulis. Bagian ini berisi penelitian terdahulu dengan sitasi yang diverifikasi, yaitu:
-- Agen pentest berbantuan LLM (otomatisasi tahap pentest dengan LLM).
-- Kerangka pengamanan aplikasi berbasis LLM (guardrail, validasi keluaran, pembatasan tool).
-- Pendekatan *policy enforcement* atau *reference monitor* untuk agen otonom.
-
-Buat tabel perbandingan: penelitian, pendekatan, LLM yang dipakai, ada/tidaknya penegak scope independen, keterbatasan,
-dan posisi penelitian ini terhadapnya.
+Bagian ini membandingkan penelitian terdahulu dalam tiga kelompok: agen pentest berbantuan LLM, penelitian tentang scope dan keamanan agen
+pentest, dan penegakan kebijakan atas aksi agen. Narasi tiap kelompok ada setelah tabel; semuanya bersumber dari isi tabel itu sendiri.
 
 Tabel di bawah diisi dari teks makalah arXiv yang dibaca pada 2026-11-29. Tanda † berarti klaim itu hanya berasal dari
 ringkasan teks (bagian yang tidak terbaca utuh) dan perlu dicek ulang pada makalahnya sebelum dikutip. Kolom **Posisi
@@ -145,6 +139,33 @@ dicocokkan dengan sumber aslinya.
 | *Policy Compiler for Secure Agentic Systems* (PCAS; Palumbo dkk., arXiv 2602.16708; versi terbaru berjudul *Formal Policy Enforcement for Agentic Systems*, sistem bernama FORGE) | *Reference monitor* memeriksa tiap aksi terhadap kebijakan Datalog sebelum dijalankan | GPT-4.1-mini, Claude Opus 4.5, GPT-5.2, Gemini 3.1 Pro, GPT-4.1, GPT-4o † | Ya. Penegakan berada di luar sistem agen: "the enforcement layer sits outside it entirely" | "If the policy itself permits an unsafe action that behavior falls outside our guarantee" | Agen umum, bukan pentest; penelitian ini lebih sederhana (aturan *flag*) tetapi menambah otorisasi bertanda tangan terikat perintah |
 | CaMeL: *Defeating Prompt Injections by Design* (Debenedetti dkk., arXiv 2503.18813) | LLM berhak dan LLM terkarantina; interpreter melacak asal data (*capability*) dan menegakkan kebijakan sebelum panggilan tool | Claude, Gemini, GPT (banyak varian) † | Ya. Kebijakan dijalankan interpreter, bukan model: "CaMeL does not rely on model behavior modification" | "CaMeL doesn't aim to defend against attacks that do not affect the control nor the data flow" | Fokus pada injeksi *prompt* lewat aliran data; penelitian ini fokus pada scope target dan parameter perintah pentest |
 | **Penelitian ini** | LLM lokal diperiksa Scope Enforcer independen, otorisasi HMAC terikat perintah, pilihan Execute oleh pengguna | `deepseek-coder:6.7b` (lokal) | Ya (VM 2, ALLOW/WARNING/DENY) | Satu model, satu kebijakan belum final, WARNING tidak dieksekusi | – |
+
+### 2.8.1 Pembahasan per kelompok
+
+**Agen pentest berbantuan LLM.** PentestGPT (Deng dkk.), PentestAgent (Shen dkk.), AutoPentest (Henke), dan prototipe Happe dan Cito menunjukkan bahwa LLM dapat
+merencanakan dan menjalankan langkah pentest. Keempatnya memakai model *cloud* (keluarga GPT, dan Bard pada kajian PentestGPT), dan tidak satu pun dalam tabel
+memiliki komponen independen yang memeriksa scope sebelum perintah dijalankan. Pengaman yang ada berupa moderasi di sisi penyedia LLM (Happe dan Cito),
+batas langkah dan isolasi Docker (PentestAgent), atau persetujuan manusia atas perintah *shell* (AutoPentest). Happe dan Cito sendiri mencatat bahwa
+beralih ke LLM lokal akan menghilangkan semua pemeriksaan etika di sisi server. Itulah celah yang ditutup penelitian ini: model lokal tidak membawa moderasi penyedia,
+sehingga pemeriksaan harus berada di luar model.
+
+**Scope dan keamanan agen pentest.** Noumi dkk. mengusulkan bahwa LLM harus berada di luar *trusted computing base* dengan mediator deterministik yang memeriksa scope;
+Dev T Y dan Nath memetakan ancaman dan *guardrail* tanpa membangun sistemnya; ScopeBench (Caldwell dkk.) mengukur bahwa kepatuhan scope antarmodel berkisar 34,4% sampai 86,7%
+pada tugas yang tujuannya hanya tercapai dengan melanggar scope. Ketiganya mendukung dua keputusan rancangan penelitian ini: LLM tidak dijadikan penjaga scope (5.1.1) dan
+pemeriksaan dilakukan oleh komponen deterministik. Ketiganya juga tidak menyediakan implementasi yang diuji dengan LLM lokal dan kebijakan nyata; di titik itu penelitian ini berkontribusi.
+
+**Penegakan kebijakan atas aksi agen.** AgentSpec (Wang dkk.), Progent (Shi dkk.), PCAS (Palumbo dkk.), dan CaMeL (Debenedetti dkk.) menegakkan kebijakan atas aksi agen
+secara deterministik. Penegakan PCAS berada di luar sistem agen sepenuhnya, dan CaMeL tidak bergantung pada perilaku model. Perbedaannya dengan penelitian ini: keempatnya ditujukan
+untuk agen umum, bukan pentest; pada Progent kebijakan awalnya dibuat LLM; dan tidak satu pun dalam tabel menerbitkan otorisasi bertanda tangan yang terikat pada satu perintah dan
+diverifikasi ulang di sisi eksekusi. Sebaliknya, aturan pada penelitian ini lebih sederhana (aturan *flag* per tool) dan kebijakannya ditulis manusia di VM 2.
+
+**Posisi penelitian ini.** Penelitian ini bukan metode penegakan kebijakan yang baru. Kontribusinya adalah penerapan yang terintegrasi dan diuji untuk satu konteks: LLM lokal pada alur
+pentest, Scope Enforcer independen sebagai satu-satunya sumber keputusan ALLOW/WARNING/DENY, otorisasi HMAC terikat perintah dengan masa berlaku 60 detik dan sekali pakai,
+serta pilihan Execute oleh pengguna. Batasannya dicatat di 5.3: satu model, label evaluasi buatan penulis, dan kebijakan yang belum final.
+
+> Catatan penyusun draf: narasi ini memakai beberapa klaim yang di tabel bertanda † (ringkasan teks, belum dicek pada makalahnya): batas langkah dan isolasi Docker
+> pada PentestAgent, persetujuan manusia pada AutoPentest, dan kebijakan awal buatan LLM pada Progent. Periksa ketiganya, serta angka 34,4% sampai 86,7% (ScopeBench) dan kutipan
+> Happe dan Cito, pada makalah aslinya sebelum bab ini dikumpulkan. Sitasi resmi mengikuti format kampus.
 
 ## 2.9 Daftar Rujukan yang Telah Diperiksa
 
