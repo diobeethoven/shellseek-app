@@ -161,7 +161,7 @@ it('is read-only when history management is disabled', function () {
     $log = hmRow();
 
     $this->get('/history')->assertOk()->assertDontSee(route('history.destroy', $log))->assertDontSee('>Archive<', false);
-    $this->get('/settings')->assertOk()->assertSee('Disabled (read-only)');
+    $this->get('/')->assertOk()->assertSee('Disabled (read-only)');
     $this->post(route('history.archive', $log))->assertForbidden();
     $this->post(route('history.restore', $log))->assertForbidden();
     $this->delete(route('history.destroy', $log))->assertForbidden();
@@ -195,5 +195,5 @@ it('fails closed when a running request loses its history row', function () {
 });
 
 it('shows the history management setting', function () {
-    $this->get('/settings')->assertOk()->assertSee('Activity history')->assertSee('Archive / delete from Log')->assertSee('Enabled');
+    $this->get('/')->assertOk()->assertSee('archive / delete from log')->assertSee('Enabled');
 });

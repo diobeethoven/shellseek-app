@@ -153,8 +153,7 @@ Dio and the supervisor), there is no automatic execution:
 Everything is logged. Communication failures (VM 2 down, timeout, bad JSON, 401/413/500, bad signature) = DENY.
 
 UI: dark navy/charcoal security-dashboard theme, responsive. Menu: Dashboard, Reconnaissance,
-Validation Results, Activity History, System Status (Scope Enforcer + Ollama health, fail-closed mode),
-Settings (read-only, no secrets) — since 2026-11-20 the main nav order is Recon Workspace, Dashboard, Log
+Validation Results, Activity History, System Status and Settings (the last two REMOVED 2026-11-30, see Progress; their useful parts are on the Dashboard) — since 2026-11-20 the main nav order is Recon Workspace, Dashboard, Log
 (= Activity History); since 2026-11-29 a fourth item **Scope Enforcer** (read-only tab, see Progress); the rest are linked from the sidebar footer. Badges: ALLOW green, WARNING yellow, DENY red. When the Scope Enforcer is
 unreachable show clearly that it is "treated as DENY".
 
@@ -507,3 +506,8 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   temperature 0.8 x3 (`...-110907.md`) standard-2 123/126, standard-1 and custom-form 117/126 (differences come from stricter port limits A3/I1 and LLM changes G3/E6). Thesis 4.14, 5.3 items 12-13. Still needs the independent labels from Dio.
 - [x] `local` target vectors (2026-11-30): `docs/signing/local_target_vectors.json` (from VM 2, DUMMY secret) verified by `tests/Feature/Execution/LocalTargetVectorsTest.php` (23 passed: v1 and v2 canonical + HMAC equal for the 11 ALLOW cases, gate authorizes both).
   Finding: `TargetCanonicalizer` lowercases `LOCAL`/`Local` to `local`, so VM 2's two DENY cases for those never reach VM 2 (reported to Dio; DECISION 2026-11-30: leave it, `TargetCanonicalizer` unchanged). `docs/vm1-local-target.md` from VM 2 is not on VM 1.
+
+- [x] UI simplification (2026-11-30, user decision): the **System Status** (`/status`) and **Settings** (`/settings`) pages, their controllers and views were removed as redundant. The Dashboard keeps the health cards and gained a collapsible
+  read-only "configuration" section (Scope Enforcer URL and timeouts, LLM, execution switch, signature verification, the real WARNING approval setting, history management, secret-file presence and mode; never contents).
+  Dropped on purpose: the tool-catalog table with binary paths (the Scope Enforcer › Tools tab shows tools without paths). Validation Results stays in the sidebar footer. Tests migrated (suite 1071 passed, 43 skipped);
+  `/status` and `/settings` now return 404. Older Progress entries that mention those pages describe the state at that time.

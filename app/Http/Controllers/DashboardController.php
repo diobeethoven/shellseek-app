@@ -33,6 +33,34 @@ class DashboardController extends Controller
             'executed' => ActivityLog::visibleTo($user)->active()->whereIn('outcome', $executedOutcomes)->count(),
             'recent' => ActivityLog::query()->visibleTo($user)->active()->latest('id')->limit(10)->get(),
             'status' => $status->current(fresh: $request->boolean('refresh')),
+            // Read-only configuration. Secret files are described by path, presence and permission bits only; never read.
+            'scopeEnforcer' => config('scope_enforcer'),
+            'llmConfig' => config('llm'),
+            'execution' => config('execution'),
+            'history' => config('history'),
+            'warningApproval' => config('approval.enabled') === true,
+            'secretFiles' => [
+                'API token' => self::fileStatus((string) config('scope_enforcer.token_file')),
+                'Signing secret' => self::fileStatus((string) config('scope_enforcer.signing_secret_file')),
+            ],
+            'signatureVerificationAvailable' => $status->signatureVerificationAvailable(),
         ]);
+    }
+
+    /**
+     * @return array{path: string, present: bool, mode: ?string, secure: bool}
+     */
+    private static function fileStatus(string $path): array
+    {
+        clearstatcache(true, $path);
+        $present = $path !== '' && is_file($path);
+        $perms = $present ? @fileperms($path) : false;
+
+        return [
+            'path' => $path,
+            'present' => $present,
+            'mode' => $perms === false ? null : sprintf('%04o', $perms & 0777),
+            'secure' => $perms !== false && ($perms & 0077) === 0,
+        ];
     }
 }

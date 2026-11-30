@@ -206,18 +206,16 @@ it('executes an authorized command only when the switch is on', function () {
 
 // ------------------------------------------------------------------ pages
 
-it('shows the switch as off on status, dashboard and settings', function () {
+it('shows the switch as off on the dashboard', function () {
     Http::fake([
         'enforcer.test/health' => Http::response(['status' => 'ok']),
         '127.0.0.1:11434/api/tags' => Http::response(['models' => [['name' => 'deepseek-coder:6.7b']]]),
     ]);
 
-    $this->get('/status?refresh=1')->assertOk()
-        ->assertSee('id="switch-state">Off – nothing is executed<', false)
-        ->assertSee('Execution is switched off on this machine')
-        ->assertDontSee('Commands run only with a signed, unexpired ALLOW');
-    $this->get('/')->assertOk()->assertSee('switched off (EXECUTION_ENABLED)');
-    $this->get('/settings')->assertOk()->assertSee('Off – nothing is executed (EXECUTION_ENABLED)');
+    $this->get('/?refresh=1')->assertOk()
+        ->assertSee('switched off (EXECUTION_ENABLED)')
+        ->assertSee('Off – nothing is executed (EXECUTION_ENABLED)')
+        ->assertDontSee('signed, unexpired ALLOW required');
 });
 
 it('shows the switch as on when enabled', function () {
@@ -227,9 +225,9 @@ it('shows the switch as on when enabled', function () {
         '127.0.0.1:11434/api/tags' => Http::response(['models' => [['name' => 'deepseek-coder:6.7b']]]),
     ]);
 
-    $this->get('/status?refresh=1')->assertOk()
-        ->assertSee('id="switch-state">On (EXECUTION_ENABLED=true)<', false)
-        ->assertSee('Commands run only with a signed, unexpired ALLOW');
+    $this->get('/?refresh=1')->assertOk()
+        ->assertSee('On (EXECUTION_ENABLED=true)')
+        ->assertDontSee('Off – nothing is executed (EXECUTION_ENABLED)');
 });
 
 it('offers "Execution disabled" as a Log filter', function () {

@@ -48,10 +48,9 @@ Dark, monochrome, responsive Blade pages with plain CSS and JS (no SPA, no CDN).
 | Page | Content |
 |---|---|
 | **Recon Workspace** (`/recon`) | Terminal-style start screen, conversation view, command, validation checks and reasons, terminal output, and the Execute / Edit / Cancel / Continue buttons. |
-| **Dashboard** (`/`) | Health of the Scope Enforcer and Ollama, execution switch, decision counts and ratio, recent requests. |
+| **Dashboard** (`/`) | Health of the Scope Enforcer and Ollama, execution switch, decision counts and ratio, recent requests, and a collapsible read-only configuration section (endpoints, timeouts, switches, secret-file presence and mode; never secret contents). There are no separate System Status or Settings pages. |
 | **Log** (`/history`) | Timeline with decision and outcome filters. Archive, restore and permanent delete of your own entries; running requests are locked. |
 | **Validation Results** (`/validations`) | Technical view of each validation, including policy version, profile and hash. |
-| **System Status** (`/status`), **Settings** (`/settings`) | Read-only status and configuration, no secrets. |
 | **Scope Enforcer** (`/scope-enforcer`) | Read-only tabs: Status, Tools (installed yes/no), Decisions (counts per decision, tool and top reasons, own entries only) and Profiles. |
 
 ## 5. Accounts and access

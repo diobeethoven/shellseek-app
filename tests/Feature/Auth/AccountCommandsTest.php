@@ -38,7 +38,7 @@ it('activates an account, which can then sign in', function () {
 it('deactivates an account, which is signed out on its next request', function () {
     User::factory()->create(['username' => 'alice', 'password' => 'lab-test-pass-2026']);
     $this->post('/login', ['username' => 'alice', 'password' => 'lab-test-pass-2026'])->assertRedirect(route('recon.index'));
-    $this->get('/status')->assertOk();
+    $this->get('/history')->assertOk();
 
     $this->artisan('shellseek:user-deactivate', ['username' => 'alice'])->expectsOutput('"alice" is now inactive.')->assertSuccessful();
 

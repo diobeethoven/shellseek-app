@@ -147,7 +147,7 @@ it('has no user-management page and shows no admin text on the main pages', func
     expect(collect(Route::getRoutes()->getRoutes())->map->uri()->filter(fn ($u) => str_contains($u, 'users'))->all())->toBe([]);
     $this->actingAs($this->alice)->get('/settings/users')->assertNotFound();
 
-    foreach (['/', '/recon', '/history', '/settings'] as $uri) {
+    foreach (['/', '/recon', '/history'] as $uri) {
         $html = $this->actingAs($this->alice)->get($uri)->assertOk()->getContent();
         expect(strtolower(strip_tags($html)))->not->toContain('admin')->not->toContain('analyst');
     }

@@ -247,7 +247,7 @@ diambil pada 2026-11-29 dari *virtualenv* layanan `/opt/scope-enforcer/venv` sec
 ## 3.9 Antarmuka Pengguna
 
 Tampilan *dashboard* gelap, responsif, tanpa CDN eksternal. Menu utama: Recon Workspace, Dashboard, Log dan Scope Enforcer; halaman
-Validation Results, System Status dan Settings ada di *footer* sidebar. Lencana keputusan: ALLOW hijau, WARNING kuning, DENY merah.
+Validation Results ada di *footer* sidebar; status kesehatan dan konfigurasi hanya-baca (tanpa rahasia) ada di Dashboard (halaman System Status dan Settings dihapus karena tumpang tindih). Lencana keputusan: ALLOW hijau, WARNING kuning, DENY merah.
 Bila Scope Enforcer tidak terjangkau, UI menyatakan bahwa kondisi itu "diperlakukan sebagai DENY".
 Setelah validasi, halaman hasil menampilkan tombol Execute, Edit, dan Cancel sesuai keputusan (bagian 3.6.6); antarmuka
 ini dibangun dengan Blade, CSS dan JavaScript biasa dalam aplikasi yang sama.

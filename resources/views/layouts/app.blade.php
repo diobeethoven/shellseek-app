@@ -17,8 +17,6 @@
     ];
     $more = [
         ['route' => 'validations.index', 'match' => 'validations.*', 'label' => 'Validation Results'],
-        ['route' => 'status', 'match' => 'status', 'label' => 'System Status'],
-        ['route' => 'settings', 'match' => 'settings*', 'label' => 'Settings'],
     ];
 @endphp
 <div class="app">

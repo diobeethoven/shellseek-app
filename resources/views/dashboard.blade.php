@@ -51,8 +51,50 @@
                 <dd class="faint">anything unconfirmed is DENY</dd>
             </div>
         </dl>
-        <p class="section-foot">checked {{ date('H:i:s', $status->checkedAt) }} · cached up to 15 s · <a href="{{ route('status') }}">details</a></p>
+        <p class="section-foot">checked {{ date('H:i:s', $status->checkedAt) }} · cached up to 15 s</p>
     </section>
+
+    <details class="section" id="dash-config">
+        <summary class="section-title" id="h-config">configuration <span class="faint">(read-only, secrets are never shown)</span></summary>
+        <div class="grid grid-2">
+            <dl class="kv">
+                <dt>scope enforcer</dt><dd class="mono">{{ $scopeEnforcer['base_url'] }}</dd>
+                <dt>connect / read timeout</dt><dd>{{ $scopeEnforcer['connect_timeout'] }} s / {{ $scopeEnforcer['timeout'] }} s</dd>
+                <dt>requested_by</dt><dd class="mono">{{ $scopeEnforcer['requested_by'] }}</dd>
+                <dt>max authorization TTL</dt><dd>{{ $scopeEnforcer['authorization_ttl_max'] }} s</dd>
+                <dt>max request size</dt><dd>{{ number_format($scopeEnforcer['max_request_bytes']) }} bytes</dd>
+                <dt>llm</dt><dd class="mono">{{ $llmConfig['model'] }} @ {{ $llmConfig['base_url'] }}</dd>
+                <dt>llm timeout / temperature</dt><dd>{{ $llmConfig['timeout'] }} s / {{ $llmConfig['temperature'] }}</dd>
+            </dl>
+            <dl class="kv">
+                <dt>execution switch</dt><dd>{{ ($execution['enabled'] ?? false) === true ? 'On (EXECUTION_ENABLED=true)' : 'Off – nothing is executed (EXECUTION_ENABLED)' }}</dd>
+                <dt>signature verification</dt><dd>{{ $signatureVerificationAvailable ? 'Active' : 'Not configured – execution disabled' }}</dd>
+                <dt>WARNING approval</dt><dd>{{ $warningApproval ? 'Enabled (VM 2 must sign the approval)' : 'Disabled' }}</dd>
+                <dt>max timeout / output cap</dt><dd>{{ $execution['max_timeout'] }} s / {{ number_format($execution['max_output_bytes']) }} bytes</dd>
+                <dt>archive / delete from log</dt><dd>{{ ($history['management_enabled'] ?? false) ? 'Enabled' : 'Disabled (read-only)' }}</dd>
+            </dl>
+        </div>
+        <table>
+            <thead><tr><th>secret file</th><th>path</th><th>status</th></tr></thead>
+            <tbody>
+            @foreach ($secretFiles as $name => $file)
+                <tr>
+                    <td>{{ $name }}</td>
+                    <td class="mono">{{ $file['path'] }}</td>
+                    <td>
+                        @if (! $file['present'])
+                            <span class="badge badge-deny">missing</span>
+                        @elseif ($file['secure'])
+                            <span class="badge badge-allow">present · {{ $file['mode'] }}</span>
+                        @else
+                            <span class="badge badge-warning">insecure · {{ $file['mode'] }}</span>
+                        @endif
+                    </td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </details>
 
     <section class="section" aria-labelledby="h-requests">
         <h2 class="section-title" id="h-requests">requests</h2>

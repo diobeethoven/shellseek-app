@@ -98,9 +98,9 @@ it('renders every page with the main navigation (Recon Workspace, Dashboard, Log
 
     // the other pages stay reachable from the sidebar footer
     preg_match('#<nav class="foot-links" aria-label="More">(.*?)</nav>#s', $html, $more);
-    foreach (['Validation Results', 'System Status', 'Settings'] as $item) {
-        expect($more[1] ?? '')->toContain('>'.$item.'</a>');
-    }
+    expect($more[1] ?? '')->toContain('>Validation Results</a>')
+        ->not->toContain('System Status')
+        ->not->toContain('>Settings</a>');
 
     expect($more[1] ?? '')->not->toContain('Activity History');
     expect($html)->not->toContain('New Session')
@@ -114,8 +114,6 @@ it('renders every page with the main navigation (Recon Workspace, Dashboard, Log
     'reconnaissance' => ['/recon', 'Describe a recon task'],
     'validations' => ['/validations', 'Decisions returned by the Scope Enforcer'],
     'history' => ['/history', 'Every request, including failures'],
-    'status' => ['/status', 'Fail-closed mode: always on'],
-    'settings' => ['/settings', 'Secret files'],
 ]);
 
 it('shows the shellseek wordmark image as the sidebar logo', function () {
@@ -144,7 +142,7 @@ it('has no sessions list in the sidebar', function () {
 });
 
 it('shows no health status in the sidebar and never checks health to render it', function () {
-    foreach (['/recon', '/history', '/validations', '/settings'] as $url) {
+    foreach (['/recon', '/history', '/validations'] as $url) {
         $html = $this->get($url)->assertOk()->getContent();
         preg_match('#<div class="sidebar-foot">(.*?)</div>#s', $html, $foot);
         expect($foot[1] ?? '')->not->toContain('Scope Enforcer')->not->toContain('Local LLM')->not->toContain('dot');
@@ -468,32 +466,36 @@ it('escapes untrusted stored data everywhere', function () {
     }
 });
 
-// ----------------------------------------------------------------- status
+// ------------------------------------------------- status and configuration (dashboard)
+
+it('has no separate System Status or Settings page any more', function () {
+    $this->get('/status')->assertNotFound();
+    $this->get('/settings')->assertNotFound();
+});
 
 it('shows the Scope Enforcer as unreachable and treated as DENY', function () {
     uiHealth(uiRefused(), [['models' => [['name' => 'deepseek-coder:6.7b']]], 200]);
 
-    $this->get('/status')->assertOk()
-        ->assertSee('id="se-state">Unreachable<', false)
-        ->assertSee('every request is treated as DENY')
-        ->assertSee('id="llm-state">Ready<', false)
-        ->assertSee('Unavailable – no command can execute');
+    $this->get('/')->assertOk()
+        ->assertSee('id="dash-se">unreachable<', false)
+        ->assertSee('all requests are treated as DENY')
+        ->assertSee('id="dash-llm">ready<', false)
+        ->assertSee('Not configured – execution disabled');
 });
 
 it('shows an unhealthy Scope Enforcer (503) and a missing model', function () {
     uiHealth([['status' => 'unavailable'], 503], [['models' => [['name' => 'other:1b']]], 200]);
 
-    $this->get('/status')->assertOk()
-        ->assertSee('id="se-state">Unhealthy<', false)
-        ->assertSee('unavailable')
-        ->assertSee('id="llm-state">Model missing<', false);
+    $this->get('/')->assertOk()
+        ->assertSee('id="dash-se">unhealthy<', false)
+        ->assertSee('id="dash-llm">model missing<', false);
 });
 
 it('shows healthy services but still blocks execution until signatures can be verified', function () {
     config(['execution.enabled' => true]);
-    $this->get('/status')->assertOk()
-        ->assertSee('id="se-state">Healthy<', false)
-        ->assertSee('Signature verification is not configured, so no command can be executed');
+    $this->get('/')->assertOk()
+        ->assertSee('id="dash-se">healthy<', false)
+        ->assertSee('signature verification not configured');
 });
 
 it('reports execution as possible only with a healthy enforcer and an active verifier', function () {
@@ -506,53 +508,57 @@ it('reports execution as possible only with a healthy enforcer and an active ver
         }
     });
 
-    $this->get('/status?refresh=1')->assertOk()
-        ->assertSee('HMAC-SHA256 verifier active')
-        ->assertSee('Commands run only with a signed, unexpired ALLOW');
+    $this->get('/?refresh=1')->assertOk()
+        ->assertSee('signed, unexpired ALLOW required')
+        ->assertSee('Active');
 });
 
 it('caches health checks briefly and refreshes on demand', function () {
-    $this->get('/status')->assertOk();
+    $this->get('/')->assertOk();
     $this->get('/')->assertOk();
     Http::assertSentCount(2); // one /health + one /api/tags, then cached
 
-    $this->get('/status?refresh=1')->assertOk();
+    $this->get('/?refresh=1')->assertOk();
     Http::assertSentCount(4);
     expect(SystemStatusService::CACHE_SECONDS)->toBe(15);
 });
 
 it('never sends the API token to the health endpoint', function () {
-    $this->get('/status')->assertOk();
+    $this->get('/')->assertOk();
 
     Http::assertSent(fn (Request $r) => ! str_contains($r->url(), '/health') || ! $r->hasHeader('Authorization'));
 });
 
-// --------------------------------------------------------------- settings
-
-it('shows configuration and secret file status but never secret contents', function () {
-    $html = $this->get('/settings')->assertOk()
+it('shows configuration and secret file status on the dashboard but never secret contents', function () {
+    $html = $this->get('/')->assertOk()
+        ->assertSee('configuration')
         ->assertSee(UI_SE)
         ->assertSee('deepseek-coder:6.7b')
-        ->assertSee('/usr/bin/nmap')
         ->assertSee('present · 0600')
         ->assertSee('missing')
         ->assertSee('Not configured – execution disabled')
         ->getContent();
 
-    expect(str_contains($html, UI_TOKEN))->toBeFalse('token content shown on settings page');
+    expect(str_contains($html, UI_TOKEN))->toBeFalse('token content shown on the dashboard');
+});
+
+it('shows the real WARNING approval setting', function () {
+    $this->get('/')->assertOk()->assertSee('WARNING approval')->assertSee('Disabled');
+    config(['approval.enabled' => true]);
+    $this->get('/')->assertOk()->assertSee('Enabled (VM 2 must sign the approval)');
 });
 
 it('flags an insecure secret file', function () {
     chmod($this->dir.'/token', 0644);
 
-    $html = $this->get('/settings')->assertOk()->assertSee('insecure · 0644')->getContent();
+    $html = $this->get('/')->assertOk()->assertSee('insecure · 0644')->getContent();
     expect(str_contains($html, UI_TOKEN))->toBeFalse();
 });
 
 it('never renders any secret on any page', function () {
     uiRow(['instruction' => 'masked already: ********']);
 
-    foreach (['/', '/recon', '/recon/'.ActivityLog::sole()->id, '/validations', '/history', '/status', '/settings'] as $url) {
+    foreach (['/', '/recon', '/recon/'.ActivityLog::sole()->id, '/validations', '/history'] as $url) {
         expect(str_contains($this->get($url)->getContent(), UI_TOKEN))->toBeFalse("token on {$url}");
     }
 });

@@ -105,7 +105,7 @@ configured, and the files are read at runtime:
 | `SCOPE_ENFORCER_SIGNING_SECRET_FILE` | `/home/dio/.se_signing_secret` | HMAC secret used to verify authorizations |
 
 Both files must belong to the user running the app and have mode `600` (`chmod 600 <file>`); files with
-group/other permissions are rejected (fail-closed). The Settings page shows only presence and mode.
+group/other permissions are rejected (fail-closed). The Dashboard configuration section shows only presence and mode.
 
 ### Other configuration
 
@@ -152,10 +152,9 @@ catalog: name, action, target kind; no binary paths, timeouts or hints), *Decisi
 7 days and all time, per tool and the five most common reasons, from the signed-in account's own non-archived history) and
 *Profiles* (the official active profile and every stored version, from the Scope Enforcer admin API with a separate admin token file; for an **admin** also *check only*, upload (always stored inactive), activate (with a reason; the version you saw as active is checked by the Scope Enforcer), archive, delete (soft) and a dry run, plus a **form editor** that derives a new, inactive version by only tightening numeric limits or switching tools off, a **comparison** of two versions and a **batch dry run** (up to 20 commands on both versions, nothing executed), plus the audit trail and the guidance for everyone; every admin action is also recorded locally, and a normal account only reads). It only shows what the application already knows: it has no write
 routes, shows no secrets and changes no policy. See [docs/frontend-contract.md](docs/frontend-contract.md).
-Secondary pages are linked from the sidebar footer: **Validation Results**, **System Status** (Scope Enforcer + Ollama health, fail-closed mode, signature verifier state) and
-**Settings** (read-only). Health (Scope Enforcer, local LLM, execution, fail-closed mode) is shown on the
-**Dashboard** together with request counts and recent activity; the sidebar shows no status and never
-triggers a health check.
+**Validation Results** is linked from the sidebar footer. Health (Scope Enforcer, local LLM, execution, fail-closed mode), a collapsible read-only
+configuration section (no secrets) and request counts with recent activity are shown on the **Dashboard**; there are no separate System Status or
+Settings pages (removed 2026-11-30 as redundant). The sidebar shows no status and never triggers a health check.
 
 ## Accounts & access control
 

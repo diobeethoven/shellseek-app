@@ -143,7 +143,7 @@ it('answers 403 to inactive users asking for JSON', function () {
 
 it('ends the session of a user deactivated while signed in', function () {
     $user = User::factory()->create();
-    $this->actingAs($user)->get('/status')->assertOk();
+    $this->actingAs($user)->get('/history')->assertOk();
 
     $user->forceFill(['is_active' => false])->save();
 
@@ -160,7 +160,7 @@ it('lets an active user reach the application pages', function () {
         '127.0.0.1:11434/api/tags' => Http::response(['models' => []]),
     ]);
 
-    foreach (['/', '/recon', '/history', '/validations', '/status', '/settings'] as $uri) {
+    foreach (['/', '/recon', '/history', '/validations'] as $uri) {
         $this->get($uri)->assertOk();
     }
 });
