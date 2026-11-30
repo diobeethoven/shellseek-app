@@ -96,7 +96,7 @@ peran, dan perlunya pengujian pada sisi enforcer bukan hanya pada keluaran model
     label dengan sumber luar (misalnya `man nmap`, standar keamanan, pembimbing) diperlukan sebelum profil dapat dinilai benar atau salah.
 13. **Penurunan huruf besar pada sentinel `local`.** `TargetCanonicalizer` mengubah `LOCAL` dan `Local` menjadi `local` sebelum dikirim (seperti pada domain), sehingga dua
     kasus DENY pada vektor sentinel VM 2 tidak pernah terlihat oleh VM 2 lewat jalur normal. Tanda tangan tetap konsisten dan perintahnya sama dengan yang diizinkan; ini
-    selisih perilaku yang dicatat, belum diubah.
+    selisih perilaku yang dicatat. Keputusan penulis (2026-11-30): dibiarkan, karena perintah yang dikirim, ditandatangani, dan dijalankan identik dan tidak ada pelonggaran hak.
 
 ### 5.3.1 Batasan: persetujuan WARNING bersifat opsional dan baru diuji sekali
 
