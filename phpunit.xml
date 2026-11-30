@@ -22,6 +22,8 @@
             <group>vm2-exec</group>
             <!-- Confirmation flow against the real Scope Enforcer, nothing executed: run explicitly with the group option "vm2-confirm" -->
             <group>vm2-confirm</group>
+            <!-- Real phase 4 approval flow against VM 2, nothing executed: run explicitly with the group option "vm2-approval" -->
+            <group>vm2-approval</group>
         </exclude>
     </groups>
     <source>

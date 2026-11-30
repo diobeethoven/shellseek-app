@@ -281,7 +281,7 @@ validation returns DENY (`unreachable`, 271 ms measured with the application's c
 (`not_backend_decision`): fail-closed.
 
 Limits: the single-use marker was proven within one process (array cache in the tests); the application uses the
-database cache. The whois scenario is skipped (no approved domain). Human approval of WARNING is not implemented.
+database cache. The whois scenario is skipped (no approved domain). Human approval of WARNING is optional and off by default (§18); it was run against the real VM 2 on 2026-11-30 (`docs/integration/phase4-ui-results-20261130.md`).
 
 ## 12. LLM end-to-end test (no execution)
 
