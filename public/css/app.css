@@ -5,7 +5,7 @@
  * Monospace for the application UI; a sans face only for explanatory text.
  * Blue is used only for the logo, the send button and the composer mode. Decision colours (ALLOW green,
  * WARNING yellow, DENY red) are kept on purpose: they carry meaning.
- * Flat surfaces only; no external assets.
+ * Soft corners; glow only on the wordmark and focus rings; no external assets.
  */
 
 :root {
@@ -43,7 +43,7 @@
     --sidebar-w: 264px;
 }
 
-* { box-sizing: border-box; border-radius: 0; }
+* { box-sizing: border-box; }
 html, body { margin: 0; }
 
 body {
@@ -640,3 +640,65 @@ select:hover { border-color: var(--text-muted); }
     .confirm-bar { flex: 1 1 auto; }
     .confirm .btn kbd { display: none; }
 }
+
+
+/* ================================================================ polish layer
+ * Soft corners, quiet depth, a glowing wordmark on the start screen.
+ * Glow (text-shadow / box-shadow) is allowed only on the selectors listed in the theme test.
+ */
+:root {
+    --r: 10px;
+    --r-sm: 6px;
+    --glow: color-mix(in srgb, var(--logo) 55%, transparent);
+    --bg: #0B0D12;
+    --bg-elev: #10131A;
+    --surface: #161A23;
+    --surface-2: #1D222D;
+    --border: #232936;
+    --border-strong: #353D4E;
+}
+body { background: radial-gradient(ellipse at 50% -10%, #141a2a 0%, var(--bg) 55%) fixed; }
+
+.sidebar { background: var(--bg-elev); }
+.nav a, .foot-links a { border-radius: var(--r-sm); }
+.nav a { padding: 8px 10px; }
+.nav a.active { background: var(--surface-2); }
+.brand-logo { height: 28px; }
+
+.section, .card, .panel, .auth-card, .tool, .status-list, .fields, .examples { border-radius: var(--r); }
+.section, .card, .panel { background: var(--bg-elev); }
+.tool > summary { border-radius: var(--r) var(--r) 0 0; }
+.tool:not([open]) > summary { border-radius: var(--r); }
+.log-entry:last-child { border-radius: 0 0 var(--r) var(--r); }
+.btn, .chip, .copy, select, input, textarea, kbd, .badge, .menu-toggle, .composer-send, .msg-user .msg-body { border-radius: var(--r-sm); }
+.badge { padding: 0 8px; }
+.badge::before { border-radius: 50%; }
+.dot { border-radius: 50%; }
+.ratio { border-radius: 99px; }
+.ratio span:first-child { border-radius: 99px 0 0 99px; }
+.ratio span:last-child { border-radius: 0 99px 99px 0; }
+.terminal-body, .terminal-body pre { border-radius: 0 0 var(--r) var(--r); }
+.card, .panel, .section { overflow: hidden; }
+
+.btn { font-weight: 600; }
+.btn:not(.btn-ghost) { background: var(--text); color: var(--bg); }
+
+/* composer */
+.composer-box { border-radius: var(--r); background: var(--surface); border-color: var(--border-strong); }
+.composer-box:focus-within { border-color: var(--logo); box-shadow: 0 0 0 3px color-mix(in srgb, var(--logo) 18%, transparent); background: var(--surface); }
+.composer-send { width: 32px; height: 32px; border-radius: var(--r-sm); }
+.is-home .composer-box { border: 1px solid var(--border-strong); border-left: 3px solid var(--logo); border-radius: var(--r); }
+.is-home .composer-box:focus-within { border-color: var(--logo); }
+
+/* start screen: glowing wordmark */
+.welcome { gap: 10px; }
+.welcome-mark {
+    margin: 0; font: 700 clamp(40px, 8vw, 76px)/1 var(--mono); letter-spacing: -0.02em;
+    color: #EAF2FF;
+    text-shadow: 0 0 8px var(--glow), 0 0 22px var(--glow), 0 0 54px color-mix(in srgb, var(--logo) 35%, transparent);
+}
+.welcome-tag { margin: 0; color: var(--text-faint); font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; }
+.welcome-logo { display: none; }
+
+.auth-card { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); }
+.section, .card, .panel { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset; }

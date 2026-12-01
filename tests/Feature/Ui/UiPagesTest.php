@@ -193,9 +193,9 @@ it('shows the start screen: logo, centred composer, key hints and footer', funct
         ->assertSee('scope enforcer '.parse_url(config('scope_enforcer.base_url'), PHP_URL_HOST).' · fail-closed')
         ->assertSee('name="instruction"', false)
         ->assertSee('action="'.route('recon.store').'"', false)
-        ->assertSee('class="welcome-logo" src="'.asset('images/shellseek-logo.png').'" alt="shellseek"', false);
-
-    expect(public_path('images/shellseek-logo.png'))->toBeFile();
+        ->assertSee('<h2 class="welcome-mark">shellseek</h2>', false)
+        ->assertDontSee('welcome-logo', false)
+        ->assertDontSee('shellseek-logo.png', false);
 });
 
 it('renders a stored request as a conversation: instruction, trace, command, verdict, terminal', function () {
@@ -354,24 +354,34 @@ it('filters the log by decision and keeps the outcome filter', function () {
 
 // ------------------------------------------------------------------- theme
 
-it('uses a flat, square, monochrome theme where blue is limited to the send button and composer mode (the logo is an image)', function () {
+it('uses a dark theme with soft corners where glow is limited to the wordmark and focus rings and blue to a few rules', function () {
     $css = file_get_contents(public_path('css/app.css'));
     $rules = preg_replace('#/\*.*?\*/#s', '', $css); // ignore comments
 
-    expect($rules)->not->toContain('gradient')
-        ->and(preg_match('/box-shadow\s*:/', $rules))->toBe(0)
-        ->and($rules)->not->toContain('text-shadow')
-        // square corners everywhere
-        ->and(preg_match_all('/border-radius\s*:\s*([^;]+);/', $rules, $radii))->toBeGreaterThan(0)
-        ->and(array_unique(array_map('trim', $radii[1])))->toBe(['0'])
-        // blue is defined once (the logo variable)
-        ->and(preg_match_all('/#(3B82F6|2563EB|60A5FA|7AA7F7|22D3EE)\b/i', $rules))->toBe(1)
+    // the only gradient is the page background glow; no gradient on components
+    expect(preg_match_all('/gradient/', $rules))->toBe(1)
+        ->and($rules)->toMatch('/body\s*\{[^}]*radial-gradient/')
+        // text glow only on the wordmark
+        ->and(preg_match_all('/([^{}]+)\{[^}]*text-shadow[^}]*\}/', $rules, $glow))->toBeGreaterThan(0)
+        ->and(array_unique(array_map('trim', $glow[1])))->toBe(['.welcome-mark'])
         // monospace is the default UI font; sans only for explanatory text
         ->and($rules)->toMatch('/body\s*\{[^}]*var\(--mono\)/');
 
-    // ... and used only by an allowlisted set of rules
+    // box-shadow only on the composer focus ring, the login card and the dashboard panels
+    preg_match_all('/([^{}]+)\{[^}]*box-shadow\s*:[^}]*\}/', $rules, $shadow);
+    expect(array_unique(array_map('trim', $shadow[1])))->toBe([
+        '.composer-box:focus-within', '.auth-card', '.section, .card, .panel',
+    ]);
+
+    // blue is defined once (the logo variable)
+    expect(preg_match_all('/#(3B82F6|2563EB|60A5FA|7AA7F7|22D3EE)\b/i', $rules))->toBe(1);
+
+    // ... and used only by an allowlisted set of rules (glow tokens are derived from it)
     preg_match_all('/([^{}]+)\{[^}]*var\(--logo\)[^}]*\}/', $rules, $blue);
-    expect(array_map('trim', $blue[1]))->toBe(['.composer-mode', '.composer-send', '.is-home .composer-box']);
+    expect(array_map('trim', $blue[1]))->toBe([
+        '.composer-mode', '.composer-send', '.is-home .composer-box', ':root', '.composer-box:focus-within',
+        '.is-home .composer-box', '.is-home .composer-box:focus-within', '.welcome-mark',
+    ]);
 
     // dashboard, Recon Workspace and Log use the full width (left and right aligned)
     foreach (['.content', '.thread', '.composer'] as $selector) {
