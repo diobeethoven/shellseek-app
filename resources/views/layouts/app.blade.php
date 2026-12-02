@@ -22,7 +22,7 @@
 <div class="app">
     <aside class="sidebar" id="sidebar">
         <a class="brand" href="{{ route('dashboard') }}">
-            <img class="brand-logo" src="{{ asset('images/shellseek-wordmark.png') }}" alt="shellseek" width="305" height="52">
+            <img class="brand-logo" src="{{ asset('images/shellseek-wordmark.png') }}" alt="shellseek" width="1200" height="215">
         </a>
 
         <nav class="nav" aria-label="Main">

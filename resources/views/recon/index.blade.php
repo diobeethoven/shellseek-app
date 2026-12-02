@@ -3,7 +3,7 @@
 @section('title', 'Recon Workspace')
 
 @section('chat')
-    {{-- Start screen: wordmark + centred composer. app.js drops .is-home on submit so the
+    {{-- Start screen: logo + centred composer. app.js drops .is-home on submit so the
          pending request is shown in the normal conversation layout. --}}
     <div class="recon-home is-home" data-home>
         <x-chat-header heading="Recon Workspace" meta="natural-language footprinting & scanning" />
@@ -15,8 +15,7 @@
                 @endif
 
                 <section class="welcome" data-welcome>
-                    <h2 class="welcome-mark">shellseek</h2>
-                    <p class="welcome-tag">scope-enforced reconnaissance</p>
+                    <img class="welcome-logo" src="{{ asset('images/shellseek-logo.png') }}" alt="shellseek" width="1200" height="215">
                 </section>
             </div>
         </div>

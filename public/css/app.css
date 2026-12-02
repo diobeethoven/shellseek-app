@@ -214,7 +214,7 @@ body.is-chat .main { height: 100vh; height: 100dvh; overflow: hidden; }
 .thinking-dots i { width: 5px; height: 5px; background: var(--text); animation: pulse 1.2s ease-in-out infinite; }
 .thinking-dots i:nth-child(2) { animation-delay: 0.15s; }
 .thinking-dots i:nth-child(3) { animation-delay: 0.3s; }
-@keyframes pulse { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+@keyframes pulse { 0%, 80%, 100% { opacity: 0.8; } 40% { opacity: 1; } }
 
 /* pipeline trace: one compact line */
 .trace { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; }
@@ -396,7 +396,7 @@ select:focus, input:focus { outline: none; border-color: var(--text-muted); }
 .auth-page { min-height: 100vh; }
 .auth-wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 16px; }
 .auth-card { width: 100%; max-width: 380px; border: 1px solid var(--border); background: var(--bg-elev); padding: 22px 22px 18px; display: flex; flex-direction: column; gap: 14px; }
-.auth-logo { display: block; height: 30px; width: auto; }
+.auth-logo { display: block; height: 34px; width: auto; }
 .auth-card h1 { margin: 0; font-size: 15px; }
 .auth-form { display: flex; flex-direction: column; gap: 12px; }
 .auth-field input { width: 100%; box-sizing: border-box; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); padding: 7px 9px; font: 13px/1.4 var(--mono); }
@@ -649,7 +649,7 @@ select:hover { border-color: var(--text-muted); }
 :root {
     --r: 10px;
     --r-sm: 6px;
-    --glow: color-mix(in srgb, var(--logo) 55%, transparent);
+    --glow: color-mix(in srgb, var(--logo) 10%, transparent);
     --bg: #0B0D12;
     --bg-elev: #10131A;
     --surface: #161A23;
@@ -663,14 +663,15 @@ body { background: radial-gradient(ellipse at 50% -10%, #141a2a 0%, var(--bg) 55
 .nav a, .foot-links a { border-radius: var(--r-sm); }
 .nav a { padding: 8px 10px; }
 .nav a.active { background: var(--surface-2); }
-.brand-logo { height: 28px; }
+.brand-logo { height: 30px; }
 
 .section, .card, .panel, .auth-card, .tool, .status-list, .fields, .examples { border-radius: var(--r); }
 .section, .card, .panel { background: var(--bg-elev); }
 .tool > summary { border-radius: var(--r) var(--r) 0 0; }
 .tool:not([open]) > summary { border-radius: var(--r); }
 .log-entry:last-child { border-radius: 0 0 var(--r) var(--r); }
-.btn, .chip, .copy, select, input, textarea, kbd, .badge, .menu-toggle, .composer-send, .msg-user .msg-body { border-radius: var(--r-sm); }
+select, input, .badge, .msg-user .msg-body { border-radius: var(--r-sm); }
+.btn, .chip, .copy, kbd, .menu-toggle, .composer-send { border-radius: 0; }
 .badge { padding: 0 8px; }
 .badge::before { border-radius: 50%; }
 .dot { border-radius: 50%; }
@@ -683,22 +684,55 @@ body { background: radial-gradient(ellipse at 50% -10%, #141a2a 0%, var(--bg) 55
 .btn { font-weight: 600; }
 .btn:not(.btn-ghost) { background: var(--text); color: var(--bg); }
 
-/* composer */
-.composer-box { border-radius: var(--r); background: var(--surface); border-color: var(--border-strong); }
-.composer-box:focus-within { border-color: var(--logo); box-shadow: 0 0 0 3px color-mix(in srgb, var(--logo) 18%, transparent); background: var(--surface); }
-.composer-send { width: 32px; height: 32px; border-radius: var(--r-sm); }
-.is-home .composer-box { border: 1px solid var(--border-strong); border-left: 3px solid var(--logo); border-radius: var(--r); }
-.is-home .composer-box:focus-within { border-color: var(--logo); }
-
-/* start screen: glowing wordmark */
+/* start screen: faint, softly glowing logo (transparent PNG, so the glow follows the letters) */
 .welcome { gap: 10px; }
-.welcome-mark {
-    margin: 0; font: 700 clamp(40px, 8vw, 76px)/1 var(--mono); letter-spacing: -0.02em;
-    color: #EAF2FF;
-    text-shadow: 0 0 8px var(--glow), 0 0 22px var(--glow), 0 0 54px color-mix(in srgb, var(--logo) 35%, transparent);
+.welcome-logo {
+    display: block; width: min(400px, 80%); height: auto; opacity: 0.8; mix-blend-mode: normal; image-rendering: pixelated;
+    filter: drop-shadow(0 0 6px var(--glow)) drop-shadow(0 0 18px var(--glow));
+    animation: logo-breathe 5s ease-in-out infinite;
 }
-.welcome-tag { margin: 0; color: var(--text-faint); font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; }
-.welcome-logo { display: none; }
+@keyframes logo-breathe {
+    0%, 100% { opacity: 0.8; filter: drop-shadow(0 0 5px var(--glow)) drop-shadow(0 0 14px var(--glow)); }
+    50% { opacity: 0.9; filter: drop-shadow(0 0 9px var(--glow)) drop-shadow(0 0 26px var(--glow)); }
+}
 
 .auth-card { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); }
 .section, .card, .panel { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset; }
+
+/* ================================================================ login / register background
+ * Denoise + blur-up: grain starts heavily blurred and sharpens, the card and logo focus in, and a soft
+ * shimmer band drifts across. Pure CSS (no images, no JS). The static end state is the final look, so
+ * reduced-motion users simply get the sharp result.
+ */
+.auth-page { position: relative; overflow: hidden; }
+.auth-page::before, .auth-page::after { content: ""; position: fixed; pointer-events: none; z-index: 0; }
+.auth-page::before {
+    inset: -40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: 0.06;
+    animation: denoise 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.auth-page::after {
+    top: -10%; bottom: -10%; left: 0; width: 38vw;
+    background: rgba(255, 255, 255, 0.05);
+    filter: blur(70px);
+    transform: translateX(-60vw) skewX(-14deg);
+    animation: shimmer 9s ease-in-out 1.2s infinite;
+}
+.auth-wrap { position: relative; z-index: 1; }
+.auth-card, .auth-logo, .auth-foot { animation: blur-up 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.auth-card { animation-delay: 0.25s; }
+.auth-foot { animation-delay: 0.5s; }
+
+@keyframes denoise {
+    from { filter: blur(26px); opacity: 0.22; transform: scale(1.06); }
+    to { filter: blur(0); opacity: 0.06; transform: scale(1); }
+}
+@keyframes blur-up {
+    from { filter: blur(14px); opacity: 0; }
+    to { filter: blur(0); opacity: 1; }
+}
+@keyframes shimmer {
+    0% { transform: translateX(-60vw) skewX(-14deg); }
+    60%, 100% { transform: translateX(110vw) skewX(-14deg); }
+}

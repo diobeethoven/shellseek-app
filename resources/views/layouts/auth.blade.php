@@ -10,7 +10,7 @@
 <body class="auth-page">
 <main class="auth-wrap">
     <section class="auth-card" aria-labelledby="auth-title">
-        <img class="auth-logo" src="{{ asset('images/shellseek-wordmark.png') }}" alt="shellseek" width="305" height="52">
+        <img class="auth-logo" src="{{ asset('images/shellseek-wordmark.png') }}" alt="shellseek" width="1200" height="215">
         <h1 id="auth-title">@yield('title')</h1>
 
         @if (session('status'))
