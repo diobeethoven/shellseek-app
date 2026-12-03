@@ -511,3 +511,7 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
   read-only "configuration" section (Scope Enforcer URL and timeouts, LLM, execution switch, signature verification, the real WARNING approval setting, history management, secret-file presence and mode; never contents).
   Dropped on purpose: the tool-catalog table with binary paths (the Scope Enforcer › Tools tab shows tools without paths). Validation Results stays in the sidebar footer. Tests migrated (suite 1071 passed, 43 skipped);
   `/status` and `/settings` now return 404. Older Progress entries that mention those pages describe the state at that time.
+
+- [x] UI restyle after opencode.ai (2026-12-03, user decision; sidebar kept in its previous look with icons, page and login backgrounds and every logo unchanged): `public/css/app.css` rewritten as one layer (flat hairline panels,
+  4px corners, underlined tabs for filters and the Scope Enforcer sub-navigation, numbered pipeline trace). `box-shadow` now only on the login card (theme test
+  updated). The reference could only be read as text (no CSS), so it is a restyle in that manner, not a copy. No logic, route or UI text changed.

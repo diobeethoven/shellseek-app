@@ -354,7 +354,7 @@ it('filters the log by decision and keeps the outcome filter', function () {
 
 // ------------------------------------------------------------------- theme
 
-it('uses a dark theme with soft corners where glow is limited to the start-screen logo and blue to a few rules', function () {
+it('uses a flat dark theme with small corners where glow is limited to the start-screen logo and blue to a few rules', function () {
     $css = file_get_contents(public_path('css/app.css'));
     $rules = preg_replace('#/\*.*?\*/#s', '', $css); // ignore comments
 
@@ -366,10 +366,10 @@ it('uses a dark theme with soft corners where glow is limited to the start-scree
         // monospace is the default UI font; sans only for explanatory text
         ->and($rules)->toMatch('/body\s*\{[^}]*var\(--mono\)/');
 
-    // box-shadow only on the login card and the dashboard panels
+    // flat panels: box-shadow only on the login card
     preg_match_all('/([^{}]+)\{[^}]*box-shadow\s*:[^}]*\}/', $rules, $shadow);
     expect(array_unique(array_map('trim', $shadow[1])))->toBe([
-        '.auth-card', '.section, .card, .panel',
+        '.auth-card',
     ]);
 
     // blue is defined once (the logo variable)
