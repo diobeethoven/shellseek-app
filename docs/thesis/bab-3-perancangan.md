@@ -228,7 +228,10 @@ Linux: ping (`connectivity_check`); ip, ss, hostname, ifconfig, arp, netstat, ro
 dan free (`local_info`, target `local`); serta tcpdump (`packet_capture`) yang selalu DENY. `tracepath` tidak ada di kebijakan,
 sehingga ditolak. Sentinel `local` hanya diterima aksi `local_info` dan bukan target yang diizinkan. Parameter atau nilai
 yang tidak dikenal ditolak. Untuk `nmap -p`: sampai 1000 port ALLOW, 1001–5000 WARNING, di atasnya serta `-p-` DENY. Target
-jaringan yang terdaftar adalah alias lab `10.99.99.1` dan alamat dokumentasi `192.0.2.1`. Kebijakan adalah milik pengelola
+jaringan yang terdaftar adalah alias lab `10.99.99.1` dan alamat dokumentasi `192.0.2.1`. Pada 2026-12-05 ditambahkan
+`192.168.140.1` (VM 1), `192.168.140.20` dan `172.16.236.128` (VM 2) serta `192.168.140.30` (VM 3, target baru), dengan
+mengubah langsung *ceiling* serta berkas `standard-1` 1.0.0 dan `standard-2` 2.1.0 di VM 2. Nomor versi tetap, tetapi *hash*
+berubah dan perubahan itu tidak tercatat di *audit trail*; hasil pengujian sebelum tanggal tersebut berlaku untuk isi lama. Kebijakan adalah milik pengelola
 backend dan tidak direplikasi di kode Laravel; pengetahuan tool di sisi Laravel hanya berupa katalog sementara
 `config/tools.php` (panduan untuk LLM, nama *binary*, bentuk argumen, dan teks saran paket).
 

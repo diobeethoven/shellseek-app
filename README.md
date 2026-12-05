@@ -25,7 +25,8 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 >   run against an isolated loopback lab alias; everything else was refused at the gate. Backend policy 2.0.2
 >   was active then; since 2026-11-29 policy 2.1.0 is active (flag-based, default-deny; the six recon tools plus basic Linux
 >   commands such as ping, ip and ss, with the sentinel target `local` for local tools). It allows the lab address `10.99.99.1` and the
->   documentation address `192.0.2.1` (TEST-NET-1, RFC 5737, never a real host). Each authorization passes the gate only
+>   documentation address `192.0.2.1` (TEST-NET-1, RFC 5737, never a real host); since 2026-12-05 also the lab VMs
+>   `192.168.140.1`, `192.168.140.20`, `192.168.140.30` and `172.16.236.128` (earlier test reports predate this). Each authorization passes the gate only
 >   once (`replayed`).
 > - **Nothing runs without the user's confirmation** (since 2026-11-28): a validated command is stored as a pending
 >   action and the user always chooses **Execute / Edit / Cancel** (ALLOW), or **Edit / Cancel** (WARNING, DENY, fail-closed).

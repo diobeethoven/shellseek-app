@@ -52,7 +52,9 @@ untuk ALLOW menerbitkan otorisasi bertanda tangan yang diverifikasi aplikasi seb
 
 1. Lingkup hanya *footprinting* dan *scanning* (nmap, traceroute, whois, dig, nslookup, host); **tidak ada fitur eksploitasi**.
 2. Pengujian pada lab terisolasi dengan target berizin: alias `10.99.99.1` (server web statis pada port 8080, DVWA pada
-   port 8081, dan OWASP Juice Shop pada port 3000) dan alamat dokumentasi `192.0.2.1`.
+   port 8081, dan OWASP Juice Shop pada port 3000) dan alamat dokumentasi `192.0.2.1`. Sejak 2026-12-05 daftar target juga
+   memuat mesin virtual lab (`192.168.140.1`, `192.168.140.20`, `192.168.140.30`, `172.16.236.128`); pengujian yang dilaporkan
+   sebelum tanggal itu memakai daftar target lama.
 3. LLM yang diuji satu model lokal (`deepseek-coder:6.7b` melalui Ollama).
 4. Kebijakan yang dipakai adalah versi 2.0.2 dan isinya belum final; sistem tidak bergantung pada isi kebijakan.
 5. Keputusan WARNING ditahan dan tidak dieksekusi; alur persetujuan manusia tidak diimplementasikan (lihat 5.3.1).

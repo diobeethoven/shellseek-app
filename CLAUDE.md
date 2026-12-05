@@ -72,7 +72,8 @@ VM 2 DENYs it. The sentinel `local` is accepted only by `local_info`, never as a
 kept on VM 2 as `scope_rules.json.bak-2.0.2`. Description of the six original tools (unchanged): six tools (whois `domain_lookup`; dig/nslookup/host `dns_lookup`; nmap
 `service_detection` and `port_scan`; traceroute `trace_route`), default-deny, unknown flag or value DENY, `nmap -p`
 ALLOW up to 1000 ports, WARNING up to 5000, DENY above and `-p-`. Allowed targets: the lab alias `10.99.99.1` and the
-documentation address `192.0.2.1`. The policy belongs to Dio (VM 2) and is replaced ONLY by the manual procedure
+documentation address `192.0.2.1`; since 2026-12-05 also the lab VMs `192.168.140.1`, `192.168.140.20`, `192.168.140.30` and
+`172.16.236.128` (see Progress). The policy belongs to Dio (VM 2) and is replaced ONLY by the manual procedure
 (dev file, `policy_check`, `sudo install`, hash, restart). Never use the v1 procedures (1.0.x) of this file or section 3
 of `docs/integration/stage-10b-plan.md`: they would overwrite v2. History: 1.0.1 (v1 schema, nmap + whois only) is kept
 as `scope_rules.json.bak-pre-v2` on VM 2; 1.0 as `scope_rules.json.bak-v1.0`.
@@ -523,3 +524,12 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
 - [x] Scope Enforcer tab made easier to read (2026-12-04, user request): tabs are now Overview, Profiles, Decisions, Tool catalog; Overview shows only rules in use, execution and last check (technical values folded);
   the versions table has Profile, Version, State and View/Activate, while dry run, stricter copy, compare, archive and delete moved to the version page with a one-line explanation each; per-profile and per-tool
   decision tables are folded. No route, permission or logic change. Older entries use the previous tab names (Status, Known tools, Decision summary).
+
+- [x] Lab targets added (2026-12-05, user decision): VM 3 (new Ubuntu Server target, `192.168.140.30`, host-only vmnet1, no gateway; ports 22 and 80 open), VM 1 `192.168.140.1`, VM 2
+  `192.168.140.20` and `172.16.236.128` (given by Dio as VM 2's address on vmnet8/NAT; not independently verified; possibly a DHCP lease, so it could later belong to another machine). Exact IPs only, no subnet.
+  Done by hand on VM 2, run by Dio: (1) `/opt/scope-enforcer/app/storage/ceiling.json` `target_space` (and the ceiling's `allowed_targets`) extended; (2) the STORED `standard-1` 1.0.0 and `standard-2` 2.1.0
+  edited in place in `/var/lib/scope-enforcer/policies` (only `engagement.allowed_targets`, file rewritten; meta and active pointer hashes updated), because the user wanted the same two profiles and versions, not new ones.
+  Consequences: both versions have NEW hashes under unchanged version numbers; the edit is NOT in VM 2's audit trail; every earlier test and evaluation result refers to the content BEFORE this change (2 targets). C4
+  (`192.168.140.20`, `-p 1-65535`) should still be DENY but no longer for the target (not re-run). Backup of the previous store: `/root/se-backup-before-targets` on VM 2 (keep it). A redeploy on VM 2 may overwrite the ceiling.
+  Verified from VM 1 by dry run only (`nmap -sV -p 80`): the four new addresses ALLOW and `192.168.140.50`, `8.8.8.8` DENY on both profiles; `standard-2` active, health ok. NOT done: a Recon run or real execution against the new targets.
+
