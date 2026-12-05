@@ -5,7 +5,7 @@
 
 @section('actions')
     <a class="btn btn-ghost" href="{{ route('recon.show', $log) }}">Open in Recon Workspace</a>
-    <a class="btn btn-ghost" href="{{ route('validations.index') }}">← Back</a>
+    <a class="btn btn-ghost" href="{{ route('history.index') }}">← Log</a>
 @endsection
 
 @section('content')

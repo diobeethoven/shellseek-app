@@ -140,19 +140,19 @@ There are no built-in accounts or default credentials.
 
 UI: a desktop-assistant style layout (sidebar, full-width conversation, composer at the bottom)
 in a flat, square, monochrome theme (monospace UI, sans only for explanatory text; blue only for the logo, the send button and the composer accent;
-decision badges keep their colours). Main navigation (in this order): **Recon Workspace**, **Dashboard**, **Log** and **Scope Enforcer**
+decision badges keep their colours). Main navigation (in this order): **Recon Workspace**, **Dashboard**, **Scope Enforcer** and **Log**
 (`/history`: timeline of every request – prompt, generated command, ALLOW/WARNING/DENY, execution status;
 filter by decision and outcome; per entry **Archive** / **Restore** / **Delete**, an *Archived* tab, and the
 Dashboard counts follow immediately – see `config/history.php`). Recon Workspace opens a start screen (logo with a centred composer); after submitting, the stored result
 (`/recon/{id}`, also linked from the Log) shows the instruction, the generated command, the Scope Enforcer verdict
 (ALLOW green, WARNING yellow, DENY red) and, only if something was executed, the terminal output.
-The **Scope Enforcer** tab is read-only (`/scope-enforcer`): *Status* (VM 2 health, fail-closed mode, the last policy version
-seen on a validation result, last validation time, execution switch active/inactive), *Known tools* (the application's tool
-catalog: name, action, target kind; no binary paths, timeouts or hints), *Decision summary* (ALLOW/WARNING/DENY over 24 hours,
+The **Scope Enforcer** tab is read-only (`/scope-enforcer`): *Overview* (VM 2 health, fail-closed mode, the last policy version
+seen on a validation result, last validation time, execution switch active/inactive), *Tool catalog* (the application's tool
+catalog: name, action, target kind; no binary paths, timeouts or hints), *Decisions* (ALLOW/WARNING/DENY over 24 hours,
 7 days and all time, per tool and the five most common reasons, from the signed-in account's own non-archived history) and
 *Profiles* (the official active profile and every stored version, from the Scope Enforcer admin API with a separate admin token file; for an **admin** also *check only*, upload (always stored inactive), activate (with a reason; the version you saw as active is checked by the Scope Enforcer), archive, delete (soft) and a dry run, plus a **form editor** that derives a new, inactive version by only tightening numeric limits or switching tools off, a **comparison** of two versions and a **batch dry run** (up to 20 commands on both versions, nothing executed), plus the audit trail and the guidance for everyone; every admin action is also recorded locally, and a normal account only reads). It only shows what the application already knows: it has no write
 routes, shows no secrets and changes no policy. See [docs/frontend-contract.md](docs/frontend-contract.md).
-**Validation Results** is linked from the sidebar footer. Health (Scope Enforcer, local LLM, execution, fail-closed mode), a collapsible read-only
+The technical view of one request (`/validations/{id}`) opens from its result page (*Technical details*). Health (Scope Enforcer, local LLM, execution, fail-closed mode), a collapsible read-only
 configuration section (no secrets) and request counts with recent activity are shown on the **Dashboard**; there are no separate System Status or
 Settings pages (removed 2026-11-30 as redundant). The sidebar shows no status and never triggers a health check.
 
@@ -163,7 +163,7 @@ command of every signed-in user is still validated by VM 2, and the user identit
 local database — it is never sent to VM 2 (`requested_by` stays `laravel-app`).
 
 There is **no role that sees other accounts' logs**: every account runs reconnaissance and sees only its
-own requests (Log, Dashboard, Validation Results, result pages; other accounts' entries answer 404). Each
+own requests (Log, Dashboard, result pages; other accounts' entries answer 404). Each
 account may archive, restore and delete only its own log entries (if `HISTORY_MANAGEMENT_ENABLED`). An account can
 additionally be an **admin** (since 2026-11-29), solely to manage Scope Enforcer policy profiles (the Profiles pages of the Scope Enforcer tab): the flag
 gives **no access to other accounts' logs**, there are no user-management pages, and it is set only on VM 1 with

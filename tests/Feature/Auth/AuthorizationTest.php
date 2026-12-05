@@ -83,13 +83,6 @@ it('counts only the account\'s own logs on the dashboard', function () {
         ->assertDontSee('bob prompt')->assertDontSee('legacy prompt');
 });
 
-it('filters Validation Results by owner', function () {
-    // the list shows request ids, not prompts
-    $html = $this->actingAs($this->alice)->get('/validations')->assertOk()->getContent();
-    expect($html)->toContain($this->aliceLog->request_id)
-        ->not->toContain($this->bobLog->request_id)->not->toContain($this->legacyLog->request_id);
-});
-
 it('answers 404 for another account\'s or an ownerless log', function (string $route) {
     $this->actingAs($this->alice);
 

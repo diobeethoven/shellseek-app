@@ -112,7 +112,9 @@ it('shows write controls to an admin only', function () {
 
     paAdmin();
     $admin = $this->get('/scope-enforcer/profiles')->assertOk()->getContent();
-    expect($admin)->toContain('id="upload-link"')->toContain('Activate…')->toContain('Dry run')->toContain('>Archive<')->toContain('>Delete<');
+    expect($admin)->toContain('id="upload-link"')->toContain('Activate…')->not->toContain('>Archive<')->not->toContain('>Delete<');
+    // dry run, archive and delete live on the version page
+    expect($this->get('/scope-enforcer/profiles/custom-1/1.0.0')->getContent())->toContain('Dry run…')->toContain('>Archive<')->toContain('>Delete<');
     // the active version cannot be archived, deleted or activated again; a trashed or ever-active one is not deletable
     expect(preg_match('#<td class="mono">standard-2</td>.*?</tr>#s', $admin, $row))->toBe(1)
         ->and($row[0])->not->toContain('Activate…')->not->toContain('>Archive<')->not->toContain('>Delete<')

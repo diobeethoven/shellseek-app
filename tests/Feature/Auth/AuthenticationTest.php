@@ -242,3 +242,11 @@ it('shows the sign-in and registration UI and its messages in English', function
         expect(preg_match($indonesian, strip_tags($html)))->toBe(0);
     }
 });
+
+it('opens the Recon Workspace after login even when another page was asked for first', function () {
+    User::factory()->create(['username' => 'analyst', 'password' => AUTH_PW]);
+
+    $this->get('/')->assertRedirect(route('login')); // remembers "/" as the intended page
+    $this->post('/login', ['username' => 'analyst', 'password' => AUTH_PW])
+        ->assertRedirect(route('recon.index'));
+});

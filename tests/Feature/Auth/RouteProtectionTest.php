@@ -160,7 +160,7 @@ it('lets an active user reach the application pages', function () {
         '127.0.0.1:11434/api/tags' => Http::response(['models' => []]),
     ]);
 
-    foreach (['/', '/recon', '/history', '/validations'] as $uri) {
+    foreach (['/', '/recon', '/history'] as $uri) {
         $this->get($uri)->assertOk();
     }
 });

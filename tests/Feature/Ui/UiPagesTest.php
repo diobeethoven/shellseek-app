@@ -88,21 +88,17 @@ afterEach(function () {
 
 // ------------------------------------------------------------- every page
 
-it('renders every page with the main navigation (Recon Workspace, Dashboard, Log), the secondary links and no external assets', function (string $url, string $title) {
+it('renders every page with the main navigation (Recon Workspace, Dashboard, Scope Enforcer, Log), no secondary links and no external assets', function (string $url, string $title) {
     $html = $this->get($url)->assertOk()->assertSee($title)->getContent();
 
-    // main navigation: exactly Recon Workspace, Dashboard, Log, Scope Enforcer (in this order) (no New Session button)
+    // main navigation: exactly Recon Workspace, Dashboard, Scope Enforcer, Log (in this order) (no New Session button)
     preg_match('#<nav class="nav" aria-label="Main">(.*?)</nav>#s', $html, $main);
     preg_match_all('#data-nav="([^"]+)"#', $main[1] ?? '', $items);
-    expect($items[1])->toBe(['Recon Workspace', 'Dashboard', 'Log', 'Scope Enforcer']);
+    expect($items[1])->toBe(['Recon Workspace', 'Dashboard', 'Scope Enforcer', 'Log']);
 
-    // the other pages stay reachable from the sidebar footer
-    preg_match('#<nav class="foot-links" aria-label="More">(.*?)</nav>#s', $html, $more);
-    expect($more[1] ?? '')->toContain('>Validation Results</a>')
-        ->not->toContain('System Status')
-        ->not->toContain('>Settings</a>');
+    // no secondary links: the Validation Results list was removed (the Log covers it)
+    expect($html)->not->toContain('foot-links')->not->toContain('>Validation Results</a>');
 
-    expect($more[1] ?? '')->not->toContain('Activity History');
     expect($html)->not->toContain('New Session')
         ->and($html)->not->toContain('data-new-session')
         ->and($html)->not->toContain('Fail-closed mode: on') // status moved to the dashboard
@@ -112,7 +108,6 @@ it('renders every page with the main navigation (Recon Workspace, Dashboard, Log
 })->with([
     'dashboard' => ['/', 'open log'],
     'reconnaissance' => ['/recon', 'Describe a recon task'],
-    'validations' => ['/validations', 'Decisions returned by the Scope Enforcer'],
     'history' => ['/history', 'Every request, including failures'],
 ]);
 
@@ -142,7 +137,7 @@ it('has no sessions list in the sidebar', function () {
 });
 
 it('shows no health status in the sidebar and never checks health to render it', function () {
-    foreach (['/recon', '/history', '/validations'] as $url) {
+    foreach (['/recon', '/history'] as $url) {
         $html = $this->get($url)->assertOk()->getContent();
         preg_match('#<div class="sidebar-foot">(.*?)</div>#s', $html, $foot);
         expect($foot[1] ?? '')->not->toContain('Scope Enforcer')->not->toContain('Local LLM')->not->toContain('dot');
@@ -394,13 +389,50 @@ it('gives buttons hover, press and focus feedback and honours reduced motion', f
 
     foreach (['.btn:hover', '.btn:active', '.btn-ghost:hover', '.chip:active', '.composer-send:hover',
         '.composer-send:active', '.copy:active', '.nav a:hover::before', '.nav a.active::before',
-        '.example:hover::after', '.log-entry:hover::before', '.btn:focus-visible'] as $selector) {
+        '.log-entry:hover::before', '.btn:focus-visible'] as $selector) {
         expect($rules)->toContain($selector);
     }
     // the send button is dimmed while the composer is empty
     expect($rules)->toContain('.composer-box:has(textarea:placeholder-shown) .composer-send')
         // and every animation is switched off for users who ask for reduced motion
         ->and($rules)->toMatch('/prefers-reduced-motion: reduce\)\s*\{\s*\*, \*::before, \*::after \{ transition: none !important; animation: none !important; \}/');
+});
+
+it('fades the content area in on page load without animating the sidebar', function () {
+    $rules = preg_replace('#/\*.*?\*/#s', '', file_get_contents(public_path('css/app.css')));
+
+    expect($rules)->toMatch('/\n\.main \{ animation: page-in 180ms [^;]*backwards; \}/')
+        ->toContain('@keyframes page-in')
+        ->not->toMatch('/\.sidebar[^{]*\{[^}]*page-in/');
+});
+
+it('reveals a result step by step and shows the confirmation card within half a second', function () {
+    $rules = preg_replace('#/\*.*?\*/#s', '', file_get_contents(public_path('css/app.css')));
+
+    expect($rules)->toContain('@keyframes reveal')->toContain('.trace-step:nth-child(4)');
+
+    preg_match('/\.msg-assistant > :not\([^)]*\) \{ animation: reveal (\d+)ms/', $rules, $duration);
+    preg_match('/\.msg-assistant > \.confirm \{ animation-delay: (\d+)ms; \}/', $rules, $delay);
+    expect($duration)->not->toBeEmpty()
+        ->and($delay)->not->toBeEmpty()
+        ->and((int) $duration[1] + (int) $delay[1])->toBeLessThan(500);
+});
+
+it('eases in the Edit panel and detail rows when they are opened', function () {
+    $rules = preg_replace('#/\*.*?\*/#s', '', file_get_contents(public_path('css/app.css')));
+
+    expect($rules)->toMatch('/\.js \.confirm-edit\.is-open,\s*\.tool\[open\] > \.tool-body,\s*details\.section\[open\] > :not\(summary\) \{ animation: reveal 180ms/');
+});
+
+it('glides the composer off the start screen without delaying the submit or ignoring reduced motion', function () {
+    $js = file_get_contents(public_path('js/app.js'));
+    preg_match('/function leaveStartScreen\(home\) \{(.*?)\n    \}/s', $js, $fn);
+
+    expect($fn[1] ?? '')->toContain('prefers-reduced-motion: reduce')
+        ->toContain("classList.remove('is-home')")
+        ->toContain('box.animate(')
+        ->not->toContain('preventDefault')
+        ->not->toContain('setTimeout');
 });
 
 // ------------------------------------------------------------------ badges
@@ -411,7 +443,7 @@ it('uses green/yellow/red badges for ALLOW/WARNING/DENY and labels fail-closed',
     uiRow(['decision' => 'DENY']);
     uiRow(['decision' => 'DENY', 'origin' => 'fail_closed', 'risk_level' => null, 'outcome' => 'fail_closed']);
 
-    $this->get('/validations')->assertOk()
+    $this->get('/history')->assertOk()
         ->assertSee('class="badge badge-allow" data-decision="ALLOW"', false)
         ->assertSee('class="badge badge-warning" data-decision="WARNING"', false)
         ->assertSee('class="badge badge-deny" data-decision="DENY"', false)
@@ -422,12 +454,8 @@ it('uses green/yellow/red badges for ALLOW/WARNING/DENY and labels fail-closed',
         ->toContain('.badge-allow')->toContain('.badge-warning')->toContain('.badge-deny');
 });
 
-it('filters validation results by decision', function () {
-    uiRow(['decision' => 'ALLOW', 'risk_level' => 'LOW', 'request_id' => 'REQ-allow-row']);
-    uiRow(['decision' => 'DENY', 'request_id' => 'REQ-deny-row']);
-
-    $this->get('/validations?decision=ALLOW')->assertOk()->assertSee('REQ-allow-row')->assertDontSee('REQ-deny-row');
-    $this->get('/validations?decision=bogus')->assertOk()->assertSee('REQ-allow-row')->assertSee('REQ-deny-row');
+it('has no Validation Results list page any more', function () {
+    $this->get('/validations')->assertNotFound();
 });
 
 // ----------------------------------------------------------- detail page
@@ -469,7 +497,7 @@ it('escapes untrusted stored data everywhere', function () {
     $evil = '<img src=x onerror=alert(1)>';
     $log = uiRow(['instruction' => $evil, 'target' => $evil, 'reasons' => [$evil], 'stdout' => $evil, 'execution_status' => 'completed', 'outcome' => 'executed']);
 
-    foreach (['/', '/history', '/validations', '/validations/'.$log->id, '/recon/'.$log->id] as $url) {
+    foreach (['/', '/history', '/validations/'.$log->id, '/recon/'.$log->id] as $url) {
         $this->get($url)->assertOk()->assertDontSee($evil, false)->assertSee(e($evil), false);
     }
 });
@@ -566,7 +594,7 @@ it('flags an insecure secret file', function () {
 it('never renders any secret on any page', function () {
     uiRow(['instruction' => 'masked already: ********']);
 
-    foreach (['/', '/recon', '/recon/'.ActivityLog::sole()->id, '/validations', '/history'] as $url) {
+    foreach (['/', '/recon', '/recon/'.ActivityLog::sole()->id, '/history'] as $url) {
         expect(str_contains($this->get($url)->getContent(), UI_TOKEN))->toBeFalse("token on {$url}");
     }
 });

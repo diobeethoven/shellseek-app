@@ -1,17 +1,20 @@
 @extends('layouts.app')
 
 @section('title', 'Scope Enforcer')
-@section('subtitle', 'Read-only · policy profiles and versions')
+@section('subtitle', 'The rule sets the Scope Enforcer can use')
 
 @section('content')
     @include('scope-enforcer._nav', ['active' => 'profiles'])
 
     @php $isAdmin = auth()->user()->isAdmin(); @endphp
-    <div class="row" style="margin-bottom:14px" id="profile-links">
-        <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.audit') }}">Audit trail</a>
-        <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.guide') }}">Guide</a>
-        @if ($isAdmin)<a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.compare') }}" id="compare-link">Compare versions…</a>@endif
+    <p class="muted">A <strong>profile</strong> is a set of rules that decides ALLOW, WARNING or DENY. Only one is active, and it applies to every account.</p>
+
+    <div class="row link-bar" id="profile-links">
         @if ($isAdmin)<a class="btn btn-sm" href="{{ route('scope-enforcer.profiles.upload') }}" id="upload-link">Upload a version…</a>@endif
+        <span class="spacer"></span>
+        <a href="{{ route('scope-enforcer.profiles.audit') }}">Audit trail</a>
+        <a href="{{ route('scope-enforcer.profiles.guide') }}">Guide</a>
+        @if ($isAdmin)<a href="{{ route('scope-enforcer.profiles.compare') }}" id="compare-link">Compare versions</a>@endif
     </div>
 
     @if (! $active->isOk())
@@ -50,15 +53,17 @@
 
         <section class="card" style="margin-bottom:14px">
             <div class="card-head"><h2>Active profile (official)</h2><span class="dot {{ ($runtime['state'] ?? '') === 'ok' && ! $runtimeDiffers ? 'ok' : 'warn' }}"></span></div>
-            <div class="card-body">
-                <dl class="kv">
-                    <dt>Profile</dt><dd id="active-profile" class="mono">{{ $pointer['profile_id'] }}</dd>
-                    <dt>Version</dt><dd id="active-version" class="mono">{{ $pointer['version'] }}</dd>
-                    <dt>SHA-256</dt><dd class="mono">{{ substr($pointer['sha256'], 0, 16) }}…</dd>
-                    <dt>Activated</dt><dd>{{ $pointer['activated_at'] ?? '—' }} by <span class="mono">{{ $pointer['activated_by'] ?? '—' }}</span></dd>
-                    <dt>Reason</dt><dd>{{ $pointer['reason'] ?? '—' }}</dd>
-                    <dt>Running service</dt><dd id="runtime-state">{{ $runtime['state'] }}@if (! $runtimeDiffers) · same as the pointer @endif</dd>
-                </dl>
+            <div class="card-body stack">
+                <div class="lead"><span id="active-profile" class="mono">{{ $pointer['profile_id'] }}</span> <span id="active-version" class="mono">{{ $pointer['version'] }}</span></div>
+                <details class="more">
+                    <summary>Details</summary>
+                    <dl class="kv">
+                        <dt>SHA-256</dt><dd class="mono">{{ substr($pointer['sha256'], 0, 16) }}…</dd>
+                        <dt>Activated</dt><dd>{{ $pointer['activated_at'] ?? '—' }} by <span class="mono">{{ $pointer['activated_by'] ?? '—' }}</span></dd>
+                        <dt>Reason</dt><dd>{{ $pointer['reason'] ?? '—' }}</dd>
+                        <dt>Running service</dt><dd id="runtime-state">{{ $runtime['state'] }}@if (! $runtimeDiffers) · same as the pointer @endif</dd>
+                    </dl>
+                </details>
             </div>
         </section>
     @endif
@@ -72,7 +77,7 @@
         @else
             <div class="table-wrap">
                 <table id="profile-versions">
-                    <thead><tr><th>Profile</th><th>Version</th><th>State</th><th>Ever active</th><th>Created</th><th>By</th><th>SHA-256</th><th>Size</th><th>Actions</th></tr></thead>
+                    <thead><tr><th>Profile</th><th>Version</th><th>State</th><th>Actions</th></tr></thead>
                     <tbody>
                     @foreach ($byProfile as $profile => $versions)
                         @foreach ($versions as $v)
@@ -80,27 +85,11 @@
                                 <td class="mono">{{ $profile }}</td>
                                 <td class="mono">{{ $v['version'] }}</td>
                                 <td>@if ($v['state'] === 'active')<span class="badge badge-allow">ACTIVE</span>@else<span class="badge badge-neutral">{{ strtoupper($v['state']) }}</span>@endif</td>
-                                <td>{{ $v['ever_active'] ? 'yes' : 'no' }}</td>
-                                <td>{{ $v['created_at'] ?? '—' }}</td>
-                                <td class="mono">{{ $v['created_by'] ?? '—' }}</td>
-                                <td class="mono">{{ substr($v['sha256'], 0, 12) }}…</td>
-                                <td>{{ $v['size'] !== null ? number_format($v['size'] / 1024, 0).' KB' : '—' }}</td>
                                 <td>
                                     <div class="row">
                                         <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.show', [$profile, $v['version']]) }}">View</a>
-                                        @if ($isAdmin && ! in_array($v['state'], ['trashed'], true))
-                                            @if ($v['state'] !== 'active')<a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.activate.form', [$profile, $v['version']]) }}">Activate…</a>@endif
-                                            <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.evaluate.form', [$profile, $v['version']]) }}">Dry run</a>
-                                            @if ($v['state'] !== 'active' && $v['state'] !== 'archived')
-                                                <form method="POST" action="{{ route('scope-enforcer.profiles.archive', [$profile, $v['version']]) }}" data-confirm="Archive {{ $profile }} {{ $v['version'] }}? It stays stored and in the audit trail.">
-                                                    @csrf<button class="btn btn-ghost btn-sm" type="submit">Archive</button>
-                                                </form>
-                                            @endif
-                                            @if ($v['state'] !== 'active' && ! $v['ever_active'])
-                                                <form method="POST" action="{{ route('scope-enforcer.profiles.trash', [$profile, $v['version']]) }}" data-confirm="Delete {{ $profile }} {{ $v['version'] }}? This is a soft delete of a version that was never active; the audit trail keeps its history.">
-                                                    @csrf @method('DELETE')<button class="btn btn-ghost btn-sm btn-danger" type="submit">Delete</button>
-                                                </form>
-                                            @endif
+                                        @if ($isAdmin && ! in_array($v['state'], ['active', 'trashed'], true))
+                                            <a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles.activate.form', [$profile, $v['version']]) }}">Activate…</a>
                                         @endif
                                     </div>
                                 </td>
@@ -113,13 +102,11 @@
         @endif
     </section>
 
-    <p class="muted" style="margin-top:14px">
+    <p class="muted">
         @if ($isAdmin)
-            You are an admin: you can upload, activate, archive and delete versions. The Scope Enforcer checks every file (schema, ceiling,
-            hash) and records every change; the ceiling can only be changed on its host. Activating a version applies to every account.
+            You are an admin. Open a version with <strong>View</strong> to dry run, archive or delete it. The Scope Enforcer checks every file and records every change.
         @else
             This page only reads. Only an admin account can upload, activate, archive or delete a version.
         @endif
-        The chat and the validation requests have no profile choice: the active profile is the one an admin activated.
     </p>
 @endsection

@@ -85,7 +85,7 @@ it('shows the official active profile and every version', function () {
     expect($html)->toContain('id="active-profile" class="mono">standard-2')->toContain('id="active-version" class="mono">2.1.0')
         ->and($html)->toContain('aaaaaaaaaaaaaaaa…')->toContain('cli-init')->toContain('initial import')
         ->and($html)->toContain('id="profile-versions"')->toContain('standard-1')->toContain('1.0.0')->toContain('INACTIVE')->toContain('ACTIVE')
-        ->and($html)->toContain('802 KB')->toContain('804 KB')->toContain('same as the pointer')
+        ->and($html)->toContain('same as the pointer')
         ->and($html)->not->toContain('id="profiles-unavailable"')->not->toContain('id="runtime-differs"')->not->toContain('id="differs-from-last-seen"');
 });
 

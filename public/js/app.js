@@ -142,26 +142,29 @@
         }
     });
 
-    // Example prompts fill the composer and select the <placeholder> to replace.
-    document.querySelectorAll('[data-example]').forEach(function (ex) {
-        ex.addEventListener('click', function () {
-            var text = ex.getAttribute('data-example');
-            input.value = text;
-            grow();
-            input.focus();
-            var start = text.indexOf('<');
-            var end = text.indexOf('>', start);
-            if (start >= 0 && end > start) {
-                input.setSelectionRange(start, end + 1);
-            }
-        });
-    });
-
     function el(tag, cls, text) {
         var node = document.createElement(tag);
         if (cls) { node.className = cls; }
         if (text !== undefined) { node.textContent = text; } // never innerHTML with user text
         return node;
+    }
+
+    // Leave the start screen: the composer box glides from the centre to the bottom and
+    // widens, instead of jumping. Cosmetic only; the submit is never delayed.
+    function leaveStartScreen(home) {
+        var box = form.querySelector('.composer-box');
+        var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var from = box && box.getBoundingClientRect();
+        home.classList.remove('is-home');
+        if (!box || still || typeof box.animate !== 'function') { return; }
+
+        var to = box.getBoundingClientRect();
+        var left = Math.max(0, from.left - to.left);
+        var right = Math.max(0, to.right - from.right);
+        box.animate([
+            { transform: 'translateY(' + (from.top - to.top) + 'px)', clipPath: 'inset(0 ' + right + 'px 0 ' + left + 'px)' },
+            { transform: 'translateY(0)', clipPath: 'inset(0 0 0 0)' }
+        ], { duration: 320, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
     }
 
     // Pending state: show the new request immediately while the local LLM
@@ -202,7 +205,7 @@
         thread.replaceChildren(user, bot); // a submit is always a new request
 
         var home = document.querySelector('[data-home]');
-        if (home) { home.classList.remove('is-home'); } // leave the start screen
+        if (home) { leaveStartScreen(home); }
 
         var heading = document.querySelector('.chat-head h1');
         if (heading) { heading.textContent = 'Recon Workspace'; }

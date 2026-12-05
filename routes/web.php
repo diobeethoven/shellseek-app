@@ -48,7 +48,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/cancel', [PendingActionController::class, 'cancel'])->name('pending.cancel');
     });
 
-    Route::get('/validations', [ValidationController::class, 'index'])->name('validations.index');
     Route::get('/validations/{log}', [ValidationController::class, 'show'])->whereNumber('log')->name('validations.show');
 
     Route::get('/history', [HistoryController::class, 'index'])->name('history.index');

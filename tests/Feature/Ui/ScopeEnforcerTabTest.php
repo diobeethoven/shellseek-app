@@ -98,7 +98,7 @@ it('shows every page with the main navigation entry', function (string $url) {
     $html = $this->get($url)->assertOk()->getContent();
 
     expect($html)->toContain('data-nav="Scope Enforcer"')->toContain('aria-label="Scope Enforcer sections"')
-        ->and($html)->toContain('Known tools')->toContain('Decision summary')->toContain('Profiles');
+        ->and($html)->toContain('>Overview</a>')->toContain('>Tool catalog</a>')->toContain('>Decisions</a>')->toContain('>Profiles</a>');
 })->with(SET_PAGES);
 
 // The Profiles page is different since the admin write routes exist (POST /scope-enforcer/profiles is the upload):

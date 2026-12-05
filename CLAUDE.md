@@ -153,8 +153,8 @@ Dio and the supervisor), there is no automatic execution:
 Everything is logged. Communication failures (VM 2 down, timeout, bad JSON, 401/413/500, bad signature) = DENY.
 
 UI: dark navy/charcoal security-dashboard theme, responsive. Menu: Dashboard, Reconnaissance,
-Validation Results, Activity History, System Status and Settings (the last two REMOVED 2026-11-30, see Progress; their useful parts are on the Dashboard) — since 2026-11-20 the main nav order is Recon Workspace, Dashboard, Log
-(= Activity History); since 2026-11-29 a fourth item **Scope Enforcer** (read-only tab, see Progress); the rest are linked from the sidebar footer. Badges: ALLOW green, WARNING yellow, DENY red. When the Scope Enforcer is
+Validation Results, Activity History, System Status and Settings (the last two REMOVED 2026-11-30, see Progress; their useful parts are on the Dashboard) — since 2026-12-03 the main nav order is Recon Workspace, Dashboard,
+**Scope Enforcer** (tab, see Progress), Log (= Activity History); login always opens the Recon Workspace; the rest are linked from the sidebar footer. Badges: ALLOW green, WARNING yellow, DENY red. When the Scope Enforcer is
 unreachable show clearly that it is "treated as DENY".
 
 ## 7. Security rules (always)
@@ -515,3 +515,11 @@ Remaining: human approval of WARNING (decided not to implement: research limitat
 - [x] UI restyle after opencode.ai (2026-12-03, user decision; sidebar kept in its previous look with icons, page and login backgrounds and every logo unchanged): `public/css/app.css` rewritten as one layer (flat hairline panels,
   4px corners, underlined tabs for filters and the Scope Enforcer sub-navigation, numbered pipeline trace). `box-shadow` now only on the login card (theme test
   updated). The reference could only be read as text (no CSS), so it is a restyle in that manner, not a copy. No logic, route or UI text changed.
+
+- [x] Cleanup (2026-12-04, user decision): removed Laravel leftovers (`welcome.blade.php`, `resources/css|js`, `vite.config.js`, `package.json`, `composer dev` and the npm steps of `composer setup`, `artisan inspire`),
+  the unused example-prompt code and CSS, and the default "Test User" in `DatabaseSeeder` (now empty). The **Validation Results** list page (`/validations`) and the sidebar footer link were removed because the Log
+  covers them; the per-request technical view `/validations/{id}` stays. Older entries that mention the list describe the state at that time.
+
+- [x] Scope Enforcer tab made easier to read (2026-12-04, user request): tabs are now Overview, Profiles, Decisions, Tool catalog; Overview shows only rules in use, execution and last check (technical values folded);
+  the versions table has Profile, Version, State and View/Activate, while dry run, stricter copy, compare, archive and delete moved to the version page with a one-line explanation each; per-profile and per-tool
+  decision tables are folded. No route, permission or logic change. Older entries use the previous tab names (Status, Known tools, Decision summary).

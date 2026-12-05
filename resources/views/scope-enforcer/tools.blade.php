@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Scope Enforcer')
-@section('subtitle', 'Read-only · tools the application knows about')
+@section('subtitle', 'Tools the application knows how to run')
 
 @section('content')
     @include('scope-enforcer._nav', ['active' => 'tools'])
@@ -9,14 +9,14 @@
     <div class="alert" role="note">
         <span class="alert-icon">i</span>
         <div>
-            <strong>This is the application's tool catalog, not a policy.</strong>
+            <strong>This is the application's tool catalog, not a policy. Being listed here does not mean a command is allowed.</strong>
             It tells the language model which action to use and tells ShellSeek how to run a tool. Which commands are allowed is
             decided only by the Scope Enforcer, and a tool that is not listed here is still sent to it (and normally denied).
         </div>
     </div>
 
     <section class="card">
-        <div class="card-head"><h2>Known tools</h2><span class="hint">{{ count($tools) }} tools</span></div>
+        <div class="card-head"><h2>Tool catalog</h2><span class="hint">{{ count($tools) }} tools</span></div>
         @if ($tools === [])
             <div class="empty">No tools configured. Commands can still be validated, but nothing can be executed.</div>
         @else

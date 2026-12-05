@@ -16,7 +16,7 @@ use Illuminate\View\View;
  * Every account sees only its own entries (ActivityLogPolicy).
  *
  * Manual management per entry (own entries only): Archive (hidden from Log,
- * Dashboard and Validation Results, restorable), Restore, Delete
+ * Dashboard, restorable), Restore, Delete
  * (permanent). These only change history rows: they never validate or
  * execute anything. Disabled by HISTORY_MANAGEMENT_ENABLED=false; rows of a
  * request that is still running are locked (see ActivityLog::isManageable()).

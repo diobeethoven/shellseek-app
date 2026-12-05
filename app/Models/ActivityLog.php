@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * History of one user request. Written only through HistoryLogService
  * (which masks secrets); read by the UI. Archived rows (archived_at set)
- * are hidden from the Log, Dashboard and Validation Results.
+ * are hidden from the Log and Dashboard.
  */
 class ActivityLog extends Model
 {
@@ -68,7 +68,7 @@ class ActivityLog extends Model
         abort_unless(auth()->user()?->can('view', $log) === true, 404);
     }
 
-    /** Rows shown in the Log, Dashboard and Validation Results. */
+    /** Rows shown in the Log and Dashboard. */
     public function scopeActive(Builder $query): void
     {
         $query->whereNull('archived_at');

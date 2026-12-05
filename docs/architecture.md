@@ -165,7 +165,7 @@ itself is not stored.
 | Gate | `gate_refusal` |
 | Execution | `execution_status`, `exit_code`, `argv` (JSON), `stdout`/`stderr` (≤ 64 KB), `execution_duration_ms`, `execution_reason`, `tool_version` |
 | Ownership | `user_id` (nullable FK to `users`, null on delete; local only, never sent to the Scope Enforcer; null for rows created before login existed) |
-| Management | `archived_at` (set = archived: hidden from Log, Dashboard and Validation Results, restorable) |
+| Management | `archived_at` (set = archived: hidden from Log and Dashboard, restorable) |
 
 **Manual history management** (Log page, `HistoryController`): *Archive* sets `archived_at`, *Restore* clears it,
 *Delete* removes the row permanently. The Dashboard computes its counts live from non-archived rows, so it is
@@ -358,9 +358,9 @@ inside the `auth` + `active` middleware, so any other method answers 404 or 405.
 
 | Page | Route | Data |
 |---|---|---|
-| Status | `/scope-enforcer` | `SystemStatusService` (cached 15 s, so an unreachable VM 2 renders as "Unreachable", never an error), fail-closed mode (always on), the last `policy_version` and the time of the last validation from the account's own `activity_logs`, execution switch shown only as active or inactive |
-| Known tools | `/scope-enforcer/tools` | `config/tools.php`: name, action, target kind, and whether the binary exists. Never the binary path, timeout, package, version arguments or LLM hint |
-| Decision summary | `/scope-enforcer/decisions` | `DecisionSummary` over `activity_logs` (`decision`, `tool`, `reasons`, `created_at`) |
+| Overview | `/scope-enforcer` | `SystemStatusService` (cached 15 s, so an unreachable VM 2 renders as "Unreachable", never an error), fail-closed mode (always on), the last `policy_version` and the time of the last validation from the account's own `activity_logs`, execution switch shown only as active or inactive |
+| Tool catalog | `/scope-enforcer/tools` | `config/tools.php`: name, action, target kind, and whether the binary exists. Never the binary path, timeout, package, version arguments or LLM hint |
+| Decisions | `/scope-enforcer/decisions` | `DecisionSummary` over `activity_logs` (`decision`, `tool`, `reasons`, `created_at`) |
 | Profiles | `/scope-enforcer/profiles` | `ScopeEnforcerAdminClient` (read-only `GET /admin/v1/active` and `/admin/v1/policies`, admin token from `SCOPE_ENFORCER_ADMIN_TOKEN_FILE`): the official active profile, the versions, and warnings when the last validation or the running service differs from the pointer. No controls |
 
 The policy version is labelled "last version seen": `GET /health` only returns `{"status":"ok"}`, so it is never presented as the

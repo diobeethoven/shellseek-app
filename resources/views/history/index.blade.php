@@ -36,7 +36,7 @@
         </div>
 
         @if ($archived)
-            <div class="note">Archived entries are hidden from the Log, Dashboard and Validation Results. Restore brings them back; Delete removes them permanently.</div>
+            <div class="note">Archived entries are hidden from the Log and Dashboard. Restore brings them back; Delete removes them permanently.</div>
         @endif
 
         @if ($logs->isEmpty())

@@ -14,7 +14,7 @@ uses(RefreshDatabase::class);
 
 /*
 | Manual Archive / Restore / Delete on the Log page, and that the Dashboard,
-| Log and Validation Results stay in sync with it. No network (health faked),
+| Log stay in sync with it. No network (health faked),
 | no secrets (token file points to a missing temp path), nothing executed.
 */
 
@@ -80,7 +80,7 @@ it('shows Archive and Delete for finished entries on the Log page only', functio
     $this->get('/')->assertOk()->assertDontSee(route('history.archive', $log));
 });
 
-it('archives an entry: hidden from Log, Dashboard and Validation Results, listed under Archived', function () {
+it('archives an entry: hidden from Log and Dashboard, listed under Archived', function () {
     $keep = hmRow(['instruction' => 'hm kept row', 'decision' => 'ALLOW', 'risk_level' => 'LOW', 'outcome' => 'executed',
         'execution_status' => 'completed', 'exit_code' => 0, 'reasons' => []]);
     $gone = hmRow(['instruction' => 'hm archived row']);
@@ -101,7 +101,6 @@ it('archives an entry: hidden from Log, Dashboard and Validation Results, listed
 
     expect(hmLogList($this->get('/history')->assertSee('Archived (1)')->getContent()))
         ->toContain('hm kept row')->not->toContain('hm archived row');
-    expect($this->get('/validations')->getContent())->not->toContain('hm archived row');
 
     expect(hmLogList($this->get('/history?view=archived')->assertOk()->getContent()))
         ->toContain('hm archived row')->not->toContain('hm kept row')

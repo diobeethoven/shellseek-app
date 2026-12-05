@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Scope Enforcer')
-@section('subtitle', 'Read-only · decisions on your own requests (archived entries excluded)')
+@section('subtitle', 'What happened to your own requests (archived entries excluded)')
 
 @section('content')
     @include('scope-enforcer._nav', ['active' => 'decisions'])
@@ -38,7 +38,31 @@
     </section>
 
     <section class="card" style="margin-top:14px">
-        <div class="card-head"><h2>By policy profile</h2><span class="hint">profile reported by the Scope Enforcer, all time</span></div>
+        <div class="card-head"><h2>Most common reasons</h2><span class="hint">WARNING and DENY, top {{ \App\Services\History\DecisionSummary::TOP_REASONS }}</span></div>
+        @if ($summary['reasons'] === null)
+            <div class="empty">Not available.</div>
+        @elseif ($summary['reasons'] === [])
+            <div class="empty">No reasons recorded yet.</div>
+        @else
+            <div class="table-wrap">
+                <table id="decision-reasons">
+                    <thead><tr><th>Reason (as sent by the Scope Enforcer)</th><th>Count</th></tr></thead>
+                    <tbody>
+                    @foreach ($summary['reasons'] as $row)
+                        <tr>
+                            <td>{{ \Illuminate\Support\Str::limit($row['reason'], 200) }}</td>
+                            <td>{{ $row['total'] }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted" style="padding:0 16px 12px">Reasons are counted as stored; a reason that contains a number is counted per distinct text.</p>
+        @endif
+    </section>
+
+    <details class="section">
+        <summary class="section-title">By policy profile (all time)</summary>
         @if ($summary['profiles'] === [])
             <div class="empty">No requests yet.</div>
         @else
@@ -61,11 +85,10 @@
             </div>
             <p class="muted" style="padding:0 16px 12px">"not available" covers older entries and requests that never reached the Scope Enforcer.</p>
         @endif
-    </section>
+        </details>
 
-    <div class="grid grid-2" style="margin-top:14px">
-        <section class="card">
-            <div class="card-head"><h2>By tool</h2><span class="hint">all time, most used first</span></div>
+    <details class="section">
+        <summary class="section-title">By tool (all time, most used first)</summary>
             @if ($summary['tools'] === [])
                 <div class="empty">No requests with a tool yet.</div>
             @else
@@ -90,30 +113,5 @@
                     <p class="muted" style="padding:0 16px 12px">{{ $summary['tools_hidden'] }} more tool(s) not shown.</p>
                 @endif
             @endif
-        </section>
-
-        <section class="card">
-            <div class="card-head"><h2>Most common reasons</h2><span class="hint">WARNING and DENY, top {{ \App\Services\History\DecisionSummary::TOP_REASONS }}</span></div>
-            @if ($summary['reasons'] === null)
-                <div class="empty">Not available.</div>
-            @elseif ($summary['reasons'] === [])
-                <div class="empty">No reasons recorded yet.</div>
-            @else
-                <div class="table-wrap">
-                    <table id="decision-reasons">
-                        <thead><tr><th>Reason (as sent by the Scope Enforcer)</th><th>Count</th></tr></thead>
-                        <tbody>
-                        @foreach ($summary['reasons'] as $row)
-                            <tr>
-                                <td>{{ \Illuminate\Support\Str::limit($row['reason'], 200) }}</td>
-                                <td>{{ $row['total'] }}</td>
-                            </tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                <p class="muted" style="padding:0 16px 12px">Reasons are counted as stored; a reason that contains a number is counted per distinct text.</p>
-            @endif
-        </section>
-    </div>
+            </details>
 @endsection
