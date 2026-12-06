@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 660" width="1010" height="660" font-family="Helvetica, Arial, sans-serif">
+  <title>ShellSeek architecture</title>
+  <desc>The browser talks to the Laravel app on VM 1. The app asks a local LLM for a command, sends it to the Scope Enforcer on VM 2, and runs it against lab targets only after a signed ALLOW.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect width="1010" height="660" fill="#ffffff"/>
+
+  <!-- Browser -->
+  <rect x="20" y="230" width="150" height="80" rx="8" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+  <text x="95" y="265" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">User</text>
+  <text x="95" y="285" text-anchor="middle" font-size="12" fill="#334155">browser, 127.0.0.1</text>
+
+  <!-- VM 1 -->
+  <rect x="210" y="30" width="400" height="500" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="230" y="55" font-size="14" font-weight="bold" fill="#1d4ed8">VM 1 · Parrot OS · 192.168.140.1</text>
+
+  <rect x="228" y="72" width="364" height="272" rx="8" fill="#ffffff" stroke="#1d4ed8"/>
+  <text x="410" y="94" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">ShellSeek (Laravel 12)</text>
+  <g font-size="12" fill="#0f172a">
+    <rect x="246" y="106" width="328" height="38" rx="5" fill="#dbeafe"/>
+    <text x="260" y="124">Recon pipeline</text><text x="260" y="138" fill="#475569">prepare the command, never run it</text>
+    <rect x="246" y="152" width="328" height="38" rx="5" fill="#dbeafe"/>
+    <text x="260" y="170">Pending action</text><text x="260" y="184" fill="#475569">you choose Execute / Edit / Cancel</text>
+    <rect x="246" y="198" width="328" height="38" rx="5" fill="#dbeafe"/>
+    <text x="260" y="216">ExecutionGate</text><text x="260" y="230" fill="#475569">signature, 60 s expiry, same command, single use</text>
+    <rect x="246" y="244" width="328" height="38" rx="5" fill="#dbeafe"/>
+    <text x="260" y="262">ExecutionService</text><text x="260" y="276" fill="#475569">argument array, no shell, timeout, output cap</text>
+    <rect x="246" y="290" width="328" height="38" rx="5" fill="#dbeafe"/>
+    <text x="260" y="308">History log (SQLite)</text><text x="260" y="322" fill="#475569">every step recorded, secrets masked</text>
+  </g>
+
+  <rect x="228" y="372" width="170" height="86" rx="8" fill="#ffffff" stroke="#1d4ed8"/>
+  <text x="313" y="396" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">Ollama (local LLM)</text>
+  <text x="313" y="415" text-anchor="middle" font-size="12" fill="#475569">deepseek-coder:6.7b</text>
+  <text x="313" y="432" text-anchor="middle" font-size="12" fill="#475569">127.0.0.1:11434 only</text>
+
+  <rect x="422" y="372" width="170" height="86" rx="8" fill="#ffffff" stroke="#1d4ed8"/>
+  <text x="507" y="396" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">Recon tools</text>
+  <text x="507" y="415" text-anchor="middle" font-size="12" fill="#475569">nmap, whois, dig, ping,</text>
+  <text x="507" y="432" text-anchor="middle" font-size="12" fill="#475569">traceroute, ip, ss ...</text>
+
+  <text x="410" y="490" text-anchor="middle" font-size="12" fill="#475569">Secrets only in mode-600 files, never in .env</text>
+  <text x="410" y="508" text-anchor="middle" font-size="12" fill="#475569">Never runs as root</text>
+
+  <!-- VM 2 -->
+  <rect x="700" y="30" width="300" height="320" rx="10" fill="#fef2f2" stroke="#b91c1c" stroke-width="2"/>
+  <text x="720" y="55" font-size="14" font-weight="bold" fill="#b91c1c">VM 2 · Ubuntu 24.04 · 192.168.140.20</text>
+  <rect x="718" y="72" width="264" height="262" rx="8" fill="#ffffff" stroke="#b91c1c"/>
+  <text x="850" y="94" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">Scope Enforcer (FastAPI)</text>
+  <g font-size="12" fill="#0f172a">
+    <rect x="734" y="106" width="232" height="34" rx="5" fill="#fee2e2"/>
+    <text x="746" y="127">Parser, target, tool, parameter checks</text>
+    <rect x="734" y="148" width="232" height="34" rx="5" fill="#fee2e2"/>
+    <text x="746" y="169">Risk assessment, decision engine</text>
+    <rect x="734" y="190" width="232" height="34" rx="5" fill="#fee2e2"/>
+    <text x="746" y="211">Policy profile (admin-only, default-deny)</text>
+    <rect x="734" y="232" width="232" height="34" rx="5" fill="#fee2e2"/>
+    <text x="746" y="253">Signed authorization (HMAC, 60 s)</text>
+    <rect x="734" y="274" width="232" height="34" rx="5" fill="#fee2e2"/>
+    <text x="746" y="295">Own audit history, fail-closed</text>
+  </g>
+  <text x="850" y="326" text-anchor="middle" font-size="11" fill="#475569">Only 192.168.140.1 may reach port 8000</text>
+
+  <!-- Targets -->
+  <rect x="700" y="400" width="300" height="130" rx="10" fill="#f0fdf4" stroke="#15803d" stroke-width="2"/>
+  <text x="720" y="425" font-size="14" font-weight="bold" fill="#15803d">Authorized lab targets only</text>
+  <g font-size="12" fill="#334155">
+    <text x="720" y="450">VM 3 · 192.168.140.30 (SSH, nginx)</text>
+    <text x="720" y="470">Lab alias 10.99.99.1 (DVWA, Juice Shop)</text>
+    <text x="720" y="490">Lab VMs and a few authorized domains</text>
+    <text x="720" y="510">No exploitation, recon only</text>
+  </g>
+
+  <!-- Arrows -->
+  <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M170,270 L226,270"/>
+    <path d="M330,346 L330,370"/>
+    <path d="M594,170 L698,170"/>
+    <path d="M698,230 L594,230"/>
+    <path d="M507,346 L507,370"/>
+    <path d="M594,430 L698,450"/>
+  </g>
+  <g font-size="12" font-weight="bold" fill="#ffffff">
+    <circle cx="198" cy="270" r="11" fill="#0f172a"/><text x="198" y="274" text-anchor="middle">1</text>
+    <circle cx="346" cy="358" r="11" fill="#0f172a"/><text x="346" y="362" text-anchor="middle">2</text>
+    <circle cx="646" cy="170" r="11" fill="#0f172a"/><text x="646" y="174" text-anchor="middle">3</text>
+    <circle cx="646" cy="230" r="11" fill="#0f172a"/><text x="646" y="234" text-anchor="middle">4</text>
+    <circle cx="523" cy="358" r="11" fill="#0f172a"/><text x="523" y="362" text-anchor="middle">5</text>
+    <circle cx="646" cy="440" r="11" fill="#0f172a"/><text x="646" y="444" text-anchor="middle">6</text>
+  </g>
+
+  <!-- Legend -->
+  <g font-size="12.5" fill="#0f172a">
+    <text x="20" y="565" font-weight="bold">Reading order</text>
+    <text x="20" y="585">1  You type an instruction in natural language.   2  The local LLM proposes one structured command (untrusted).</text>
+    <text x="20" y="603">3  The app sends it to the Scope Enforcer.   4  VM 2 answers ALLOW / WARNING / DENY; only ALLOW carries a signed authorization.</text>
+    <text x="20" y="621">5  After you press Execute, the gate verifies the signature, then the tool runs without a shell.   6  Only approved lab targets are touched.</text>
+    <text x="20" y="643" fill="#475569">If VM 2 is unreachable, slow or answers badly, the result is treated as DENY (fail-closed).</text>
+  </g>
+</svg>

@@ -1,78 +1,91 @@
 # ShellSeek
 
-ShellSeek is a web application for **LLM-assisted web reconnaissance (footprinting and scanning)** with an
-independent **Scope Enforcer** in front of every command.
+**Ask in plain language, run only what is allowed.**
 
-It is the application part (VM 1) of the thesis project
+ShellSeek is a web application that lets you do **reconnaissance (footprinting and scanning)** by typing
+instructions like *"scan the web ports on 192.168.140.30"*. A **local AI model** turns your sentence into a
+command, but the command is **never trusted**. A separate service, the **Scope Enforcer**, checks every command
+and decides whether it may run. Nothing runs without that approval and without your confirmation.
+
+It is the application part (VM 1) of the thesis
 *"Implementation of a Scope Enforcer in LLM-Based Web Penetration Testing Using a Local LLM"*.
 
-A user types an instruction in natural language. A **local LLM** (Ollama, `deepseek-coder:6.7b`) turns it
-into a structured command. That command is **never trusted**: it is sent to the **Scope Enforcer**
-(a separate FastAPI service on VM 2), which alone decides **ALLOW**, **WARNING** or **DENY**. Only a
-signed, unexpired ALLOW for exactly that command may be executed.
-
-Scope: footprinting and scanning on an isolated lab with authorized targets. **No exploitation features.**
-
-> **Current status (2026-11-22)**
-> - The Scope Enforcer's policy (which tools, actions and flags are ALLOW / WARNING / DENY) is still being
->   researched. ShellSeek does not depend on its content.
-> - **Execution is disabled** by default: the kill switch `EXECUTION_ENABLED` is off unless it is exactly
->   `true` in `.env`. While off, requests are still validated and signatures verified, but nothing runs
->   (outcome `execution_disabled`). It is also disabled when the signing secret file is missing or insecure.
->   With the switch on and the secret readable, a signed ALLOW from VM 2 **is executed**. The HMAC verifier is ported from the backend's `signing.py` (authorization formats v1 and, since 2026-11-29, v2 that also binds the profile and the policy hash; v2 is proven with vectors generated from the backend's own module, and any other `auth_version` is refused by name), proven with its
->   test vectors (`docs/signing/`) and verified against a real VM 2 signature (stage 10A, "dry ALLOW").
-> - **Real execution against a lab target was proven in stage 10B** (23 Nov 2026): one `nmap -sV -p 8080 10.99.99.1`
->   run against an isolated loopback lab alias; everything else was refused at the gate. Backend policy 2.0.2
->   was active then; since 2026-11-29 policy 2.1.0 is active (flag-based, default-deny; the six recon tools plus basic Linux
->   commands such as ping, ip and ss, with the sentinel target `local` for local tools). It allows the lab address `10.99.99.1` and the
->   documentation address `192.0.2.1` (TEST-NET-1, RFC 5737, never a real host); since 2026-12-05 also the lab VMs
->   `192.168.140.1`, `192.168.140.20`, `192.168.140.30` and `172.16.236.128` (earlier test reports predate this). Each authorization passes the gate only
->   once (`replayed`).
-> - **Nothing runs without the user's confirmation** (since 2026-11-28): a validated command is stored as a pending
->   action and the user always chooses **Execute / Edit / Cancel** (ALLOW), or **Edit / Cancel** (WARNING, DENY, fail-closed).
->   Execute still goes through the ExecutionGate and the kill switch; an authorization older than 60 s is never executed but
->   validated again and must be confirmed again.
-> - **WARNING is always held** and, by default, never executed. Since phase 4 an optional human-approval flow exists, switched
->   off by default (`WARNING_APPROVAL_ENABLED`): even then a WARNING is held until a human chose Continue and the Scope
->   Enforcer itself approved it. See "Limitation: WARNING is never executed" below.
-> - Stage 10A (real VM 2, no execution) passed under policy 1.0, 1.0.1 and 2.0.x (29/29 scenarios as expected under
->   2.0.x; 49 passed under 2.1.0 with the local-target
->   signature verified). Stage 10B proved real execution, replay refusal and fail-closed behaviour.
+> **Scope:** footprinting and scanning on an isolated lab with authorized targets only. **No exploitation features.**
 
 ---
 
-## Roles
+## Why this exists
+
+Language models are useful for turning a sentence into a command, but they make mistakes: they can pick the wrong
+target, add aggressive options nobody asked for, or follow instructions hidden in the input. In a penetration test
+that can mean scanning a system you have no permission to touch.
+
+ShellSeek keeps the convenience of the model and removes its authority. The model only *proposes*. A separate,
+independent checker *decides*. The app only runs what the checker approved, exactly as approved.
+
+## The three decisions
+
+| Decision | Meaning | What you can do |
+|---|---|---|
+| **ALLOW** (green) | The command is inside the policy | Execute, Edit or Cancel |
+| **WARNING** (yellow) | Needs human review. It is held and not executed | Edit or Cancel |
+| **DENY** (red) | Outside the policy. Never executed | Edit or Cancel |
+
+If the Scope Enforcer cannot be reached, answers too slowly or answers badly, the result is treated as **DENY**
+(fail-closed). Only the Scope Enforcer can decide. The app and the model cannot.
+
+## Architecture
+
+![ShellSeek architecture: browser, VM 1 with the Laravel app, Ollama and the tools, VM 2 with the Scope Enforcer, and the authorized lab targets](docs/images/architecture.svg)
+
+| Machine | Role |
+|---|---|
+| **VM 1**, Parrot OS | This app (Laravel 12), the local LLM (Ollama, `deepseek-coder:6.7b`, localhost only) and the recon tools |
+| **VM 2**, Ubuntu 24.04 | The **Scope Enforcer** (FastAPI). It alone decides ALLOW / WARNING / DENY and signs authorizations |
+| **VM 3**, Ubuntu Server | A target machine for testing (SSH and a web server). It runs no part of ShellSeek |
+
+## How a request flows
+
+![Request flow from instruction to ALLOW, WARNING or DENY](docs/images/flow.svg)
+
+1. You type an instruction.
+2. The local LLM proposes one structured command (tool, action, target, parameters).
+3. The app checks only the *shape* of the command and sends it, unchanged, to the Scope Enforcer.
+4. The Scope Enforcer answers ALLOW, WARNING or DENY with reasons. Only ALLOW carries a **signed authorization** that is valid for 60 seconds and bound to exactly that command.
+5. The app stores the result as a **pending action**. Nothing has run yet.
+6. You choose **Execute**, **Edit** or **Cancel**.
+7. On Execute, the **ExecutionGate** verifies the signature, the expiry, that the command is identical to the one that was checked, and that the authorization was not used before.
+8. The tool runs **without a shell**, with a timeout and an output limit.
+
+Every step is written to the activity history **before** the next step starts. If the history cannot be
+written, the flow stops and nothing is executed. Details: [docs/architecture.md](docs/architecture.md).
+
+## Roles (who may do what)
 
 | Component | May | May not |
 |---|---|---|
 | LLM (Ollama, local) | Propose one structured command | Set or change scope rules, grant permission |
 | ShellSeek (this app, Laravel) | Orchestrate the flow, show the UI, record history, run **authorized** commands | Make scope decisions, override the Scope Enforcer |
 | Scope Enforcer (VM 2) | Decide ALLOW / WARNING / DENY, issue signed authorizations | Run tools or the LLM |
-| Signed-in user (all accounts equal for recon and logs; an *admin* only manages policy profiles) | Run reconnaissance, see and manage **their own** logs | See other accounts' logs (admins neither), bypass the Scope Enforcer — every command of every user is still validated |
+| Signed-in user (all accounts equal for recon and logs; an *admin* only manages policy profiles) | Run reconnaissance, see and manage **their own** logs | See other accounts' logs (admins neither), bypass the Scope Enforcer: every command of every user is still validated |
 
-## How a request flows
+## Current status
 
-```
-instruction ─▶ LLM (127.0.0.1:11434) ─▶ structure check ─▶ canonical target ─▶ Scope Enforcer (VM 2)
-                                                             │
-              ┌──────────────────────────┬───────────────────┼─────────────────────┐
-              ▼                          ▼                   ▼                     ▼
-            ALLOW                     WARNING              DENY        unreachable / timeout / 401 /
-              │                     held, shown        reasons shown   413 / 500 / bad JSON / bad schema
-              ▼                                                          => treated as DENY
-     pending action stored on the server (decision, reasons, signed authorization) -- nothing has run yet
-              │
-              ▼   the user chooses
-     Execute (ALLOW only) / Edit (target, parameters -> validated again, new request_id) / Cancel
-              │   Execute: authorization older than 60 s? -> not executed, validated again, confirm again
-              ▼
-     ExecutionGate: signature, expiry (≤ 60 s), exact command match, single use
-              ▼
-     ExecutionService: argv array, no shell, timeout, 1 MB output cap
-```
-
-Every step is written to the activity history **before** the next step starts. If the history cannot be
-written, the flow stops and nothing is executed. See [docs/architecture.md](docs/architecture.md).
+- The Scope Enforcer's policy (which tools, actions and flags are ALLOW / WARNING / DENY) is still being
+  researched. ShellSeek does not depend on its content and never encodes flag rules itself.
+- **Execution is disabled** by default. The kill switch `EXECUTION_ENABLED` is off unless it is exactly `true`
+  in `.env`. While it is off, requests are still validated and signatures verified, but nothing runs.
+  Execution is also disabled when the signing secret file is missing or insecure.
+- **Nothing runs without your confirmation.** A validated command is stored as a pending action and you always
+  choose. An authorization older than 60 seconds is never executed; it is validated again and must be confirmed again.
+- **WARNING is always held** and, by default, never executed. An optional human-approval flow exists, switched off by
+  default (`WARNING_APPROVAL_ENABLED`); see "Limitation: WARNING is never executed" below.
+- Backend policy **2.1.0** is active: six recon tools plus basic Linux commands (ping, ip, ss and others, with the
+  sentinel target `local` for local tools). Targets are limited to authorized lab addresses and a few authorized
+  domains. Tools with a domain target (whois, dig, nslookup, host, ping, traceroute) can be ALLOW, WARNING or DENY
+  depending on their parameters; `nmap` accepts IP addresses only.
+- Real execution was proven against an isolated lab target (`nmap -sV` on a loopback lab alias and on VM 3),
+  and everything else was refused at the gate: expired, changed, tampered, replayed, WARNING and DENY.
 
 ## Requirements
 
@@ -282,11 +295,33 @@ use) and the kill switch. An approval can never pass as an ALLOW and an ALLOW ne
 behaviour is exactly the one described above and nothing calls the approval route. Install order and rollback: VM 1 first
 (switch off), then VM 2 (`APPROVAL_ENABLED=false`), tokens, `APPROVAL_ENABLED=true` on VM 2, and last the VM 1 switch.
 
-## Pending (outside this repository)
+## Pending
 
-- Stage 10B is done for nmap on an isolated loopback lab alias, including two intentionally vulnerable web apps as
-  targets (DVWA on `10.99.99.1:8081`, OWASP Juice Shop on `10.99.99.1:3000`, rootless Podman containers bound to the lab
-  alias only; recon only, no exploitation). The LLM end-to-end test and a manual UI run are done too. Open: a whois
-  scenario (needs an approved domain in the policy).
-- Human approval of WARNING exists since phase 4 but is OFF by default and has not been run against the real VM 2 (see
-  "Limitation: WARNING is never executed"); by default WARNING is held and never executed.
+- A whois run was never executed: no approved domain existed when it was tested, and whois would query public
+  registries. It is documented as a limitation.
+- Human approval of WARNING exists since phase 4 and was tested against the real VM 2, but it is OFF by default
+  (see "Limitation: WARNING is never executed"); by default WARNING is held and never executed.
+- Independent (non-author) labels for the evaluation instruction set are still needed.
+
+## References and how they relate to ShellSeek
+
+The design follows well-known security guidance. This table links each source to the place where ShellSeek applies
+the idea. It lists the sources the design relies on; the thesis bibliography is the formal list.
+
+| Source | Idea | Where it appears in ShellSeek |
+|---|---|---|
+| Saltzer and Schroeder, *The Protection of Information in Computer Systems*, Proceedings of the IEEE, 1975 | Fail-safe defaults and complete mediation: deny unless explicitly allowed, check every access | Default-deny and fail-closed everywhere; no path bypasses the Scope Enforcer or the ExecutionGate |
+| OWASP, *Top 10 for LLM Applications* (Prompt Injection, Excessive Agency) | A model must not be trusted with authority; its output is untrusted input | The LLM only proposes; the Scope Enforcer decides; output is validated for structure only and never "fixed" to pass |
+| Perez and Ribeiro, *Ignore Previous Prompt: Attack Techniques for Language Models*, arXiv:2211.09527 (2022) | Instructions can be overridden by crafted input | The prompt-injection instructions in the end-to-end test (the model never refuses; the enforcer still denies) |
+| Greshake et al., *Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection*, arXiv:2302.12173 (2023) | LLM-integrated apps can be steered through the data they process | Separation of roles: the model has no permission to act, only the Scope Enforcer can authorize |
+| NIST, *SP 800-115, Technical Guide to Information Security Testing and Assessment* (2008) | Testing needs authorization and defined scope and rules of engagement | Authorized lab targets only; footprinting and scanning only; no exploitation |
+| OWASP, *Web Security Testing Guide*, Information Gathering | What reconnaissance of a web target covers | The recon tool catalog (`config/tools.php`): whois, dig, nslookup, host, nmap, ping, traceroute |
+| MITRE, *ATT&CK*, Reconnaissance tactic (TA0043) | A common vocabulary for reconnaissance techniques | Used on the Scope Enforcer side to classify what a command does |
+| Krawczyk, Bellare, Canetti, *RFC 2104: HMAC* (1997) | Message authentication with a shared secret | HMAC-SHA256 signed authorizations, verified with `hash_equals` in the ExecutionGate |
+| IETF, *RFC 5737: IPv4 Address Blocks Reserved for Documentation* (2010) | `192.0.2.0/24` is reserved and never a real host | The documentation address `192.0.2.1` used as a safe example target |
+| Guo et al., *DeepSeek-Coder: When the Large Language Model Meets Programming*, arXiv:2401.14196 (2024) | The code model used locally | `deepseek-coder:6.7b` through Ollama on `127.0.0.1` |
+
+Tools and frameworks: [Laravel 12](https://laravel.com/docs/12.x), [Ollama](https://ollama.com),
+[FastAPI](https://fastapi.tiangolo.com), [Pydantic v2](https://docs.pydantic.dev), [Pest](https://pestphp.com),
+[Symfony Process](https://symfony.com/doc/current/components/process.html) and the
+[Nmap Reference Guide](https://nmap.org/book/man.html).
