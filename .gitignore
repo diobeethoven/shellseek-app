@@ -36,3 +36,4 @@ Thumbs.db
 /database/*.sqlite
 /database/*.sqlite-journal
 /storage/app/executions/
+CLAUDE.md

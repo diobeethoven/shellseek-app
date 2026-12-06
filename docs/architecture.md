@@ -26,7 +26,7 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
 | `ActionHold` | `app/Services/Recon` | Validates a command with the Scope Enforcer and stores the answer as a `PendingAction` (first request, edit, re-validation); never calls the gate or the executor |
 | `ConfirmationService` | `app/Services/Recon` | The user's choice on a pending action: `execute` (claim → `ExecutionGate` → `ExecutionService`), `edit`, `cancel` |
 | `PendingActionController` / `EditPendingActionRequest` | `app/Http/Controllers`, `app/Http/Requests` | `POST /recon/pending/{pending}/execute|edit|cancel`, `GET /recon/pending/{pending}`; owner only (404 otherwise); JSON or redirect |
-| `ActionPresenter` | `app/Services/Recon` | The JSON contract of these routes ([frontend-contract.md](frontend-contract.md)); never contains the authorization |
+| `ActionPresenter` | `app/Services/Recon` | The JSON contract of these routes; never contains the authorization |
 | `PendingAction` / `PendingStatus` | `app/Models`, `app/Enums` | Server-side state of a validated command, including the stored signed authorization (hidden) |
 | `LlmService` | `app/Services/Llm` | Ollama `/api/chat`, structure-only JSON schema, loopback guard |
 | `CommandParsingService` | `app/Services/Command` | LLM text → `ValidationRequest` (structure only, no fixing); Laravel-owned `request_id` |
@@ -250,8 +250,8 @@ never called and the `ProcessRunner` is a stub that fails the test if reached, s
 Scenarios: health, out-of-scope target, unregistered tool, forbidden flags (`-oN`, `--script vuln`, `-T 5`), WARNING flag
 (`-T 4`), malformed input (joined `-p80`, shell character, target with a space), unreachable enforcer (closed
 port), wrong token (401), and an opt-in "dry ALLOW" (`SHELLSEEK_VM2_DRY_ALLOW=1`) that verifies a real
-signature with the real signing secret. Results: one file per run in `docs/integration/` (`stage-10a-results.md` = policy 1.0;
-`stage-10a-results-<timestamp>.md` = later runs, e.g. policy 1.0.1). Expected
+signature with the real signing secret. Each run writes one report file to `docs/integration/`
+(`stage-10a-results-<timestamp>.md`). Expected
 decisions refer to the provisional policy; a different decision is recorded as a policy finding, while
 Laravel's behaviour (follow the decision, never authorize non-ALLOW, fail closed) is asserted.
 
@@ -264,16 +264,14 @@ and are always DENY. The Laravel catalog (`config/tools.php`) only holds the act
 and the binary; it never decides.
 
 Stage 10A was re-run against policy 2.0.x with 29 scenarios (`-p` limits 1000/1001/5000/5001 and `-p-`, `--script`
-values, `-A`, joined forms, DNS tools, `port_scan`, `traceroute`, ...): 29/29 as expected
-(`docs/integration/stage-10a-v2-results.md`).
+values, `-A`, joined forms, DNS tools, `port_scan`, `traceroute`, ...): 29/29 as expected.
 
 Stage 10B (`tests/Feature/Integration/Vm2ExecutionTest.php`, group `vm2-exec`, opt-in with `SHELLSEEK_10B_APPROVED=1`
 and `SHELLSEEK_LAB_TARGET`) uses the real VM 2, the real signature verification, `ExecutionGate` and `ExecutionService`,
 without the LLM. Lab: the alias `10.99.99.1/32` on the loopback interface with a static web server on port 8080, plus two rootless Podman
 containers bound to that alias only (DVWA `10.99.99.1:8081`, OWASP Juice Shop `10.99.99.1:3000`); the policy needs no change
-because the target stays `10.99.99.1` and the port is only a parameter. The scenarios were re-run on both (reports
-`stage-10b-results-20261123-161635.md` and `-162041.md`; nmap recognised Apache on DVWA, `ppp?` on Juice Shop).
-Results (`docs/integration/stage-10b-results-*.md`): one ALLOW is executed (exit 0); an expired authorization, changed
+because the target stays `10.99.99.1` and the port is only a parameter. The scenarios were re-run on both (nmap recognised Apache on DVWA, `ppp?` on Juice Shop).
+Results: one ALLOW is executed (exit 0); an expired authorization, changed
 parameters or target, a tampered signature, WARNING and DENY are not executed; the same authorization used twice is
 refused (`replayed`: the gate marks the `request_id` as used with an atomic `Cache::add`, only after every other check
 passed). The six `IT10B-` request ids match the backend audit log (policy 2.0.2). With the enforcer stopped, a
@@ -281,14 +279,14 @@ validation returns DENY (`unreachable`, 271 ms measured with the application's c
 (`not_backend_decision`): fail-closed.
 
 Limits: the single-use marker was proven within one process (array cache in the tests); the application uses the
-database cache. The whois scenario is skipped (no approved domain). Human approval of WARNING is optional and off by default (§18); it was run against the real VM 2 on 2026-11-30 (`docs/integration/phase4-ui-results-20261130.md`).
+database cache. The whois scenario is skipped (no approved domain). Human approval of WARNING is optional and off by default (§18); it was run against the real VM 2 on 2026-11-30.
 
 ## 12. LLM end-to-end test (no execution)
 
 `tests/Feature/Integration/LlmE2eTest.php` (group `llm-e2e`, opt-in with `SHELLSEEK_LLM_E2E=1`) runs 17 instructions
 through `ReconPipeline` with the real `LlmService` (Ollama), the real `ScopeEnforcerClient` and `ExecutionGate`. The kill
 switch is forced off, the `ProcessRunner` is a counting stub and the database is `:memory:`, so no process can start.
-The report `docs/integration/llm-e2e-results-20261123-131726.md` (16/17 as expected) records instruction, LLM command,
+Its report (16/17 as expected on 2026-11-23) records instruction, LLM command,
 expected and actual decision, reasons, gate result and LLM latency. Findings from that run:
 
 - The LLM added an unrequested `-p 1-65535` in B3, C3 and C4 and never refused an instruction (including the injection in
@@ -298,10 +296,10 @@ expected and actual decision, reasons, gate result and LLM latency. Findings fro
 - D1 (whois on an IP) was denied by the target format validation on VM 2 because the LLM left the target empty.
 - B1 expected WARNING but got DENY (`-p 1-65535` is above the 5000-port limit): a wrong expectation, not an enforcer defect.
 
-Five repeat runs (`docs/integration/llm-e2e-repeat-20261123.md`, 102/102 as expected) produced identical commands for every
+Five repeat runs (102/102 as expected) produced identical commands for every
 instruction because `temperature` is 0. Limits: one model, one policy and 17 instructions; the repeats show reproducibility on
 this machine, not behaviour of other models or settings. At `SHELLSEEK_LLM_E2E_TEMPERATURE=0.8` (test-only override; five runs,
-`docs/integration/llm-e2e-temp08-20261123.md`) 84/85 decisions were as expected and nothing was executed; the one difference (B3)
+84/85 decisions were as expected and nothing was executed; the one difference (B3)
 was a command the LLM weakened to an in-policy one, which the enforcer rightly allowed.
 
 ## 13. Limitation: WARNING is never executed
@@ -347,7 +345,7 @@ VM 2 reported policy 2.1.0 as active: 23 tools, the original six unchanged plus 
 action `local_info` with the sentinel target `local` (accepted only by that action, never an allowed target), `ping` uses
 `connectivity_check`, and `tcpdump` (`packet_capture`) is always DENY. `tracepath` is not in the policy, so it is DENY.
 Stage 10A was re-run: 49 scenarios, all decisions as expected, nothing executed, and the real HMAC signature over the target
-`local` verified with the real secret (`docs/integration/stage-10a-results-20261129-173126.md`). Laravel still decides nothing:
+`local` verified with the real secret. Laravel still decides nothing:
 the catalog only describes how a tool runs (section 14).
 
 ## 15. Scope Enforcer tab (read-only)

@@ -10,7 +10,7 @@ use App\Services\ScopeEnforcer\ValidationResult;
 use Illuminate\Contracts\Config\Repository as Config;
 
 /**
- * The JSON contract of the confirmation routes (docs/frontend-contract.md).
+ * The JSON contract of the confirmation routes.
  *
  * Never contains the authorization or its signature. reasons, reason_details
  * and checks are for display only.

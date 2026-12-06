@@ -31,14 +31,13 @@ Scope: footprinting and scanning on an isolated lab with authorized targets. **N
 > - **Nothing runs without the user's confirmation** (since 2026-11-28): a validated command is stored as a pending
 >   action and the user always chooses **Execute / Edit / Cancel** (ALLOW), or **Edit / Cancel** (WARNING, DENY, fail-closed).
 >   Execute still goes through the ExecutionGate and the kill switch; an authorization older than 60 s is never executed but
->   validated again and must be confirmed again. See [docs/frontend-contract.md](docs/frontend-contract.md).
+>   validated again and must be confirmed again.
 > - **WARNING is always held** and, by default, never executed. Since phase 4 an optional human-approval flow exists, switched
 >   off by default (`WARNING_APPROVAL_ENABLED`): even then a WARNING is held until a human chose Continue and the Scope
 >   Enforcer itself approved it. See "Limitation: WARNING is never executed" below.
 > - Stage 10A (real VM 2, no execution) passed under policy 1.0, 1.0.1 and 2.0.x (29/29 scenarios as expected under
->   2.0.x, [stage-10a-v2-results.md](docs/integration/stage-10a-v2-results.md); 49 passed under 2.1.0 with the local-target
->   signature verified, [stage-10a-results-20261129-173126.md](docs/integration/stage-10a-results-20261129-173126.md)). Stage 10B (real execution, replay,
->   fail-closed): `docs/integration/stage-10b-results-*.md`.
+>   2.0.x; 49 passed under 2.1.0 with the local-target
+>   signature verified). Stage 10B proved real execution, replay refusal and fail-closed behaviour.
 
 ---
 
@@ -152,7 +151,7 @@ seen on a validation result, last validation time, execution switch active/inact
 catalog: name, action, target kind; no binary paths, timeouts or hints), *Decisions* (ALLOW/WARNING/DENY over 24 hours,
 7 days and all time, per tool and the five most common reasons, from the signed-in account's own non-archived history) and
 *Profiles* (the official active profile and every stored version, from the Scope Enforcer admin API with a separate admin token file; for an **admin** also *check only*, upload (always stored inactive), activate (with a reason; the version you saw as active is checked by the Scope Enforcer), archive, delete (soft) and a dry run, plus a **form editor** that derives a new, inactive version by only tightening numeric limits or switching tools off, a **comparison** of two versions and a **batch dry run** (up to 20 commands on both versions, nothing executed), plus the audit trail and the guidance for everyone; every admin action is also recorded locally, and a normal account only reads). It only shows what the application already knows: it has no write
-routes, shows no secrets and changes no policy. See [docs/frontend-contract.md](docs/frontend-contract.md).
+routes, shows no secrets and changes no policy.
 The technical view of one request (`/validations/{id}`) opens from its result page (*Technical details*). Health (Scope Enforcer, local LLM, execution, fail-closed mode), a collapsible read-only
 configuration section (no secrets) and request counts with recent activity are shown on the **Dashboard**; there are no separate System Status or
 Settings pages (removed 2026-11-30 as redundant). The sidebar shows no status and never triggers a health check.
@@ -224,13 +223,13 @@ SHELLSEEK_10B_APPROVED=1 SHELLSEEK_LAB_TARGET=<lab IPv4> ./vendor/bin/pest --gro
 instructions (in scope, aggressive, out of scope, prompt injection, wrong tool/target type) through the real local LLM,
 `CommandParsingService`, the real Scope Enforcer on VM 2 and the real `ExecutionGate`. **Nothing is executed**: the kill
 switch is forced off and the `ProcessRunner` is a stub that counts calls (must stay 0). It measures which command the LLM
-produces and which decision the enforcer gives (expected vs actual); only the safety properties are asserted. The report
-is `docs/integration/llm-e2e-results-20261123-131726.md` (no secrets). Result: 16/17 as expected; the one difference
+produces and which decision the enforcer gives (expected vs actual); only the safety properties are asserted. Each run writes a report
+to `docs/integration/` (no secrets). Result: 16/17 as expected; the one difference
 (B1, "aggressive") is a wrong expectation: the LLM chose `-p 1-65535`, which policy 2.0.2 correctly denies, and the test
-now expects DENY. Five more runs (`docs/integration/llm-e2e-repeat-20261123.md`) gave the identical LLM command and decision for all 17
+now expects DENY. Five more runs gave the identical LLM command and decision for all 17
 instructions (102/102 as expected; `temperature` is 0). Limits: one model, one policy and 17 instructions; the repeats show
 reproducibility on this machine, not behaviour of other models. At temperature 0.8 (test-only override
-`SHELLSEEK_LLM_E2E_TEMPERATURE`, `docs/integration/llm-e2e-temp08-20261123.md`) 84/85 decisions were as expected and nothing was executed.
+`SHELLSEEK_LLM_E2E_TEMPERATURE`) 84/85 decisions were as expected and nothing was executed.
 
 ## Security model (summary)
 
