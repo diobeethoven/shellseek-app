@@ -30,13 +30,17 @@
 
         <pre class="cmdline confirm-cmd"><span class="prompt" aria-hidden="true">$ </span>{{ $cmdline }}</pre>
 
+        @if ($denyNotice = app(\App\Services\Recon\ActionPresenter::class)->denyNotice($pending))
+            <p class="confirm-note" role="status" data-deny-notice><strong>{{ $denyNotice['title'] }}.</strong> {{ $denyNotice['text'] }}</p>
+        @endif
+
         @if (($pending->reason_details ?? []) !== [] || ($pending->checks ?? []) !== [])
             <ul class="confirm-list">
                 @foreach ($pending->reason_details ?? [] as $detail)
-                    <li class="is-{{ ($detail['severity'] ?? '') === 'warning' ? 'warn' : 'bad' }}"><span aria-hidden="true">{{ ($detail['severity'] ?? '') === 'warning' ? '!' : '×' }}</span> {{ $detail['message'] ?? $detail['code'] ?? '' }}</li>
+                    <li class="is-{{ ($detail['severity'] ?? '') === 'warning' ? 'warn' : 'bad' }}"><span aria-hidden="true">{{ ($detail['severity'] ?? '') === 'warning' ? '!' : '×' }}</span> {{ \App\Support\ReasonText::for($detail) }}</li>
                 @endforeach
                 @foreach ($pending->checks ?? [] as $check)
-                    <li class="is-good"><span aria-hidden="true">✓</span> {{ $check['message'] ?? $check['code'] ?? '' }}</li>
+                    <li class="is-good"><span aria-hidden="true">✓</span> {{ \App\Support\ReasonText::for($check) }}</li>
                 @endforeach
             </ul>
         @endif
@@ -68,10 +72,17 @@
                         <button class="btn" type="submit" data-approve>Continue</button>
                     </form>
                 @endif
+                @if (in_array('install', $allowed, true))
+                    <form method="POST" action="{{ route('pending.install', $pending) }}" data-confirm-form>
+                        @csrf
+                        <input type="hidden" name="run" value="1">
+                        <button class="btn" type="submit" data-install>Install and run</button>
+                    </form>
+                @endif
                 @if (in_array('execute', $allowed, true))
                     <form method="POST" action="{{ route('pending.execute', $pending) }}" data-confirm-form>
                         @csrf
-                        <button class="btn" type="submit" data-execute>Execute <kbd>⌘↵</kbd></button>
+                        <button class="btn{{ $missing ? ' btn-ghost' : '' }}" type="submit" data-execute>{{ $missing ? 'Run anyway' : 'Execute' }} @unless ($missing)<kbd>⌘↵</kbd>@endunless</button>
                     </form>
                 @endif
                 <button class="btn btn-ghost" type="button" data-edit-toggle aria-expanded="false" aria-controls="edit-{{ $pending->id }}">Edit</button>

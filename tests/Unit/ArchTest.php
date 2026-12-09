@@ -72,3 +72,15 @@ test('only ConfirmationService and the container use the approval client', funct
 
     expect($users)->toBe(['ConfirmationService.php']);
 });
+
+test('only ConfirmationService, ActionPresenter and ProfileToolSummary use the tool installer', function () {
+    $users = [];
+    foreach (array_keys(appTokens()) as $path) {
+        if (basename($path) !== 'ToolInstaller.php' && str_contains((string) file_get_contents($path), 'ToolInstaller')) {
+            $users[] = basename($path);
+        }
+    }
+    sort($users);
+
+    expect($users)->toBe(['ActionPresenter.php', 'ConfirmationService.php', 'ProfileToolSummary.php']);
+});

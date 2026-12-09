@@ -19,6 +19,16 @@
                         Upload rejected. Nothing was stored.
                     @endif
                 </strong>
+                @if (! $report['ok'] && $report['reason'])
+                    <div id="reject-explanation">{{ match ($report['reason']) {
+                        'invalid_json' => 'The file is not valid JSON. The Scope Enforcer accepts JSON only (not YAML).',
+                        'duplicate_key' => 'The file repeats a key, which makes its meaning ambiguous, so it was refused.',
+                        'schema' => 'The file does not match the policy schema (a field is missing, has the wrong type or an unknown name).',
+                        'compile' => 'The rules in the file could not be compiled into a working policy.',
+                        'ceiling' => 'The file does not match the rules of this installation: it asks for more than the ceiling allows.',
+                        default => 'The file was not accepted by the Scope Enforcer.',
+                    } }}</div>
+                @endif
                 @if (! $report['ok'] && $report['detail'])<div>{{ $report['detail'] }}@if ($report['code']) ({{ $report['code'] }})@endif</div>@endif
                 @if ($report['reason'])<div>Reason: <span class="mono">{{ $report['reason'] }}</span></div>@endif
                 @if ($report['sha256'])<div class="faint">SHA-256 {{ substr($report['sha256'], 0, 16) }}…</div>@endif
@@ -62,7 +72,11 @@
             <form method="POST" action="{{ route('scope-enforcer.profiles.store') }}" enctype="multipart/form-data" id="upload-form">
                 @csrf
                 <label for="policy">Policy file</label>
+                <div class="dropzone" id="policy-drop" tabindex="0">
+                    <span id="policy-drop-text">Drag a .json policy file here, or choose one below.</span>
+                </div>
                 <input id="policy" type="file" name="policy" accept=".json,application/json" required>
+                <div class="field-error" id="policy-type-error" hidden>Only a .json file is accepted. The Scope Enforcer does not read YAML.</div>
                 @error('policy')<div class="field-error">{{ $message }}</div>@enderror
                 <p class="field-help">
                     This application does not read or change the file. The Scope Enforcer checks its schema, the ceiling and the hash.

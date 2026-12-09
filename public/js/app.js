@@ -211,3 +211,32 @@
         if (heading) { heading.textContent = 'Recon Workspace'; }
     });
 })();
+
+/* Policy upload: drag and drop onto the file input (JSON only; the Scope Enforcer checks the content). */
+(function () {
+    var zone = document.getElementById('policy-drop');
+    var input = document.getElementById('policy');
+    if (!zone || !input) { return; }
+    var label = document.getElementById('policy-drop-text');
+    var error = document.getElementById('policy-type-error');
+
+    function show(file) {
+        var ok = !file || /\.json$/i.test(file.name);
+        if (error) { error.hidden = ok; }
+        if (!ok) { input.value = ''; }
+        if (label) { label.textContent = ok && file ? file.name : 'Drag a .json policy file here, or choose one below.'; }
+    }
+    ['dragenter', 'dragover'].forEach(function (n) {
+        zone.addEventListener(n, function (e) { e.preventDefault(); zone.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (n) {
+        zone.addEventListener(n, function (e) { e.preventDefault(); zone.classList.remove('is-over'); });
+    });
+    zone.addEventListener('drop', function (e) {
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) { return; }
+        if (/\.json$/i.test(f.name)) { input.files = e.dataTransfer.files; }
+        show(f);
+    });
+    input.addEventListener('change', function () { show(input.files && input.files[0]); });
+})();

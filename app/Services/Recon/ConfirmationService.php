@@ -11,6 +11,7 @@ use App\Services\Execution\ExecutionGate;
 use App\Services\Execution\ExecutionService;
 use App\Services\Execution\ExecutionStatus;
 use App\Services\Execution\ToolAvailability;
+use App\Services\Execution\ToolInstaller;
 use App\Services\Execution\ToolVersionProbe;
 use App\Services\History\HistoryLogService;
 use App\Services\History\HistoryWriteException;
@@ -50,6 +51,7 @@ class ConfirmationService
         private readonly ToolVersionProbe $versions,
         private readonly WarningApprovalPolicy $approvalPolicy,
         private readonly ScopeEnforcerApprovalClient $approvals,
+        private readonly ToolInstaller $installer,
     ) {}
 
     public function execute(PendingAction $pending): ActionResult
@@ -70,17 +72,9 @@ class ConfirmationService
                 return ActionResult::error(409, 'history_missing', 'The history record of this action no longer exists. For safety nothing was executed.', $pending);
             }
 
-            // A catalogued tool whose binary is missing cannot run here. Nothing is
-            // claimed or consumed, so after the user installs it (themselves) the
-            // same pending action can still be executed while its authorization lives.
-            if ($this->availability->isMissing($pending->tool)) {
-                $suggestion = $this->availability->installSuggestion($pending->tool);
-
-                return ActionResult::error(409, 'tool_not_installed',
-                    'The tool "'.$pending->tool.'" is not installed on this machine, so nothing was executed.'
-                    .($suggestion === null ? '' : ' Install it yourself in a terminal ('.$suggestion.'), then reload this page and press Execute.'),
-                    $pending);
-            }
+            // A missing binary no longer blocks Execute: the user may run it anyway and then sees "command not found"
+            // with the reason (ExecutionService). The decision above (ALLOW / approved WARNING) and the gate below
+            // are unchanged, so the Scope Enforcer still limits what can ever be run.
 
             // An authorization lives 60 s: after that it is never executed, the
             // command is validated again and the user must confirm again.
@@ -116,6 +110,7 @@ class ConfirmationService
                 ExecutionStatus::TimedOut => 'Command stopped: timeout reached.',
                 ExecutionStatus::OutputLimitExceeded => 'Command stopped: output limit reached.',
                 ExecutionStatus::Disabled => 'Execution is disabled: the command was authorized but not run.',
+                ExecutionStatus::NotInstalled => 'Command not found: the tool is not installed on this machine, so nothing ran. '.(string) $execution->reason,
                 default => (string) ($execution->reason ?? 'Command was not executed.'),
             };
 
@@ -123,6 +118,46 @@ class ConfirmationService
                 200, $completed ? ReconStatus::Executed->value : ReconStatus::ExecutionNotCompleted->value,
                 $message, $completed ? 'ok' : 'warn', $pending, $log->refresh(),
             );
+        } catch (Throwable $e) {
+            return $this->failure($e, $pending);
+        }
+    }
+
+    /**
+     * "Install" (optionally "and run") for a MISSING catalogued tool of a command the Scope Enforcer already let through.
+     * Only an ALLOW, or a WARNING the Scope Enforcer approved, can reach this; DENY and fail-closed results never can.
+     * The package comes from the catalog, the user must be the owner, and the install changes no decision. With $thenRun
+     * the normal Execute path follows (gate, expiry check and, if the 60 s authorization ran out meanwhile, a new validation).
+     */
+    public function install(PendingAction $pending, bool $thenRun): ActionResult
+    {
+        try {
+            if (! $pending->isPending()) {
+                return ActionResult::error(409, 'not_pending', 'This action was already handled ('.$pending->status.'). Nothing was installed or executed.', $pending);
+            }
+            $approved = ! $pending->isAllowCandidate() && $this->approvalPolicy->isEnabled() && $pending->isApproved();
+            if (! $pending->isAllowCandidate() && ! $approved) {
+                return ActionResult::error(403, 'install_not_permitted', 'Installing a tool is only offered for a command the Scope Enforcer allowed (ALLOW, or an approved WARNING). Nothing was installed.', $pending);
+            }
+            $log = $pending->activityLog;
+            if ($log === null) {
+                return ActionResult::error(409, 'history_missing', 'The history record of this action no longer exists. For safety nothing was installed.', $pending);
+            }
+            if (! $this->availability->isMissing($pending->tool)) {
+                return $thenRun ? $this->execute($pending) : ActionResult::error(409, 'already_installed', 'The tool "'.$pending->tool.'" is already installed.', $pending);
+            }
+
+            $result = $this->installer->install($pending->tool);
+            $this->history->recordToolInstall($log, $result->status);
+
+            if (! $result->succeeded()) {
+                return new ActionResult(409, 'tool_install_'.$result->status, $result->message.' Nothing was executed.', 'warn', $pending, $log->refresh());
+            }
+            if ($thenRun) {
+                return $this->execute($pending->refresh());
+            }
+
+            return new ActionResult(200, 'tool_installed', $result->message.' Nothing has been executed yet; choose Execute, Edit or Cancel.', 'ok', $pending, $log->refresh());
         } catch (Throwable $e) {
             return $this->failure($e, $pending);
         }

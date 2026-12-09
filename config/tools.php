@@ -127,6 +127,92 @@ return [
         'package' => 'iputils-tracepath',
     ],
 
+    // ---- added 2026-12-08 (recon / footprinting / light scanning) ----------
+    // The Scope Enforcer on VM 2 does NOT know these yet: until its ceiling and a profile list them they are DENY
+    // (TOOL_NOT_ALLOWED), which is the intended fail-closed behaviour. The action names below must match the ones Dio
+    // uses in the policy (see docs/vm2-new-tools.md). All 8 binaries were checked on the Parrot VM on 2026-12-08.
+    // Tools that need root (arp-scan, netdiscover, masscan) are left out: this app never runs as root.
+
+    'whatweb' => [
+        'action' => 'web_fingerprint',
+        'target' => 'a bare domain name or IP address, never a URL (no http://, no path)',
+        'hint' => 'Identifies web technologies. Parameters must be []. Write the target without http:// or https:// and without a path.',
+        'binary' => '/usr/bin/whatweb',
+        'timeout' => 120,
+        'package' => 'whatweb',
+        'version_args' => ['--version'],
+    ],
+
+    'wafw00f' => [
+        'action' => 'web_fingerprint',
+        'target' => 'a bare domain name or IP address, never a URL (no http://, no path)',
+        'hint' => 'Detects a web application firewall. Parameters must be []. Write the target without http:// or https:// and without a path.',
+        'binary' => '/usr/bin/wafw00f',
+        'timeout' => 120,
+        'package' => 'wafw00f',
+        'version_args' => ['--version'],
+    ],
+
+    'theharvester' => [
+        'action' => 'osint_harvest',
+        'target' => 'a domain name',
+        'hint' => 'Collects emails and subdomains from public sources. Write the tool name in lowercase: theharvester. The target is the value of "-d" and is NOT repeated in the parameters: give exactly ["-b", "crtsh", "-d"] (one public source; never "bing").',
+        'binary' => '/usr/bin/theHarvester',
+        'timeout' => 300,
+        'package' => 'theharvester',
+        'version_args' => null,
+    ],
+
+    'dnsrecon' => [
+        'action' => 'dns_enum',
+        'target' => 'a domain name',
+        'hint' => 'Enumerates DNS records. Parameters must be exactly ["-d"] and nothing else: no domain, no "-t", no "-a". The domain is the target, never a parameter.',
+        'binary' => '/usr/bin/dnsrecon',
+        'timeout' => 180,
+        'package' => 'dnsrecon',
+        'version_args' => ['--version'],
+    ],
+
+    'amass' => [
+        'action' => 'subdomain_enum',
+        'target' => 'a domain name',
+        'hint' => 'Finds subdomains. Always passive: ["enum", "-passive", "-d"]; the target is the value of "-d".',
+        'binary' => '/usr/bin/amass',
+        'timeout' => 300,
+        'package' => 'amass',
+        'version_args' => null,
+    ],
+
+    'subfinder' => [
+        'action' => 'subdomain_enum',
+        'target' => 'a domain name',
+        'hint' => 'Finds subdomains from public sources. Parameters must be exactly ["-d"] and nothing else: no domain, no "-p", no "-o". The domain is the target, never a parameter.',
+        'binary' => '/usr/bin/subfinder',
+        'timeout' => 180,
+        'package' => 'subfinder',
+        'version_args' => ['-version'],
+    ],
+
+    'nikto' => [
+        'action' => 'web_scan',
+        'target' => 'a bare domain name or IP address, never a URL (no http://, no path)',
+        'hint' => 'Checks a web server for common problems. Parameters must be exactly ["-h"]; the host is the target and is never repeated in the parameters.',
+        'binary' => '/usr/bin/nikto',
+        'timeout' => 600,
+        'package' => 'nikto',
+        'version_args' => ['-Version'],
+    ],
+
+    'gobuster' => [
+        'action' => 'dir_enum',
+        'target' => 'a bare domain name or IP address, never a URL (no http://, no path)',
+        'hint' => 'Looks for directories and files. Give exactly ["dir", "-w", "/usr/share/wordlists/dirb/common.txt", "-u"]; the target is the value of "-u" and is never repeated in the parameters.',
+        'binary' => '/usr/bin/gobuster',
+        'timeout' => 600,
+        'package' => 'gobuster',
+        'version_args' => ['version'],
+    ],
+
     // ---- local tools (read this machine only; target is always "local") ----
 
     'ip' => [

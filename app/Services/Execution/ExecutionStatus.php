@@ -9,5 +9,7 @@ enum ExecutionStatus: string
     case OutputLimitExceeded = 'output_limit_exceeded';
     case Refused = 'refused';
     case Disabled = 'disabled';
+    /** The authorized command was run by choice, but its binary is not installed here (exit 127 equivalent, no process started). */
+    case NotInstalled = 'not_installed';
     case Error = 'error';
 }

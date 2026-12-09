@@ -401,6 +401,9 @@ details.section[open] > summary::after { content: "[−]"; }
 .alert strong { display: block; font-weight: 700; }
 .alert.tone-ok { border-color: rgba(47, 191, 113, 0.35); border-left-color: var(--ok); background: var(--ok-soft); }
 .alert.tone-warn { border-color: rgba(242, 178, 51, 0.35); border-left-color: var(--warn); background: var(--warn-soft); }
+.alert.tone-warn, .alert.tone-warn strong, .alert.tone-warn .alert-icon { color: #f5c542; }
+.alert.tone-ok, .alert.tone-ok strong, .alert.tone-ok .alert-icon { color: var(--ok); }
+.alert.tone-deny, .alert.tone-deny strong, .alert.tone-deny .alert-icon { color: var(--deny); }
 .alert.tone-deny { border-color: rgba(239, 83, 80, 0.35); border-left-color: var(--deny); background: var(--deny-soft); }
 .alert-icon { font-weight: 700; }
 
@@ -680,3 +683,6 @@ details.section[open] > :not(summary) { animation: reveal 180ms var(--ease) back
     0% { transform: translateX(-60vw) skewX(-14deg); }
     60%, 100% { transform: translateX(110vw) skewX(-14deg); }
 }
+
+.dropzone { border: 1px dashed var(--border-strong); border-radius: 4px; padding: 22px; text-align: center; color: var(--text-muted); margin-bottom: 10px; }
+.dropzone.is-over { border-color: var(--text); color: var(--text); }

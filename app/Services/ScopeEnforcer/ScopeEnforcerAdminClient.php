@@ -133,6 +133,14 @@ final class ScopeEnforcerAdminClient
                 $targets[] = $this->text($t['type'] ?? null, 16).' '.$this->text($t['value'] ?? null, 64);
             }
         }
+        // tools that have at least one runtime action: the tools this version can actually decide on (ALLOW/WARNING/DENY rules)
+        $runtimeTools = [];
+        foreach (is_array($doc['runtime']['actions'] ?? null) ? array_keys($doc['runtime']['actions']) : [] as $name) {
+            if (is_string($name) && preg_match('/\A[a-z0-9_-]{1,32}\z/', $name) === 1) {
+                $runtimeTools[] = $name;
+            }
+        }
+        sort($runtimeTools);
         $coverage = is_array($body['coverage'] ?? null) ? $body['coverage'] : [];
         $meta = is_array($doc['meta'] ?? null) ? $doc['meta'] : [];
 
@@ -147,6 +155,7 @@ final class ScopeEnforcerAdminClient
             'policy_version' => $this->text($meta['policy_version'] ?? null, 32),
             'allowed_targets' => array_slice($targets, 0, 20),
             'tools' => $tools,
+            'runtime_tools' => array_slice($runtimeTools, 0, 200),
             'explicit_deny_tools' => array_slice(array_values(array_filter(
                 is_array($doc['explicit_deny_tools'] ?? null) ? $doc['explicit_deny_tools'] : [],
                 fn ($x) => is_string($x) && strlen($x) <= 40,

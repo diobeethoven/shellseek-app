@@ -21,6 +21,7 @@ enum Outcome: string
     case OutputLimitExceeded = 'output_limit_exceeded';
     case ExecutionRefused = 'execution_refused';
     case ExecutionDisabled = 'execution_disabled';
+    case ToolNotInstalled = 'tool_not_installed';
     case ExecutionError = 'execution_error';
     case AwaitingConfirmation = 'awaiting_confirmation';
     case Cancelled = 'cancelled';
@@ -44,6 +45,7 @@ enum Outcome: string
             self::OutputLimitExceeded => 'Output limit',
             self::ExecutionRefused => 'Execution refused',
             self::ExecutionDisabled => 'Execution disabled',
+            self::ToolNotInstalled => 'Tool not installed',
             self::ExecutionError => 'Execution error',
             self::AwaitingConfirmation => 'Awaiting confirmation',
             self::Cancelled => 'Cancelled',
@@ -57,7 +59,7 @@ enum Outcome: string
     {
         return match ($this) {
             self::Executed, self::Allowed, self::Authorized, self::AwaitingConfirmation => 'ok',
-            self::Warning, self::TimedOut, self::OutputLimitExceeded, self::ExecutionDisabled => 'warn',
+            self::Warning, self::TimedOut, self::OutputLimitExceeded, self::ExecutionDisabled, self::ToolNotInstalled => 'warn',
             self::FailClosed, self::Denied, self::GateRefused, self::ExecutionRefused, self::ExecutionError => 'deny',
             self::InProgress, self::LlmFailed, self::ParseFailed, self::Cancelled, self::Superseded, self::Expired => 'neutral',
         };

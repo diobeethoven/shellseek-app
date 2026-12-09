@@ -49,8 +49,20 @@ final class ExecutionService
             }
 
             $binary = $tool['binary'];
-            if (! str_starts_with($binary, '/') || ! is_file($binary) || ! is_executable($binary)) {
+            if (! str_starts_with($binary, '/')) {
                 return $this->refuse($id, 'Configured executable for "'.$command->tool.'" is not available.');
+            }
+            if (! is_file($binary) || ! is_executable($binary)) {
+                // Not a safety refusal: the command was authorized and chosen, but the tool is not installed on this
+                // machine (the Parrot OS host that runs tools; the Scope Enforcer on VM 2 never runs them).
+                $package = $this->catalog->package($command->tool);
+                Log::warning('execution.not_installed', ['request_id' => $id, 'tool' => $command->tool]);
+
+                return ExecutionResult::notInstalled($id, $command->tool,
+                    'Command not found: "'.$command->tool.'" is not installed on this machine (the Parrot OS host that runs tools; '
+                    .'the Scope Enforcer on VM 2 does not run tools). Looked for '.$binary.'. No process was started.'
+                    .($package === null ? '' : ' Install it with: sudo apt install '.$package.'.'),
+                    $this->catalog->argv($command->tool, $binary, $command->parameters, $command->target));
             }
 
             if ($command->target === '' || str_starts_with($command->target, '-')) {

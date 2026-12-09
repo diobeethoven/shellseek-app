@@ -69,7 +69,7 @@ class ScopeEnforcerController extends Controller
      * (display only; validation never uses it). Compared with the profile of this account's last
      * validation so a difference is visible. Upload, activate, archive and history are not built yet.
      */
-    public function profiles(Request $request, ScopeEnforcerAdminClient $admin): View
+    public function profiles(Request $request, ScopeEnforcerAdminClient $admin, \App\Services\Execution\ProfileToolSummary $toolSummary): View
     {
         $active = $admin->active();
         $policies = $admin->policies();
@@ -90,7 +90,15 @@ class ScopeEnforcerController extends Controller
         }
         unset($versions);
 
+        // tools of the ACTIVE version compared with this machine (display only)
+        $activeTools = null;
+        if (is_array($active->data['pointer'] ?? null)) {
+            $detail = $admin->version($active->data['pointer']['profile_id'], $active->data['pointer']['version']);
+            $activeTools = $detail->isOk() ? $toolSummary->summarize($detail->data['runtime_tools'] ?? []) : null;
+        }
+
         return view('scope-enforcer.profiles', [
+            'activeTools' => $activeTools,
             'active' => $active,
             'policies' => $policies,
             'byProfile' => $byProfile,

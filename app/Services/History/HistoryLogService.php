@@ -212,6 +212,15 @@ class HistoryLogService
         ]);
     }
 
+    /** Audit only: that and how an install of the missing tool was attempted (never changes a decision or outcome). */
+    public function recordToolInstall(ActivityLog $log, string $status): ActivityLog
+    {
+        return $this->write($log, [
+            'tool_install_status' => $this->text($status, 32),
+            'tool_install_at' => now(),
+        ]);
+    }
+
     public function recordExecution(ActivityLog $log, ExecutionResult $result, ?string $toolVersion = null): ActivityLog
     {
         $outcome = match ($result->status) {
@@ -220,6 +229,7 @@ class HistoryLogService
             ExecutionStatus::OutputLimitExceeded => Outcome::OutputLimitExceeded,
             ExecutionStatus::Refused => Outcome::ExecutionRefused,
             ExecutionStatus::Disabled => Outcome::ExecutionDisabled,
+            ExecutionStatus::NotInstalled => Outcome::ToolNotInstalled,
             ExecutionStatus::Error => Outcome::ExecutionError,
         };
 

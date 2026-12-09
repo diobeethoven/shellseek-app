@@ -23,6 +23,14 @@ that can mean scanning a system you have no permission to touch.
 ShellSeek keeps the convenience of the model and removes its authority. The model only *proposes*. A separate,
 independent checker *decides*. The app only runs what the checker approved, exactly as approved.
 
+## What the Scope Enforcer is for
+
+The Scope Enforcer **limits what an LLM may automate**. Instead of trying to train the model to behave (which is
+never a guarantee, and needs data and retraining whenever the rules change), the rules live in a separate service
+that is checked on every command, whatever the model says. Changing the rules means changing a policy profile, not
+the model. The decisions and their reasons are stored, so they may later be reused as training or evaluation data,
+but nothing in the current system depends on that.
+
 ## The three decisions
 
 | Decision | Meaning | What you can do |
@@ -46,16 +54,46 @@ If the Scope Enforcer cannot be reached, answers too slowly or answers badly, th
 
 ## How a request flows
 
-![Request flow from instruction to ALLOW, WARNING or DENY](docs/images/flow.svg)
+![Request flow with two decisions: in scope, then risk level](docs/images/flow.svg)
+
+The Scope Enforcer takes **two decisions**. Decision 1: is the command in scope (tool, target, parameters)? If not, it is
+**DENY**: the flow stops and the reasons are shown. Decision 2: how risky is it? Low is a normal **ALLOW**; medium is
+**ALLOW with a notification**, which the Scope Enforcer calls **WARNING**. A human confirms in both cases.
 
 1. You type an instruction.
 2. The local LLM proposes one structured command (tool, action, target, parameters).
 3. The app checks only the *shape* of the command and sends it, unchanged, to the Scope Enforcer.
-4. The Scope Enforcer answers ALLOW, WARNING or DENY with reasons. Only ALLOW carries a **signed authorization** that is valid for 60 seconds and bound to exactly that command.
+4. The Scope Enforcer answers ALLOW, WARNING or DENY with reasons. ALLOW carries a **signed authorization** valid for 60 seconds and bound to exactly that command.
 5. The app stores the result as a **pending action**. Nothing has run yet.
-6. You choose **Execute**, **Edit** or **Cancel**.
+6. You choose **Execute**, **Edit** or **Cancel**. A WARNING is held by default; with the optional approval flow (`WARNING_APPROVAL_ENABLED=true`) you can also **Continue**, and only the Scope Enforcer can sign that approval.
 7. On Execute, the **ExecutionGate** verifies the signature, the expiry, that the command is identical to the one that was checked, and that the authorization was not used before.
-8. The tool runs **without a shell**, with a timeout and an output limit.
+8. If the tool is not installed on VM 1, you can install it (only if the operator switched `TOOL_INSTALL_ENABLED` on) or run anyway, which ends in "command not found" with the reason. The decision does not change.
+9. The tool runs **without a shell**, with a timeout and an output limit.
+
+A tool that is not in the policy (for example an exploitation framework) gets **DENY** with the reason from the Scope Enforcer; nothing is checked or run on VM 1.
+
+## Policy profiles: adding and activating one
+
+![Adding and activating a policy profile](docs/images/profile-flow.svg)
+
+A profile is a JSON policy file stored on the Scope Enforcer. Admins can upload one (drag and drop on the upload page;
+**JSON only, YAML is not accepted**) or derive a stricter copy of an existing version. The Scope Enforcer checks the
+schema, the rules and the ceiling of the installation; a file that does not match is rejected with the reason and is
+never stored. A valid file is stored **inactive**. Check the tools, run a dry run, compare, then activate. A step-by-step
+guide is in the app (Scope Enforcer, Profiles, Guide). Format reference: the Scope Enforcer's `policy-format-spec.md`
+(VM 2 documentation); the app shows its guidance on the Guide page.
+
+## Targets
+
+| Target | Kind | Used for |
+|---|---|---|
+| `10.99.99.1` | Lab alias on VM 1 (DVWA, Juice Shop, static web server) | Scanning and recon tests |
+| `192.168.140.1`, `192.168.140.20`, `192.168.140.30` | VM 1, VM 2, VM 3 (host-only lab network) | Scanning and recon tests |
+| `172.16.236.128` | VM 2 on the NAT network | Scanning and recon tests |
+| `192.0.2.1` | Documentation address (RFC 5737) | Policy tests |
+| Authorized domains (two with written permission, one public) | Domain | Passive tools only: whois, dig, nslookup, host, ping, traceroute |
+
+Anything else is DENY. nmap accepts IP targets only. More lab machines are still being added.
 
 Every step is written to the activity history **before** the next step starts. If the history cannot be
 written, the flow stops and nothing is executed. Details: [docs/architecture.md](docs/architecture.md).
@@ -76,6 +114,7 @@ written, the flow stops and nothing is executed. Details: [docs/architecture.md]
 - **Execution is disabled** by default. The kill switch `EXECUTION_ENABLED` is off unless it is exactly `true`
   in `.env`. While it is off, requests are still validated and signatures verified, but nothing runs.
   Execution is also disabled when the signing secret file is missing or insecure.
+- **A missing tool never bypasses the Scope Enforcer.** For an allowed command whose tool is not installed you can install it (optional, see `TOOL_INSTALL_ENABLED`) or run anyway and get `command not found` with the reason. DENY never gets either option.
 - **Nothing runs without your confirmation.** A validated command is stored as a pending action and you always
   choose. An authorization older than 60 seconds is never executed; it is validated again and must be confirmed again.
 - **WARNING is always held** and, by default, never executed. An optional human-approval flow exists, switched off by
@@ -128,6 +167,7 @@ group/other permissions are rejected (fail-closed). The Dashboard configuration 
 | `config/llm.php` | Ollama URL (must be loopback), model, timeouts, temperature 0 |
 | `config/tools.php` | **Provisional tool catalog**: action, scope (`network` or `local`), target kind and LLM hint per tool, plus the absolute binary, timeout, an apt package name (suggestion text only) and optional version arguments. Local tools (`ip`, `ss`, `hostname`, ...) use the sentinel target `local` and run without a target. A missing binary disables Execute and shows an install suggestion; the application never installs anything. Edit it when the research is final — no code change needed. It is not a policy. |
 | `config/execution.php` / `EXECUTION_ENABLED` | **Kill switch** (default off; only `true` — or Laravel's alias `(true)` — turns it on; anything else keeps it off), global max timeout (300 s), output cap, child environment (`PATH`, `LANG` only) |
+| `config/tool_install.php` / `TOOL_INSTALL_ENABLED` | **Optional, default off:** "Install and run" for a tool that is missing on this machine, offered only for a command the Scope Enforcer already allowed. It runs `sudo -n apt-get install` (argument array, no shell, never root, package from `config/tools.php` only) and needs a sudoers rule that you add yourself: `php artisan shellseek:tool-sudoers` only prints the lines. Without it, a missing tool shows the install suggestion and "Run anyway" gives `command not found` with the reason |
 | `APP_TIMEZONE` | Display timezone (default `UTC`; `.env.example` suggests `Asia/Jakarta`) |
 | `HISTORY_MANAGEMENT_ENABLED` | Archive/Delete buttons on the Log page (default `true`; `false` = read-only history) |
 | `HISTORY_STALE_AFTER_SECONDS` | A running request is locked against archive/delete until finished or this old (default `900`) |

@@ -37,6 +37,8 @@
             </div>
         </section>
 
+        @include('scope-enforcer._tool-summary', ['summary' => $toolSummary] + (auth()->user()->isAdmin() && $d['state'] !== 'trashed' ? ['installRoute' => route('scope-enforcer.profiles.install-tools', [$d['profile_id'], $d['version']])] : []))
+
         @if (auth()->user()->isAdmin() && $d['state'] !== 'trashed')
             @php $key = [$d['profile_id'], $d['version']]; @endphp
             <section class="card" style="margin-bottom:14px">

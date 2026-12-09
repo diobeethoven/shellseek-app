@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 330" width="1100" height="330" font-family="Helvetica, Arial, sans-serif">
+  <title>Adding and activating a Scope Enforcer profile</title>
+  <desc>An admin uploads a JSON policy file or makes a stricter copy. The Scope Enforcer checks schema and ceiling. A valid file is stored inactive. The admin checks the tools, runs a dry run and compares, then activates with a reason. A rejected file is never stored.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+  <rect width="1100" height="330" fill="#ffffff"/>
+  <g font-size="12.5" fill="#0f172a" text-anchor="middle">
+    <rect x="10" y="90" width="150" height="70" rx="8" fill="#f1f5f9" stroke="#334155"/>
+    <text x="85" y="118" font-weight="bold">Admin provides</text><text x="85" y="136" font-size="11" fill="#475569">JSON file (drag and drop)</text><text x="85" y="150" font-size="11" fill="#475569">or stricter copy</text>
+    <rect x="195" y="90" width="160" height="70" rx="8" fill="#fee2e2" stroke="#b91c1c"/>
+    <text x="275" y="118" font-weight="bold">Scope Enforcer checks</text><text x="275" y="136" font-size="11" fill="#475569">schema, rules, ceiling</text><text x="275" y="150" font-size="11" fill="#475569">("check only" stores nothing)</text>
+    <rect x="390" y="90" width="150" height="70" rx="8" fill="#dcfce7" stroke="#15803d"/>
+    <text x="465" y="118" font-weight="bold">Stored INACTIVE</text><text x="465" y="136" font-size="11" fill="#475569">never overwrites a version</text><text x="465" y="150" font-size="11" fill="#475569">no decision changes yet</text>
+    <rect x="575" y="90" width="150" height="70" rx="8" fill="#fff" stroke="#334155"/>
+    <text x="650" y="118" font-weight="bold">Tool check</text><text x="650" y="136" font-size="11" fill="#475569">installed / missing on the</text><text x="650" y="150" font-size="11" fill="#475569">Parrot OS host, install</text>
+    <rect x="760" y="90" width="150" height="70" rx="8" fill="#fff" stroke="#334155"/>
+    <text x="835" y="118" font-weight="bold">Dry run + compare</text><text x="835" y="136" font-size="11" fill="#475569">example commands,</text><text x="835" y="150" font-size="11" fill="#475569">nothing is executed</text>
+    <rect x="945" y="90" width="145" height="70" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+    <text x="1017" y="118" font-weight="bold">Activate</text><text x="1017" y="136" font-size="11" fill="#475569">reason + confirmation,</text><text x="1017" y="150" font-size="11" fill="#475569">rollback = activate old</text>
+    <rect x="195" y="220" width="160" height="60" rx="8" fill="#fff7ed" stroke="#c2410c" stroke-dasharray="6 4"/>
+    <text x="275" y="245" font-weight="bold" fill="#c2410c">Rejected</text><text x="275" y="263" font-size="11" fill="#475569">not stored, reason shown</text>
+  </g>
+  <g stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <path d="M160,125 H193"/><path d="M355,125 H388"/><path d="M540,125 H573"/><path d="M725,125 H758"/><path d="M910,125 H943"/><path d="M275,160 V218"/>
+  </g>
+  <text x="15" y="315" font-size="11.5" fill="#475569">Only an admin account can write. Laravel forwards the file unchanged; the Scope Enforcer on VM 2 keeps the ceiling and decides every command with the active profile.</text>
+</svg>

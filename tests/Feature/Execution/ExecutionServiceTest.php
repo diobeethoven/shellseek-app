@@ -45,7 +45,7 @@ afterEach(function () {
 it('builds argv without a shell and passes timeout, output cap, minimal env and cwd', function (array $cmd, array $argv, float $timeout) {
     $runner = Mockery::mock(ProcessRunner::class);
     $runner->shouldReceive('run')->once()
-        ->with($argv, $timeout, 1024 * 1024, ['PATH' => '/usr/bin:/bin', 'LANG' => 'C.UTF-8'], Mockery::type('string'))
+        ->with($argv, $timeout, 1024 * 1024, config('execution.env'), Mockery::type('string'))
         ->andReturn(new ProcessOutcome(0, 'ok', '', 5, false, false));
     app()->instance(ProcessRunner::class, $runner);
 
@@ -82,16 +82,29 @@ it('refuses locally unsafe commands without starting anything', function (Closur
         ->and($result->wasStarted())->toBeFalse()
         ->and($result->reason)->not->toBeEmpty();
 })->with([
-    'tool without executable (amass)' => [fn () => null, ['tool' => 'amass']],
-    'binary missing' => [fn () => config(['tools.nmap.binary' => '/nonexistent/nmap']), []],
+    'tool not in the catalog (metasploit)' => [fn () => null, ['tool' => 'metasploit']],
     'relative binary' => [fn () => config(['tools.nmap.binary' => 'nmap']), []],
-    'binary not executable' => [fn () => config(['tools.nmap.binary' => base_path('composer.json')]), []],
     'target is an option' => [fn () => null, ['target' => '-iL']],
     'empty target' => [fn () => null, ['target' => '']],
     'NUL byte in parameter' => [fn () => null, ['parameters' => ["-sV\0-A"]]],
     'expired before execution' => [fn () => null, ['expires_at' => E_NOW]],
     'zero timeout' => [fn () => config(['tools.nmap.timeout' => 0]), []],
 ]);
+
+it('reports "command not found" (exit 127) without starting anything when the binary is missing or not executable', function (string $binary) {
+    config(['tools.nmap.binary' => $binary]);
+    $runner = Mockery::mock(ProcessRunner::class);
+    $runner->shouldNotReceive('run');
+    app()->instance(ProcessRunner::class, $runner);
+
+    $result = app(ExecutionService::class)->run(eCmd());
+
+    expect($result->status)->toBe(ExecutionStatus::NotInstalled)
+        ->and($result->exitCode)->toBe(127)
+        ->and($result->stderr)->toBe('nmap: command not found')
+        ->and($result->wasStarted())->toBeFalse()
+        ->and($result->reason)->toContain('not installed on this machine')->toContain($binary)->toContain('sudo apt install nmap');
+})->with(['missing' => ['/nonexistent/nmap'], 'not executable' => [dirname(__DIR__, 3).'/composer.json']]);
 
 it('reports an error instead of throwing when the runner fails', function () {
     $runner = Mockery::mock(ProcessRunner::class);

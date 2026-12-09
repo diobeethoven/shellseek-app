@@ -29,6 +29,9 @@ return [
     'env' => [
         'PATH' => '/usr/bin:/bin',
         'LANG' => 'C.UTF-8',
+        // Some tools (amass, subfinder, theHarvester) write their own config/data under $HOME and fail without it.
+        // It points at the app's private working directory (mode 0700), never at the operator's real home.
+        'HOME' => storage_path('app/executions'),
     ],
 
 ];

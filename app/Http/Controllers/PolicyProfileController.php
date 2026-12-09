@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PolicyAdminAction;
+use App\Services\Execution\ProfileToolSummary;
 use App\Services\ScopeEnforcer\AdminActionResult;
 use App\Services\ScopeEnforcer\PolicyDiff;
 use App\Services\ScopeEnforcer\PolicyEditor;
@@ -35,14 +36,51 @@ class PolicyProfileController extends Controller
 
     // ------------------------------------------------------------------ reads (any signed-in account)
 
-    public function show(string $profile, string $version): View
+    public function show(string $profile, string $version, ProfileToolSummary $tools): View
     {
+        $detail = $this->admin->version($profile, $version);
+
         return view('scope-enforcer.profile-version', [
             'profile' => $profile,
             'version' => $version,
-            'detail' => $this->admin->version($profile, $version),
+            'detail' => $detail,
             'active' => $this->admin->active(),
+            // tools this version can decide on, compared with the catalog and this machine (display only)
+            'toolSummary' => $detail->isOk() ? $tools->summarize($detail->data['runtime_tools'] ?? []) : null,
         ]);
+    }
+
+    /**
+     * Installs the missing catalogued tools of this version (admin only, only when the operator switched installing on).
+     * The result is one notification: how many were already installed, how many are new, how many failed. Packages come from
+     * the tool catalog only; no decision changes and nothing is sent to the Scope Enforcer.
+     */
+    public function installTools(Request $request, string $profile, string $version, ProfileToolSummary $tools): RedirectResponse
+    {
+        $detail = $this->admin->version($profile, $version);
+        if (! $detail->isOk()) {
+            return redirect()->route('scope-enforcer.profiles.show', [$profile, $version])
+                ->with('recon', $this->flash('warn', 'This version could not be read, so nothing was installed.', 'tools_unavailable'));
+        }
+
+        $row = $this->begin($request, 'install_tools', $profile, $version);
+        $outcome = $tools->installMissing($detail->data['runtime_tools'] ?? []);
+        try {
+            $row->forceFill(['result' => $outcome['failed'] === 0 ? 'ok' : 'failed', 'code' => $outcome['failed'] === 0 ? null : 'install_failed'])->save();
+        } catch (Throwable $e) {
+            Log::error('policy_admin.audit_finish_failed', ['exception' => $e::class]);
+        }
+
+        $message = $outcome['installed'].' newly installed, '.$outcome['already'].' already installed, '.$outcome['failed'].' failed'
+            .($outcome['unknown'] > 0 ? ', '.$outcome['unknown'].' not known to this application' : '').'.';
+        foreach (array_slice($outcome['results'], 0, 5) as $r) {
+            if (! in_array($r['status'], ['installed', 'already_installed'], true)) {
+                $message .= ' '.$r['tool'].': '.$r['message'];
+            }
+        }
+
+        return redirect()->route('scope-enforcer.profiles.show', [$profile, $version])
+            ->with('recon', $this->flash($outcome['failed'] === 0 ? 'ok' : 'warn', $message, 'tools_installed'));
     }
 
     public function audit(Request $request): View
@@ -73,7 +111,7 @@ class PolicyProfileController extends Controller
     }
 
     /** Confirmation page: it also remembers, on the server, which version the admin saw as active. */
-    public function activateForm(Request $request, string $profile, string $version): View
+    public function activateForm(Request $request, string $profile, string $version, ProfileToolSummary $tools): View
     {
         $active = $this->admin->active();
         $detail = $this->admin->version($profile, $version);
@@ -83,7 +121,9 @@ class PolicyProfileController extends Controller
             $request->session()->put($this->key($profile, $version), $seen);
         }
 
-        return view('scope-enforcer.profile-activate', compact('profile', 'version', 'active', 'detail'));
+        $toolSummary = $detail->isOk() ? $tools->summarize($detail->data['runtime_tools'] ?? []) : null;
+
+        return view('scope-enforcer.profile-activate', compact('profile', 'version', 'active', 'detail', 'toolSummary'));
     }
 
     public function evaluateForm(string $profile, string $version): View
@@ -264,9 +304,10 @@ class PolicyProfileController extends Controller
         return [$m[1], $m[2]];
     }
 
-    public function activate(Request $request, string $profile, string $version): RedirectResponse
+    public function activate(Request $request, string $profile, string $version, ProfileToolSummary $tools): RedirectResponse
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'min:1', 'max:200']]);
+        // No reason is asked for. The Scope Enforcer wants 1-200 characters, so a fixed neutral text is sent (and recorded locally).
+        $data = ['reason' => 'Activated from the ShellSeek web interface'];
         $key = $this->key($profile, $version);
 
         // what the admin SAW as active comes from the server-side session, never from the form
@@ -283,7 +324,19 @@ class PolicyProfileController extends Controller
         if ($result->isOk()) {
             $what = ($result->data['action'] ?? 'activate') === 'rollback' ? 'Rolled back to' : 'Activated';
 
-            return redirect()->route('scope-enforcer.profiles')->with('recon', $this->flash('ok', $what.' '.$profile.' '.$version.'.', 'activated'));
+            // Notification only: which tools of the newly active profile exist on this machine. Nothing is installed here.
+            $detail = $this->admin->version($profile, $version);
+            $note = '';
+            if ($detail->isOk()) {
+                $sum = $tools->summarize($detail->data['runtime_tools'] ?? []);
+                $missing = array_column($sum['missing'], 'tool');
+                $note = ' Tools on this machine: '.count($sum['installed']).' of '.$sum['total'].' installed, '.count($missing).' not installed'
+                    .($missing !== [] ? ' ('.implode(', ', array_slice($missing, 0, 12)).(count($missing) > 12 ? ', …' : '').')' : '')
+                    .($sum['unknown'] !== [] ? ', '.count($sum['unknown']).' not known to this application' : '')
+                    .'. Nothing was installed.';
+            }
+
+            return redirect()->route('scope-enforcer.profiles')->with('recon', $this->flash($note !== '' && str_contains($note, ' not installed (') ? 'warn' : 'ok', $what.' '.$profile.' '.$version.'.'.$note, 'activated'));
         }
 
         $message = match ($result->code) {

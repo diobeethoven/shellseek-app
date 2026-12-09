@@ -8,6 +8,23 @@
 
     <p><a class="btn btn-ghost btn-sm" href="{{ route('scope-enforcer.profiles') }}">← Profiles</a></p>
 
+    <section class="card" style="margin-bottom:14px" id="guide-steps">
+        <div class="card-head"><h2>Configure a custom profile, step by step</h2><span class="hint">written by this application; the rules below come from the Scope Enforcer</span></div>
+        <div class="card-body">
+            <ol>
+                <li><strong>Start from a stored version.</strong> Open Profiles and pick a version (for example the active one).</li>
+                <li><strong>Make a stricter copy.</strong> On the version page choose "Create a new, inactive version with tighter limits". You can only tighten numeric limits (a maximum goes down, a minimum goes up) and switch tools off. You cannot loosen anything or add a tool.</li>
+                <li><strong>Or upload your own file</strong> (admin). The file must be JSON. Drag it onto the upload page or choose it. YAML is not accepted by the Scope Enforcer.</li>
+                <li><strong>Check only.</strong> "Check only" sends the file for validation and stores nothing. The Scope Enforcer checks the schema, compiles the rules and compares them with the ceiling of this installation. If the file does not match, you see which part and why.</li>
+                <li><strong>Upload as inactive.</strong> A valid file is stored as a new INACTIVE version. It never overwrites an existing version and changes no decision yet.</li>
+                <li><strong>Check the tools.</strong> The version page lists the tools the profile uses and whether they are installed on the Parrot OS host that runs them. Missing tools can be installed there if installing is switched on.</li>
+                <li><strong>Dry run and compare.</strong> Try example commands on the new version and compare the decisions with the active one. Nothing is executed.</li>
+                <li><strong>Activate.</strong> Give a reason and confirm. From then on the Scope Enforcer decides every command with that profile; the previous version can be restored by activating it again.</li>
+            </ol>
+            <p class="muted">Whatever the profile says, the Scope Enforcer on VM 2 stays the only source of ALLOW, WARNING and DENY, and its ceiling cannot be changed from this application.</p>
+        </div>
+    </section>
+
     @if (! $guidance->isOk())
         <div class="alert tone-warn" role="status" id="guide-unavailable"><span class="alert-icon">!</span><div><strong>The guidance cannot be read.</strong> {{ $guidance->message }}</div></div>
     @else

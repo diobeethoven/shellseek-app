@@ -43,6 +43,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::prefix('/recon/pending/{pending}')->where(['pending' => '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}'])->middleware('throttle:30,1')->group(function () {
         Route::get('/', [PendingActionController::class, 'show'])->name('pending.show');
         Route::post('/approve', [PendingActionController::class, 'approve'])->name('pending.approve');
+        Route::post('/install', [PendingActionController::class, 'install'])->name('pending.install');
         Route::post('/execute', [PendingActionController::class, 'execute'])->name('pending.execute');
         Route::post('/edit', [PendingActionController::class, 'edit'])->name('pending.edit');
         Route::post('/cancel', [PendingActionController::class, 'cancel'])->name('pending.cancel');
@@ -90,6 +91,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                     Route::post('/{profile}/{version}/archive', 'archive')->name('archive');
                     Route::delete('/{profile}/{version}', 'trash')->name('trash');
                     Route::post('/{profile}/{version}/evaluate', 'evaluate')->name('evaluate');
+                    Route::post('/{profile}/{version}/install-tools', 'installTools')->name('install-tools');
                 });
             });
         });

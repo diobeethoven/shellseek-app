@@ -12,7 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Approve (WARNING only) / Execute / Edit / Cancel on a pending action. The browser sends only the
+ * Approve (WARNING only) / Install (missing tool) / Execute / Edit / Cancel on a pending action. The browser sends only the
  * action id (and, for edit, target + parameters) plus the CSRF token; the
  * decision and the signed authorization stay on the server. Only the owner
  * may act; anyone else gets 404 (no probing of ids).
@@ -35,6 +35,14 @@ class PendingActionController extends Controller
         $this->authorizeOwner($request, $pending);
 
         return $this->respond($request, $presenter, $confirmations->approve($pending), $pending);
+    }
+
+    public function install(Request $request, PendingAction $pending, ConfirmationService $confirmations, ActionPresenter $presenter): JsonResponse|RedirectResponse
+    {
+        $this->authorizeOwner($request, $pending);
+
+        // "Install and run" (run=1) or install only; the package comes from the catalog, never from the request.
+        return $this->respond($request, $presenter, $confirmations->install($pending, $request->boolean('run')), $pending);
     }
 
     public function execute(Request $request, PendingAction $pending, ConfirmationService $confirmations, ActionPresenter $presenter): JsonResponse|RedirectResponse

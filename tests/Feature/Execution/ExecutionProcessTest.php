@@ -64,7 +64,7 @@ it('passes shell metacharacters literally (no shell involved)', function () {
         ->and(file_exists($this->workdir.'/out'))->toBeFalse();
 });
 
-it('gives the child only PATH and LANG (no .env values or other variables)', function () {
+it('gives the child only PATH, LANG and a private HOME (no .env values or other variables)', function () {
     putenv('SHELLSEEK_CANARY=leak-me');
     $_ENV['SHELLSEEK_ENV_CANARY'] = 'leak-me-too';
     $_SERVER['SHELLSEEK_SERVER_CANARY'] = 'leak-me-three';
@@ -77,7 +77,7 @@ it('gives the child only PATH and LANG (no .env values or other variables)', fun
     }
 
     $env = json_decode($result->stdout, true);
-    expect($env)->toBe(['PATH' => '/usr/bin:/bin', 'LANG' => 'C.UTF-8'])
+    expect($env)->toBe(['PATH' => '/usr/bin:/bin', 'LANG' => 'C.UTF-8', 'HOME' => storage_path('app/executions')])
         ->and($result->stdout)->not->toContain('leak-me')
         ->and($result->stdout)->not->toContain('APP_KEY');
 });

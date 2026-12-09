@@ -5,6 +5,7 @@ namespace App\Services\Recon;
 use App\Models\ActivityLog;
 use App\Models\PendingAction;
 use App\Services\Execution\ToolAvailability;
+use App\Services\Execution\ToolInstaller;
 use App\Services\Execution\ToolCatalog;
 use App\Services\ScopeEnforcer\ValidationResult;
 use Illuminate\Contracts\Config\Repository as Config;
@@ -23,6 +24,7 @@ class ActionPresenter
         private readonly Config $config,
         private readonly ToolCatalog $catalog,
         private readonly ToolAvailability $availability,
+        private readonly ToolInstaller $installer,
         private readonly WarningApprovalPolicy $approvalPolicy,
     ) {}
 
@@ -49,6 +51,7 @@ class ActionPresenter
             'reason_details' => $pending?->reason_details ?? [],
             'checks' => $pending?->checks ?? [],
             'reason_notice' => $this->notice($pending),
+            'deny_notice' => $this->denyNotice($pending),
             'expires_at' => $pending?->expires_at === null ? null : date(DATE_ATOM, $pending->expires_at),
             'expires_at_unix' => $pending?->expires_at,
             'allowed_actions' => $this->allowedActions($pending),
@@ -69,7 +72,7 @@ class ActionPresenter
         ];
     }
 
-    /** @return list<string> subset of approve|execute|edit|cancel */
+    /** @return list<string> subset of approve|install|execute|edit|cancel */
     public function allowedActions(?PendingAction $pending): array
     {
         if ($pending === null || ! $pending->isPending()) {
@@ -86,9 +89,15 @@ class ActionPresenter
         // A catalogued tool whose binary is missing cannot be executed here. An approved WARNING is
         // executable like an ALLOW, but only while the switch is on.
         $executable = $pending->isAllowCandidate() || ($enabled && $pending->isApproved());
-        $canExecute = $executable && ! $this->availability->isMissing($pending->tool);
+        if (! $executable) {
+            return ['edit', 'cancel'];
+        }
 
-        return $canExecute ? ['execute', 'edit', 'cancel'] : ['edit', 'cancel'];
+        // Missing binary: the user may install it (when the operator enabled that) and run, or run anyway and see
+        // "command not found" with the reason. Both only exist for a command the Scope Enforcer already let through.
+        return $this->availability->isMissing($pending->tool) && $this->installer->canInstall($pending->tool)
+            ? ['install', 'execute', 'edit', 'cancel']
+            : ['execute', 'edit', 'cancel'];
     }
 
     /**
@@ -120,7 +129,7 @@ class ActionPresenter
      * suggestion. The suggestion is plain text for the user to run themselves;
      * the package name comes from the catalog, never from the LLM.
      *
-     * @return array{tool: string, message: string, package: string|null, install_suggestion: string|null}|null
+     * @return array{tool: string, message: string, can_install: bool, package: string|null, install_suggestion: string|null}|null
      */
     public function toolNotInstalled(?PendingAction $pending): ?array
     {
@@ -135,8 +144,11 @@ class ActionPresenter
 
         return [
             'tool' => $pending->tool,
-            'message' => 'The tool "'.$pending->tool.'" is not installed on this machine, so Execute is unavailable.'
-                .($suggestion === null ? '' : ' Install it yourself in a terminal ('.$suggestion.'), then reload this page.'),
+            'message' => 'The tool "'.$pending->tool.'" is not installed on this machine (Parrot OS, which runs the tools).'
+                .($this->installer->canInstall($pending->tool)
+                    ? ' You can install it and run, or run anyway and see "command not found".'
+                    : ($suggestion === null ? ' You can still run anyway and see "command not found".' : ' Install it yourself in a terminal ('.$suggestion.'), or run anyway and see "command not found".')),
+            'can_install' => $this->installer->canInstall($pending->tool),
             'package' => $this->catalog->package($pending->tool),
             'install_suggestion' => $suggestion,
         ];
@@ -161,6 +173,40 @@ class ActionPresenter
             'argv' => $argv,
             'line' => implode(' ', $argv),
         ];
+    }
+
+    /**
+     * Plain-language explanation of a DENY from the Scope Enforcer, chosen by the reason CODE it sent. Display only: it never
+     * changes the decision and nothing was checked on this machine. Null for ALLOW, WARNING and fail-closed results.
+     *
+     * @return array{title: string, text: string, codes: list<string>}|null
+     */
+    public function denyNotice(?PendingAction $pending): ?array
+    {
+        if ($pending === null || $pending->origin !== ValidationResult::ORIGIN_BACKEND || $pending->decision !== 'DENY') {
+            return null;
+        }
+
+        $codes = [];
+        foreach ($pending->reason_details ?? [] as $detail) {
+            if (is_string($detail['code'] ?? null) && preg_match('/\A[A-Z0-9_]{1,64}\z/', $detail['code']) === 1) {
+                $codes[] = $detail['code'];
+            }
+        }
+        $tool = '"'.$pending->tool.'"';
+        $by = ' The Scope Enforcer decided this; nothing was run, and nothing was checked on this machine.';
+
+        [$title, $text] = match (true) {
+            in_array('TOOL_NOT_ALLOWED', $codes, true) => ['Tool outside the scope',
+                'The tool '.$tool.' is not one of the reconnaissance and footprinting tools of the active profile, so it is outside the scope.'.$by],
+            in_array('TOOL_EXPLICITLY_DENIED', $codes, true) => ['Tool forbidden by the policy',
+                'The tool '.$tool.' is explicitly forbidden by the policy: it is not reconnaissance or footprinting.'.$by],
+            in_array('TARGET_OUT_OF_SCOPE', $codes, true) => ['Target outside the scope',
+                'The target '.'"'.$pending->target.'"'.' is not on the list of authorized targets of the active profile.'.$by],
+            default => ['Denied by the Scope Enforcer', 'The command was denied. The reasons are listed below.'.$by],
+        };
+
+        return ['title' => $title, 'text' => $text, 'codes' => array_values(array_unique($codes))];
     }
 
     private function notice(?PendingAction $pending): ?string

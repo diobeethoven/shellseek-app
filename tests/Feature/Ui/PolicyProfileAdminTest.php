@@ -91,6 +91,7 @@ function paDetail(string $profile, string $version, string $state): array
         'ceiling_ok' => true,
         'document' => ['meta' => ['policy_version' => $version, 'description' => 'A tightened copy.'], 'engagement' => ['allowed_targets' => [['type' => 'ip', 'value' => '10.99.99.1']]],
             'tools' => ['nmap' => ['kind' => 'active', 'flags' => ['-p' => [], '-sV' => []]], 'whois' => ['kind' => 'passive', 'flags' => []]], 'explicit_deny_tools' => ['rm', 'sudo'],
+            'runtime' => ['actions' => ['nmap' => ['service_detection' => []], 'whois' => ['domain_lookup' => []], 'tcpdump' => ['packet_capture' => []]]],
             'technique_catalog' => array_fill(0, 500, 'filler that must never be dumped on the page')],
         'coverage' => ['rules_total' => 100, 'rules_with_verified_source' => 90, 'verified_percent' => 90.0, 'verified_decision_percent' => 0, 'sources_by_type' => ['tool_doc' => 80, 'design_decision' => 10]]];
 }
@@ -185,6 +186,9 @@ it('shows why an upload was rejected, per violation, and stores nothing', functi
         ->and(PolicyAdminAction::sole()->result)->toBe($result);
 })->with([
     'ceiling' => [422, ['error' => 'rejected', 'detail' => 'Unggahan ditolak.', 'reason' => 'ceiling', 'errors' => [], 'ceiling_violations' => [['code' => 'TARGET_OUTSIDE', 'path' => 'engagement.allowed_targets', 'message' => 'target di luar ruang target ceiling']]], 'TARGET_OUTSIDE', 'rejected'],
+    'ceiling explained' => [422, ['error' => 'rejected', 'detail' => 'x', 'reason' => 'ceiling', 'errors' => [], 'ceiling_violations' => []], 'does not match the rules of this installation', 'rejected'],
+    'schema explained' => [422, ['error' => 'rejected', 'detail' => 'x', 'reason' => 'schema', 'errors' => [], 'ceiling_violations' => []], 'does not match the policy schema', 'rejected'],
+    'not json (e.g. YAML)' => [422, ['error' => 'rejected', 'detail' => 'x', 'reason' => 'invalid_json', 'errors' => [], 'ceiling_violations' => []], 'accepts JSON only (not YAML)', 'rejected'],
     'schema' => [422, ['error' => 'rejected', 'detail' => 'Unggahan ditolak.', 'reason' => 'schema', 'errors' => ['tools.nmap: unknown key'], 'ceiling_violations' => []], 'tools.nmap: unknown key', 'rejected'],
     'version exists' => [409, ['error' => 'version_exists', 'detail' => 'Versi sudah ada.'], 'version_exists', 'conflict'],
     'too large' => [413, ['error' => 'too_large', 'detail' => 'Terlalu besar.'], 'Terlalu besar.', 'too_large'],
@@ -212,19 +216,16 @@ it('takes the version the admin saw as active from the server session, never fro
     ])->assertRedirect(route('scope-enforcer.profiles'))->assertSessionHas('recon.status', 'activated');
 
     $body = json_decode(paSent('POST', '/admin/v1/policies/custom-1/1.0.0/activate')->body(), true);
-    expect($body)->toBe(['reason' => 'uji siklus', 'expected_active' => ['profile_id' => 'standard-2', 'version' => '2.1.0']])
-        ->and(PolicyAdminAction::sole())->action->toBe('activate')->reason->toBe('uji siklus')->result->toBe('ok');
+    expect($body)->toBe(['reason' => 'Activated from the ShellSeek web interface', 'expected_active' => ['profile_id' => 'standard-2', 'version' => '2.1.0']])
+        ->and(PolicyAdminAction::sole())->action->toBe('activate')->reason->toBe('Activated from the ShellSeek web interface')->result->toBe('ok');
 });
 
-it('does not activate without the confirmation page, without a reason, or twice from one confirmation', function () {
+it('does not activate without the confirmation page or twice from one confirmation', function () {
     paAdmin();
 
     // no confirmation page opened first
     $this->post('/scope-enforcer/profiles/custom-1/1.0.0/activate', ['reason' => 'x'])->assertRedirect(route('scope-enforcer.profiles.activate.form', ['custom-1', '1.0.0']))->assertSessionHas('recon.status', 'confirm_first');
-    // no reason
     $this->get('/scope-enforcer/profiles/custom-1/1.0.0/activate');
-    $this->from('/scope-enforcer/profiles/custom-1/1.0.0/activate')->post('/scope-enforcer/profiles/custom-1/1.0.0/activate', ['reason' => ''])->assertSessionHasErrors('reason');
-    $this->from('/scope-enforcer/profiles/custom-1/1.0.0/activate')->post('/scope-enforcer/profiles/custom-1/1.0.0/activate', ['reason' => str_repeat('x', 201)])->assertSessionHasErrors('reason');
     expect(paSent('POST', '/admin/v1/policies/custom-1/1.0.0/activate'))->toBeNull();
 
     // one confirmation, one activation: a second click needs a new confirmation
@@ -611,4 +612,124 @@ it('shows the editor and compare entry points only to an admin', function () {
     paAdmin();
     expect($this->get('/scope-enforcer/profiles')->getContent())->toContain('id="compare-link"')
         ->and($this->get('/scope-enforcer/profiles/custom-1/1.0.0')->getContent())->toContain('id="derive-link"');
+});
+
+
+// ------------------------------------------------------------ tools of a profile versus this machine
+
+function paTools(string $whoisBinary = '/nonexistent/whois'): void
+{
+    config(['tools.nmap.binary' => '/usr/bin/env', 'tools.whois.binary' => $whoisBinary, 'tools.tcpdump' => null]);
+}
+
+it('counts the tools of a version as installed, not installed and not known to this application', function () {
+    paTools();
+    signIn();
+
+    $html = $this->get('/scope-enforcer/profiles/custom-1/1.0.0')->assertOk()->getContent();
+
+    expect($html)->toContain('id="tool-summary"')
+        ->and($html)->toMatch('#id="tools-installed">1</strong>#')->toMatch('#id="tools-missing">1</strong>#')->toMatch('#id="tools-unknown">1</strong>#')
+        ->and($html)->toContain('sudo apt install whois')->toContain('tcpdump')
+        ->and($html)->not->toContain('id="install-tools"')->not->toContain('/usr/bin/env');
+});
+
+it('shows the active profile tool summary on the Profiles page', function () {
+    paTools();
+    signIn();
+
+    $this->get('/scope-enforcer/profiles')->assertOk()->assertSee('Tools on this machine')->assertSee('not installed');
+});
+
+it('tells an admin that installing is off and offers no install button by default', function () {
+    paTools();
+    paAdmin();
+
+    $html = $this->get('/scope-enforcer/profiles/custom-1/1.0.0')->assertOk()->getContent();
+
+    expect($html)->toContain('TOOL_INSTALL_ENABLED')->not->toContain('id="install-tools"');
+});
+
+it('lets an admin install the missing tools and reports one notification: new, already installed, failed', function () {
+    paTools();
+    config(['tool_install.enabled' => true, 'tool_install.sudo' => '/usr/bin/env', 'tool_install.apt_get' => '/usr/bin/env']);
+    $argv = [];
+    $runner = Mockery::mock(App\Services\Execution\ProcessRunner::class);
+    $runner->shouldReceive('run')->andReturnUsing(function (array $a) use (&$argv) {
+        $argv[] = $a;
+        config(['tools.whois.binary' => '/usr/bin/env']); // "installed"
+
+        return new App\Services\Execution\ProcessOutcome(0, '', '', 5, false, false);
+    });
+    app()->instance(App\Services\Execution\ProcessRunner::class, $runner);
+    $admin = paAdmin();
+
+    expect($this->get('/scope-enforcer/profiles/custom-1/1.0.0')->getContent())->toContain('id="install-tools"');
+
+    $this->post('/scope-enforcer/profiles/custom-1/1.0.0/install-tools')
+        ->assertRedirect('/scope-enforcer/profiles/custom-1/1.0.0')
+        ->assertSessionHas('recon.message', '1 newly installed, 1 already installed, 0 failed, 1 not known to this application.');
+
+    expect($argv)->toHaveCount(1)->and($argv[0])->toBe(['/usr/bin/env', '-n', '/usr/bin/env', 'install', '-y', '--no-install-recommends', 'whois']);
+    $row = PolicyAdminAction::where('action', 'install_tools')->sole();
+    expect($row->user_id)->toBe($admin->id)->and($row->result)->toBe('ok');
+    // nothing was sent to the Scope Enforcer that changes anything
+    expect(paSent('POST', '/admin/v1/policies'))->toBeNull();
+});
+
+it('reports a failed install per tool without hiding it, and still counts the others', function () {
+    paTools();
+    config(['tool_install.enabled' => false]); // installing switched off: the missing tool fails with the reason
+    $runner = Mockery::mock(App\Services\Execution\ProcessRunner::class);
+    $runner->shouldNotReceive('run');
+    app()->instance(App\Services\Execution\ProcessRunner::class, $runner);
+    paAdmin();
+
+    $this->post('/scope-enforcer/profiles/custom-1/1.0.0/install-tools')
+        ->assertSessionHas('recon.tone', 'warn')
+        ->assertSessionHas('recon.message', fn ($m) => str_contains($m, '0 newly installed, 1 already installed, 1 failed') && str_contains($m, 'TOOL_INSTALL_ENABLED'));
+});
+
+it('does not let a normal account install tools', function () {
+    paTools();
+    config(['tool_install.enabled' => true]);
+    $runner = Mockery::mock(App\Services\Execution\ProcessRunner::class);
+    $runner->shouldNotReceive('run');
+    app()->instance(App\Services\Execution\ProcessRunner::class, $runner);
+    signIn();
+
+    $this->post('/scope-enforcer/profiles/custom-1/1.0.0/install-tools')->assertForbidden();
+
+    expect(PolicyAdminAction::count())->toBe(0);
+});
+
+it('offers a drag-and-drop zone that accepts JSON only', function () {
+    paAdmin();
+    $this->get('/scope-enforcer/profiles/upload')->assertOk()->assertSee('id="policy-drop"', false)->assertSee('does not read YAML');
+});
+
+it('shows the step-by-step guide even when the Scope Enforcer guidance cannot be read', function () {
+    paAdmin();
+    $this->get('/scope-enforcer/profiles/guide')->assertOk()->assertSee('id="guide-steps"', false)->assertSee('YAML is not accepted');
+});
+
+it('shows the tool summary on the activation page and reports it after activating, installing nothing', function () {
+    paTools();
+    paAdmin();
+
+    $this->get('/scope-enforcer/profiles/custom-1/1.0.0/activate')->assertOk()->assertSee('id="tool-summary"', false)->assertSee('id="tools-missing">1</strong>', false);
+
+    $r = $this->post('/scope-enforcer/profiles/custom-1/1.0.0/activate', ['reason' => 'uji'])->assertSessionHas('recon.status', 'activated');
+    $msg = session('recon.message');
+    expect($msg)->toContain('Tools on this machine: 1 of 3 installed, 1 not installed (whois)')->toContain('1 not known to this application')->toContain('Nothing was installed.');
+});
+
+it('asks for no reason and always sends the same neutral one to the Scope Enforcer', function () {
+    paAdmin();
+    $this->get('/scope-enforcer/profiles/custom-1/1.0.0/activate')->assertOk()->assertDontSee('name="reason"', false);
+
+    $this->post('/scope-enforcer/profiles/custom-1/1.0.0/activate', ['reason' => 'ignored text'])->assertSessionHas('recon.status', 'activated');
+
+    $body = json_decode(paSent('POST', '/admin/v1/policies/custom-1/1.0.0/activate')->body(), true);
+    expect($body['reason'])->toBe('Activated from the ShellSeek web interface');
 });

@@ -51,6 +51,8 @@
             </div>
         @endif
 
+        @include('scope-enforcer._tool-summary', ['summary' => $activeTools ?? null])
+
         <section class="card" style="margin-bottom:14px">
             <div class="card-head"><h2>Active profile (official)</h2><span class="dot {{ ($runtime['state'] ?? '') === 'ok' && ! $runtimeDiffers ? 'ok' : 'warn' }}"></span></div>
             <div class="card-body stack">

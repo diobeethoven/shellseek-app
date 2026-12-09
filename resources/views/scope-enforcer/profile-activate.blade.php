@@ -18,6 +18,7 @@
         </div>
     @else
         @php $pointer = $active->data['pointer']; $same = $detail->data['profile_id'] === $pointer['profile_id'] && $detail->data['version'] === $pointer['version']; @endphp
+        @include('scope-enforcer._tool-summary', ['summary' => $toolSummary ?? null])
         <section class="card">
             <div class="card-head"><h2>Activate <span class="mono">{{ $profile }}</span> {{ $version }}</h2></div>
             <div class="card-body">
@@ -36,9 +37,6 @@
                     </p>
                     <form method="POST" action="{{ route('scope-enforcer.profiles.activate', [$profile, $version]) }}" id="activate-form">
                         @csrf
-                        <label for="reason">Reason (required, up to 200 characters)</label>
-                        <input id="reason" type="text" name="reason" maxlength="200" value="{{ old('reason') }}" required autocomplete="off" style="width:100%;max-width:640px">
-                        @error('reason')<div class="field-error">{{ $message }}</div>@enderror
                         <div class="row" style="margin-top:12px">
                             <button class="btn" type="submit">Activate {{ $version }}</button>
                             <a class="btn btn-ghost" href="{{ route('scope-enforcer.profiles') }}">Cancel</a>

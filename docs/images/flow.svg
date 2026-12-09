@@ -1,76 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 470" width="1010" height="470" font-family="Helvetica, Arial, sans-serif">
-  <title>ShellSeek request flow</title>
-  <desc>An instruction becomes a command from the local LLM, is checked by the Scope Enforcer, and ends as ALLOW (you choose, gate, run), WARNING (held) or DENY (blocked). An unreachable Scope Enforcer counts as DENY.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 520" width="1100" height="520" font-family="Helvetica, Arial, sans-serif">
+  <title>ShellSeek request flow with two decisions</title>
+  <desc>An instruction becomes a command from the local LLM. The Scope Enforcer takes decision 1 (continue or DENY) and decision 2 (ALLOW, or ALLOW with a notification, which is WARNING). DENY stops with a notification. For ALLOW and for an approved WARNING a human confirms, the ExecutionGate checks, and the tool runs. An unreachable Scope Enforcer counts as DENY.</desc>
   <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
-    </marker>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
   </defs>
-  <rect width="1010" height="470" fill="#ffffff"/>
-
+  <rect width="1100" height="520" fill="#ffffff"/>
   <g font-size="13" fill="#0f172a" text-anchor="middle">
-    <rect x="20" y="170" width="150" height="70" rx="8" fill="#f1f5f9" stroke="#334155"/>
-    <text x="95" y="200" font-weight="bold">Instruction</text><text x="95" y="220" font-size="11.5" fill="#475569">natural language</text>
+    <rect x="15" y="190" width="120" height="64" rx="8" fill="#f1f5f9" stroke="#334155"/>
+    <text x="75" y="218" font-weight="bold">Instruction</text><text x="75" y="237" font-size="11" fill="#475569">natural language</text>
+    <rect x="170" y="190" width="130" height="64" rx="8" fill="#dbeafe" stroke="#1d4ed8"/>
+    <text x="235" y="215" font-weight="bold">Local LLM</text><text x="235" y="233" font-size="11" fill="#475569">proposes, not trusted</text>
+    <rect x="335" y="190" width="140" height="64" rx="8" fill="#fee2e2" stroke="#b91c1c"/>
+    <text x="405" y="215" font-weight="bold">Scope Enforcer</text><text x="405" y="233" font-size="11" fill="#475569">VM 2 decides alone</text>
 
-    <rect x="215" y="170" width="170" height="70" rx="8" fill="#dbeafe" stroke="#1d4ed8"/>
-    <text x="300" y="196" font-weight="bold">Local LLM</text><text x="300" y="214" font-size="11.5" fill="#475569">proposes a command</text><text x="300" y="229" font-size="11.5" fill="#475569">(never trusted)</text>
+    <polygon points="580,222 640,172 700,222 640,272" fill="#fff" stroke="#334155" stroke-width="2"/>
+    <text x="640" y="218" font-weight="bold">Decision 1</text><text x="640" y="236" font-size="11" fill="#475569">in scope?</text>
 
-    <rect x="430" y="170" width="170" height="70" rx="8" fill="#fee2e2" stroke="#b91c1c"/>
-    <text x="515" y="196" font-weight="bold">Scope Enforcer</text><text x="515" y="214" font-size="11.5" fill="#475569">VM 2 decides alone</text><text x="515" y="229" font-size="11.5" fill="#475569">default-deny</text>
+    <polygon points="790,222 850,172 910,222 850,272" fill="#fff" stroke="#334155" stroke-width="2"/>
+    <text x="850" y="218" font-weight="bold">Decision 2</text><text x="850" y="236" font-size="11" fill="#475569">risk level?</text>
+
+    <rect x="560" y="360" width="160" height="70" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
+    <text x="640" y="387" font-weight="bold" fill="#b91c1c">DENY</text><text x="640" y="405" font-size="11" fill="#475569">stop + notification,</text><text x="640" y="419" font-size="11" fill="#475569">reasons shown</text>
+
+    <rect x="960" y="70" width="125" height="64" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+    <text x="1022" y="97" font-weight="bold" fill="#15803d">ALLOW</text><text x="1022" y="116" font-size="11" fill="#475569">normal</text>
+    <rect x="960" y="290" width="125" height="76" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+    <text x="1022" y="316" font-weight="bold" fill="#a16207">ALLOW with</text><text x="1022" y="332" font-weight="bold" fill="#a16207">notification</text><text x="1022" y="351" font-size="11" fill="#475569">= WARNING</text>
+
+    <rect x="700" y="440" width="385" height="64" rx="8" fill="#fff" stroke="#334155"/>
+    <text x="892" y="465" font-weight="bold">Human confirms: Execute / Edit / Cancel</text>
+    <text x="892" y="484" font-size="11" fill="#475569">then ExecutionGate (signature, 60 s, same command, once), then run</text>
   </g>
-
-  <!-- ALLOW row -->
-  <g font-size="12.5" fill="#0f172a" text-anchor="middle">
-    <rect x="650" y="40" width="100" height="56" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
-    <text x="700" y="64" font-weight="bold" fill="#15803d">ALLOW</text><text x="700" y="82" font-size="11" fill="#475569">+ signed auth</text>
-    <rect x="780" y="40" width="210" height="56" rx="8" fill="#ffffff" stroke="#15803d"/>
-    <text x="885" y="63" font-weight="bold">You choose</text><text x="885" y="81" font-size="11.5" fill="#475569">Execute / Edit / Cancel</text>
-    <rect x="780" y="120" width="210" height="64" rx="8" fill="#ffffff" stroke="#15803d"/>
-    <text x="885" y="141" font-weight="bold">ExecutionGate</text><text x="885" y="158" font-size="11.5" fill="#475569">signature, 60 s, same command,</text><text x="885" y="173" font-size="11.5" fill="#475569">used once</text>
-    <rect x="780" y="208" width="210" height="56" rx="8" fill="#ffffff" stroke="#15803d"/>
-    <text x="885" y="231" font-weight="bold">Run the tool</text><text x="885" y="249" font-size="11.5" fill="#475569">no shell, timeout, output cap</text>
+  <g stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <path d="M135,222 H168"/><path d="M300,222 H333"/><path d="M475,222 H578"/>
+    <path d="M700,222 H788"/>
+    <path d="M640,272 V358"/>
+    <path d="M850,172 V102 H958"/>
+    <path d="M850,272 V328 H958"/>
+    <path d="M1022,366 V440"/>
   </g>
-
-  <!-- WARNING -->
-  <g font-size="12.5" fill="#0f172a" text-anchor="middle">
-    <rect x="650" y="290" width="100" height="56" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
-    <text x="700" y="324" font-weight="bold" fill="#a16207">WARNING</text>
-    <rect x="780" y="290" width="210" height="56" rx="8" fill="#ffffff" stroke="#a16207"/>
-    <text x="885" y="313" font-weight="bold">Held, reasons shown</text><text x="885" y="331" font-size="11.5" fill="#475569">Edit / Cancel (not executed)</text>
+  <g font-size="11.5" fill="#475569">
+    <text x="715" y="215">yes</text><text x="648" y="318">no</text>
+    <text x="862" y="140">low</text><text x="862" y="310">medium</text>
+    <text x="880" y="268" fill="#b91c1c">high = DENY</text>
   </g>
-
-  <!-- DENY -->
-  <g font-size="12.5" fill="#0f172a" text-anchor="middle">
-    <rect x="650" y="370" width="100" height="56" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
-    <text x="700" y="404" font-weight="bold" fill="#b91c1c">DENY</text>
-    <rect x="780" y="370" width="210" height="56" rx="8" fill="#ffffff" stroke="#b91c1c"/>
-    <text x="885" y="393" font-weight="bold">Blocked, reasons shown</text><text x="885" y="411" font-size="11.5" fill="#475569">Edit / Cancel only</text>
+  <g font-size="11.5" fill="#475569">
+    <text x="15" y="320">An unreachable Scope Enforcer, a bad signature or a failed log write count as DENY (fail-closed).</text>
+    <text x="15" y="338">A WARNING is held unless the optional approval flow is switched on (default off); DENY can never be approved.</text>
   </g>
-
-  <!-- fail closed -->
-  <rect x="215" y="300" width="385" height="126" rx="8" fill="#fff7ed" stroke="#c2410c" stroke-dasharray="6 4"/>
-  <g font-size="12.5" fill="#0f172a">
-    <text x="232" y="324" font-weight="bold" fill="#c2410c">Fail-closed: treated as DENY</text>
-    <text x="232" y="346" fill="#475569">VM 2 unreachable or timeout</text>
-    <text x="232" y="364" fill="#475569">Wrong token, bad JSON, bad schema</text>
-    <text x="232" y="382" fill="#475569">Invalid or expired signature</text>
-    <text x="232" y="400" fill="#475569">History cannot be written</text>
-    <text x="232" y="418" fill="#475569">Execution kill switch is off</text>
-  </g>
-
-  <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#a)">
-    <path d="M170,205 L213,205"/>
-    <path d="M385,205 L428,205"/>
-    <path d="M600,190 L640,70 L648,68"/>
-    <path d="M600,210 L640,318 L648,318"/>
-    <path d="M600,225 L640,398 L648,398"/>
-    <path d="M750,68 L778,68"/>
-    <path d="M885,96 L885,118"/>
-    <path d="M885,184 L885,206"/>
-    <path d="M750,318 L778,318"/>
-    <path d="M750,398 L778,398"/>
-    <path d="M515,240 L515,298" stroke-dasharray="5 4"/>
-  </g>
-
-  <text x="20" y="455" font-size="12" fill="#475569">Every step is written to the history before the next one starts. If that fails, nothing is executed.</text>
+  <path d="M1085,102 H1094 V472 H1087" stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
 </svg>

@@ -509,52 +509,65 @@ it('lets exactly one of several claims win', function () {
 
 // ------------------------------------------------------- missing tool (phase 2)
 
-it('refuses Execute with tool_not_installed for a missing binary, keeps the action pending and only suggests the install', function () {
+it('lets Execute run anyway for a missing binary: no process starts, the result is "command not found" with the reason', function () {
     config(['tools.whois.binary' => '/nonexistent/whois']);
     cfFake();
     $r = $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
 
-    $r->assertJsonPath('allowed_actions', ['edit', 'cancel'])
+    // the install is switched off by default, so only the suggestion text and "run anyway" are offered
+    $r->assertJsonPath('allowed_actions', ['execute', 'edit', 'cancel'])
         ->assertJsonPath('tool_not_installed.tool', 'whois')
         ->assertJsonPath('tool_not_installed.package', 'whois')
+        ->assertJsonPath('tool_not_installed.can_install', false)
         ->assertJsonPath('tool_not_installed.install_suggestion', 'sudo apt install whois');
 
     $pending = onlyPending();
     $this->postJson(route('pending.execute', $pending))
-        ->assertStatus(409)->assertJsonPath('status', 'tool_not_installed')
-        ->assertJsonPath('allowed_actions', ['edit', 'cancel']);
+        ->assertOk()->assertJsonPath('status', 'execution_not_completed')
+        ->assertJsonPath('result.exit_code', 127)
+        ->assertJsonPath('result.execution_status', 'not_installed')
+        ->assertJsonPath('result.stderr', 'whois: command not found');
 
+    $log = ActivityLog::sole();
     expect($this->calls)->toBe(0)
-        ->and($pending->refresh()->status)->toBe('pending')
-        ->and(ActivityLog::sole()->outcome)->toBe('awaiting_confirmation')
-        ->and(Illuminate\Support\Facades\Cache::has('gate:used:REQ-001'))->toBeFalse();
+        ->and($pending->refresh()->status)->toBe('executed')
+        ->and($log->outcome)->toBe('tool_not_installed')
+        ->and($log->execution_reason)->toContain('not installed on this machine')->toContain('Parrot OS')->toContain('/nonexistent/whois')->toContain('sudo apt install whois');
 });
 
-it('enables Execute again once the binary exists, without validating again', function () {
+it('still passes the ExecutionGate before "command not found": a changed command is refused, never reported as not installed', function () {
     config(['tools.whois.binary' => '/nonexistent/whois']);
     cfFake();
     $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
     $pending = onlyPending();
-    $this->postJson(route('pending.execute', $pending))->assertStatus(409);
+    $pending->forceFill(['target' => 'evil.example'])->save(); // not the command the Scope Enforcer signed
 
-    config(['tools.whois.binary' => '/usr/bin/env']); // the user installed it
-    $show = $this->getJson(route('pending.show', $pending))->assertOk();
-    expect($show->json('allowed_actions'))->toBe(['execute', 'edit', 'cancel'])->and($show->json('tool_not_installed'))->toBeNull();
+    $this->postJson(route('pending.execute', $pending))->assertStatus(409)->assertJsonPath('status', 'gate_refused');
 
-    $this->postJson(route('pending.execute', $pending))->assertOk()->assertJsonPath('status', 'executed');
-
-    expect($this->calls)->toBe(1)->and(count(cfSeBodies()))->toBe(1);
+    expect($this->calls)->toBe(0)->and(ActivityLog::sole()->outcome)->not->toBe('tool_not_installed');
 });
 
-it('shows the install suggestion as text on the page and offers no Execute control', function () {
+it('never offers Run anyway or Install for a DENY with a missing binary', function () {
+    config(['tools.whois.binary' => '/nonexistent/whois', 'tool_install.enabled' => true]);
+    cfFake('DENY');
+    $r = $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk()->assertJsonPath('allowed_actions', ['edit', 'cancel']);
+    $pending = onlyPending();
+
+    $this->postJson(route('pending.install', $pending), ['run' => 1])->assertStatus(403)->assertJsonPath('status', 'install_not_permitted');
+    $this->postJson(route('pending.execute', $pending))->assertStatus(403);
+
+    expect($this->calls)->toBe(0)->and($pending->refresh()->status)->toBe('pending');
+});
+
+it('shows the install suggestion as text on the page, with Run anyway and without a normal Execute shortcut', function () {
     config(['tools.whois.binary' => '/nonexistent/whois']);
     cfFake();
     $this->post('/recon', ['instruction' => CF_INSTRUCTION]);
 
     $html = $this->get('/recon/'.ActivityLog::sole()->id)->assertOk()->getContent();
 
-    expect($html)->toContain('data-tool-not-installed')->toContain('sudo apt install whois')
-        ->and($html)->not->toContain('data-execute')->not->toContain('/execute');
+    expect($html)->toContain('data-tool-not-installed')->toContain('sudo apt install whois')->toContain('Run anyway')
+        ->and($html)->not->toContain('data-install')->not->toContain('/install');
 });
 
 it('gives a missing tool an install suggestion for ALLOW and WARNING only, never for DENY or an uncatalogued tool', function (string $decision, bool $catalogued, ?string $suggestion) {
@@ -625,7 +638,7 @@ it('stores the tool version after a run and never probes when nothing was starte
     'kill switch off' => [false, null, 0],
 ]);
 
-it('shows the not-installed message after a plain form submit (no JavaScript)', function () {
+it('shows "command not found" with the reason after a plain form submit (no JavaScript)', function () {
     config(['tools.whois.binary' => '/nonexistent/whois']);
     cfFake();
     $this->post('/recon', ['instruction' => CF_INSTRUCTION]);
@@ -633,10 +646,115 @@ it('shows the not-installed message after a plain form submit (no JavaScript)', 
 
     $this->post(route('pending.execute', $pending))
         ->assertRedirect(route('recon.show', ActivityLog::sole()->id))
-        ->assertSessionHas('recon.status', 'tool_not_installed');
+        ->assertSessionHas('recon.status', 'execution_not_completed');
 
-    $this->get('/recon/'.ActivityLog::sole()->id)->assertOk()->assertSee('is not installed on this machine')->assertSee('sudo apt install whois');
+    $this->get('/recon/'.ActivityLog::sole()->id)->assertOk()->assertSee('command not found')->assertSee('is not installed on this machine')->assertSee('sudo apt install whois');
+    expect($this->calls)->toBe(0);
+});
+
+// ------------------------------------------------------- install a missing tool (optional, off by default)
+
+/** Fake sudo/apt-get with files that exist, and a runner that records argv and "installs" the tool by pointing its binary at one. */
+function installSetup(object $t, bool $enabled = true, int $exit = 0, string $stderr = ''): array
+{
+    config([
+        'tools.whois.binary' => '/nonexistent/whois',
+        'tool_install.enabled' => $enabled,
+        'tool_install.sudo' => '/usr/bin/env',
+        'tool_install.apt_get' => '/usr/bin/env',
+    ]);
+    $log = (object) ['argv' => []];
+    $runner = Mockery::mock(ProcessRunner::class);
+    $runner->shouldReceive('run')->andReturnUsing(function (array $argv) use ($t, $log, $exit, $stderr) {
+        $log->argv[] = $argv;
+        if (($argv[1] ?? null) === '-n') { // the installer
+            if ($exit === 0) {
+                config(['tools.whois.binary' => '/usr/bin/env']); // "installed"
+            }
+
+            return new ProcessOutcome($exit, '', $stderr, 5, false, false);
+        }
+        $t->calls++; // the real tool
+
+        return new ProcessOutcome(0, 'stub output', '', 3, false, false);
+    });
+    app()->instance(ProcessRunner::class, $runner);
+
+    return [$log];
+}
+
+it('offers Install and run only when the operator enabled it, and then installs from the catalog package and runs', function () {
+    [$log] = installSetup($this);
+    cfFake();
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk()
+        ->assertJsonPath('allowed_actions', ['install', 'execute', 'edit', 'cancel'])->assertJsonPath('tool_not_installed.can_install', true);
+    $pending = onlyPending();
+
+    $this->postJson(route('pending.install', $pending), ['run' => 1, 'package' => 'evil; rm -rf /'])->assertOk()->assertJsonPath('status', 'executed');
+
+    expect($log->argv[0])->toBe(['/usr/bin/env', '-n', '/usr/bin/env', 'install', '-y', '--no-install-recommends', 'whois'])
+        ->and($this->calls)->toBe(1)
+        ->and($pending->refresh()->status)->toBe('executed')
+        ->and(ActivityLog::sole()->tool_install_status)->toBe('installed')
+        ->and(ActivityLog::sole()->outcome)->toBe('executed');
+});
+
+it('installs without running when run is not requested, and the user still chooses', function () {
+    installSetup($this);
+    cfFake();
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+    $pending = onlyPending();
+
+    $this->postJson(route('pending.install', $pending))->assertOk()->assertJsonPath('status', 'tool_installed')
+        ->assertJsonPath('allowed_actions', ['execute', 'edit', 'cancel']);
+
     expect($this->calls)->toBe(0)->and($pending->refresh()->status)->toBe('pending');
+});
+
+it('does nothing and says why when install is switched off', function () {
+    [$log] = installSetup($this, enabled: false);
+    cfFake();
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+    $pending = onlyPending();
+
+    $this->postJson(route('pending.install', $pending), ['run' => 1])->assertStatus(409)->assertJsonPath('status', 'tool_install_disabled');
+
+    expect($log->argv)->toBe([])->and($this->calls)->toBe(0)->and($pending->refresh()->status)->toBe('pending');
+});
+
+it('reports a missing sudoers rule and leaves the action pending, without executing', function () {
+    [$log] = installSetup($this, exit: 1, stderr: 'sudo: a password is required');
+    cfFake();
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+    $pending = onlyPending();
+
+    $this->postJson(route('pending.install', $pending), ['run' => 1])->assertStatus(409)->assertJsonPath('status', 'tool_install_sudo_not_ready');
+
+    expect($this->calls)->toBe(0)->and($pending->refresh()->status)->toBe('pending')->and(ActivityLog::sole()->tool_install_status)->toBe('sudo_not_ready');
+});
+
+it('lets only the owner install: another account gets 404 and nothing runs', function () {
+    [$log] = installSetup($this);
+    cfFake();
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+    $pending = onlyPending();
+
+    signIn();
+    $this->postJson(route('pending.install', $pending), ['run' => 1])->assertNotFound();
+
+    expect($log->argv)->toBe([])->and($this->calls)->toBe(0);
+});
+
+it('re-validates when the authorization ran out while installing, instead of executing', function () {
+    [$log] = installSetup($this);
+    cfFake();
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+    $pending = onlyPending();
+    Carbon::setTestNow(Carbon::createFromTimestamp(signingVectors()['now'] + 120)); // past the 60 s window
+
+    $r = $this->postJson(route('pending.install', $pending), ['run' => 1])->assertOk();
+
+    expect($r->json('status'))->toBe('reauthorization_required')->and($this->calls)->toBe(0);
 });
 
 // ------------------------------------------- profile metadata (phase 3 groundwork)
@@ -737,4 +855,33 @@ it('fails closed at prepare time for a v2 ALLOW that lacks the profile binding',
         ->assertJsonPath('allowed_actions', ['edit', 'cancel']);
 
     expect($this->calls)->toBe(0);
+});
+
+it('explains a DENY for a tool outside the scope from the reason code, without changing the decision', function (string $code, string $title) {
+    cfFake('DENY', ['reason_details' => [['code' => $code, 'severity' => 'violation', 'field' => 'tool', 'message' => 'x']]]);
+
+    $r = $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+
+    $r->assertJsonPath('decision', 'DENY')->assertJsonPath('allowed_actions', ['edit', 'cancel'])
+        ->assertJsonPath('deny_notice.title', $title)->assertJsonPath('deny_notice.codes', [$code]);
+    expect($r->json('deny_notice.text'))->toContain('nothing was run');
+    $this->postJson(route('pending.execute', PendingAction::sole()))->assertForbidden();
+    expect($this->calls)->toBe(0);
+})->with([
+    ['TOOL_NOT_ALLOWED', 'Tool outside the scope'],
+    ['TOOL_EXPLICITLY_DENIED', 'Tool forbidden by the policy'],
+    ['TARGET_OUT_OF_SCOPE', 'Target outside the scope'],
+    ['RISK_HIGH', 'Denied by the Scope Enforcer'],
+]);
+
+it('gives no deny notice for ALLOW', function () {
+    cfFake('ALLOW');
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk()->assertJsonPath('deny_notice', null);
+});
+
+it('shows the reason codes of the Scope Enforcer in English, falling back to its own text for an unknown code', function () {
+    expect(App\Support\ReasonText::for(['code' => 'TOOL_NOT_ALLOWED', 'message' => 'Tool tidak ada dalam daftar yang diizinkan.']))->toBe('The tool is not on the allowed list.')
+        ->and(App\Support\ReasonText::for(['code' => 'SOMETHING_NEW', 'message' => 'pesan baru']))->toBe('pesan baru')
+        ->and(App\Support\ReasonText::for(['code' => 'SOMETHING_NEW']))->toBe('SOMETHING_NEW')
+        ->and(App\Support\ReasonText::for([]))->toBe('');
 });

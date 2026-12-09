@@ -39,7 +39,8 @@ Browser ─▶ VM 1: Parrot OS (Host-Only 192.168.140.1)
 | `ScopeEnforcerController` / `DecisionSummary` | `app/Http/Controllers`, `app/Services/History` | The read-only Scope Enforcer tab (`/scope-enforcer`, `/tools`, `/decisions`, `/profiles`); `DecisionSummary` aggregates the own, non-archived history. Shows only what the application already knows; decides nothing (section 15) |
 | `ExecutionService` | `app/Services/Execution` | Runs an `AuthorizedCommand` only if the kill switch `execution.enabled` (`EXECUTION_ENABLED`, default off) is on; catalog binary, argv only, timeout, output cap. argv is `[binary, ...parameters, target]`, or `[binary, ...parameters]` for a catalog tool with `scope: local` |
 | `ToolCatalog` | `app/Services/Execution` | Read-only view of `config/tools.php`: binary, `scope` (`network` default, `local`), package text, argv shape. Never decides scope |
-| `ToolAvailability` | `app/Services/Execution` | Detects that the binary of a catalogued tool is missing and gives the install suggestion (text only). Never installs, never runs `apt` or `sudo` |
+| `ToolAvailability` | `app/Services/Execution` | Detects that the binary of a catalogued tool is missing and gives the install suggestion (text only) |
+| `ToolInstaller` | `app/Services/Execution` | Optional (`TOOL_INSTALL_ENABLED`, default off): installs the catalog package of a missing tool with `sudo -n apt-get install` as an argument array, only for a command the Scope Enforcer already allowed and only on the user's request. Used only by `ConfirmationService` and `ActionPresenter` |
 | `ToolVersionProbe` | `app/Services/Execution` | Audit only: first line of the tool's own version output (fixed catalog `version_args`), taken after a command ran; failure is ignored |
 | `SymfonyProcessRunner` | `app/Services/Execution` | The only class that starts processes |
 | `HistoryLogService` | `app/Services/History` | Writes `activity_logs`; masks secrets via `SecretMasker` |
@@ -116,7 +117,7 @@ The old automatic execution of an ALLOW is gone: the user **always** chooses Exe
 | Client, consistency | ALLOW without `execution_allowed`/authorization; WARNING/DENY with them; bad algorithm/signature format | DENY |
 | Confirmation | Execute on DENY/WARNING/fail-closed (403); action not owned (404); already handled, cancelled, superseded or expired (409); history row gone (409); authorization expired → not executed, validated again | not executed |
 | Gate | not a backend ALLOW, command or `request_id` differs, TTL > 60 s, issued in the future (> 5 s skew), expired, already used (replay), signature not valid | not executed |
-| Execution | kill switch off (`EXECUTION_ENABLED` not `true`) → outcome `execution_disabled`; tool not in catalog, binary missing/relative, target empty or starting with `-`, NUL byte, local tool with a target other than `local`, network tool with target `local`, root, expired just before start | not executed |
+| Execution | kill switch off (`EXECUTION_ENABLED` not `true`) → outcome `execution_disabled`; tool not in catalog, binary relative, target empty or starting with `-`, NUL byte, local tool with a target other than `local`, network tool with target `local`, root, expired just before start | not executed |
 
 Retry policy (client): at most **one** retry, only when the TCP connection was never established
 (curl errno 6/7, or 28 with `connect_time` 0). Read timeouts and HTTP responses are never retried, to avoid
@@ -163,7 +164,7 @@ itself is not stored.
 | Decision | `decision`, `risk_level`, `execution_allowed`, `reasons` (JSON), `validation` (JSON), `policy_version`, `profile_id`, `policy_sha256` (the profile and policy hash the backend decided under; audit and display only, null for older rows), `origin`, `failure_code`, `authorization_issued_at`, `authorization_expires_at` |
 | Approval (phase 4, only with `WARNING_APPROVAL_ENABLED=true`) | `approvable` (WARNING only: the Scope Enforcer says a human may approve it), `approval_status` (`requested`, `granted` or the refusal code), `approved_by` (the fixed label sent to VM 2, never an account name), `approved_at`, `approval_profile_id`, `approval_policy_sha256` (what the approval was issued under), `approval_policy_changed`; the signed approval itself is never stored here |
 | Gate | `gate_refusal` |
-| Execution | `execution_status`, `exit_code`, `argv` (JSON), `stdout`/`stderr` (≤ 64 KB), `execution_duration_ms`, `execution_reason`, `tool_version` |
+| Execution | `execution_status`, `exit_code`, `argv` (JSON), `stdout`/`stderr` (≤ 64 KB), `execution_duration_ms`, `execution_reason`, `tool_version`, `tool_install_status`, `tool_install_at` |
 | Ownership | `user_id` (nullable FK to `users`, null on delete; local only, never sent to the Scope Enforcer; null for rows created before login existed) |
 | Management | `archived_at` (set = archived: hidden from Log and Dashboard, restorable) |
 
@@ -331,13 +332,27 @@ ExecutionGate still verifies the signature over the exact command that was check
 authorization is a `CommandMismatch`. Tools missing from the catalog are still sent to the Scope Enforcer and are never
 executed.
 
-`ToolAvailability` checks `is_executable(binary)` of a catalogued tool. For a pending ALLOW or WARNING whose binary is
-missing, `allowed_actions` has no `execute`, Execute is refused server-side with `tool_not_installed` (nothing is claimed
-or consumed), and the response carries `tool_not_installed` with a plain-text suggestion built from the catalog `package`
-field, for example `sudo apt install iputils-tracepath`. The user runs it in their own terminal; the application never
-installs anything and the package name never comes from the LLM. DENY, fail-closed and uncatalogued tools get no
-suggestion. After the install a reload re-checks, and Execute works again without a new validation while the authorization
-has not expired.
+`ToolAvailability` checks `is_executable(binary)` of a catalogued tool. The Scope Enforcer still decides first: only a
+pending ALLOW (or a WARNING it approved) is affected, and DENY, fail-closed and uncatalogued tools never get an install
+or a run-anyway option. For such a command whose binary is missing on this machine (the Parrot OS host that runs the
+tools; VM 2 never runs them) the response carries `tool_not_installed` (message, catalog `package`, plain-text
+suggestion such as `sudo apt install iputils-tracepath`, `can_install`) and the user has these choices:
+
+- **Install and run** (`POST /recon/pending/{id}/install` with `run=1`; only when the operator set `TOOL_INSTALL_ENABLED=true`):
+  `ToolInstaller` starts `sudo -n /usr/bin/apt-get install -y --no-install-recommends <package>` as an argument array
+  through the `ProcessRunner` (no shell, never root, package from `config/tools.php` only, never from the LLM or the
+  browser). `sudo -n` never asks for a password, so it works only if the operator allowed exactly those commands in
+  sudoers: `php artisan shellseek:tool-sudoers` only PRINTS the lines, nothing is written automatically. Without the rule
+  the result is `tool_install_sudo_not_ready` and nothing is installed. After a successful install the normal Execute
+  path follows (ExecutionGate, expiry check; if the 60 s authorization ran out meanwhile the command is validated again).
+  The attempt is audited in `tool_install_status` and `tool_install_at`; it never changes a decision.
+- **Run anyway** (Execute without installing): the gate is still passed, then `ExecutionService` starts no process and
+  returns `ExecutionStatus::NotInstalled`: exit code 127, stderr `<tool>: command not found`, and a reason that names
+  the machine, the path looked for and the install suggestion. The outcome is `tool_not_installed` in the Log.
+- **Edit** or **Cancel** as always.
+
+Both options exist only after the Scope Enforcer allowed the command; installing changes no decision and Execute still
+needs the ExecutionGate.
 
 ### Policy 2.1.0 (active since 2026-11-29)
 

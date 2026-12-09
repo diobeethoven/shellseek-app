@@ -29,8 +29,17 @@ final class ExecutionResult
         return new self($requestId, ExecutionStatus::Disabled, $argv, reason: $reason);
     }
 
+    /**
+     * The binary of a catalogued tool does not exist on this machine. No process was started; the result mirrors a shell's
+     * "command not found" (exit code 127) so the user sees what would have happened, with the reason in plain words.
+     */
+    public static function notInstalled(string $requestId, string $tool, string $reason, array $argv = []): self
+    {
+        return new self($requestId, ExecutionStatus::NotInstalled, $argv, 127, '', $tool.': command not found', reason: $reason);
+    }
+
     public function wasStarted(): bool
     {
-        return ! in_array($this->status, [ExecutionStatus::Refused, ExecutionStatus::Disabled, ExecutionStatus::Error], true);
+        return ! in_array($this->status, [ExecutionStatus::Refused, ExecutionStatus::Disabled, ExecutionStatus::NotInstalled, ExecutionStatus::Error], true);
     }
 }
