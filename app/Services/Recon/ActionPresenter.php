@@ -203,6 +203,8 @@ class ActionPresenter
                 'The tool '.$tool.' is explicitly forbidden by the policy: it is not reconnaissance or footprinting.'.$by],
             in_array('TARGET_OUT_OF_SCOPE', $codes, true) => ['Target outside the scope',
                 'The target '.'"'.$pending->target.'"'.' is not on the list of authorized targets of the active profile.'.$by],
+            array_filter($codes, fn (string $c) => str_starts_with($c, 'PARAM_')) !== [] => ['Parameters outside the scope',
+                'The flags or values of this command are not allowed by the active profile. The reasons below say which one.'.$by],
             default => ['Denied by the Scope Enforcer', 'The command was denied. The reasons are listed below.'.$by],
         };
 

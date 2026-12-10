@@ -42,5 +42,5 @@ lowercase), so the sentences name the command or its result clearly. A wrong too
 | nikto | Periksa masalah umum di web server 10.99.99.1 pakai nikto. |
 | gobuster | Cari direktori tersembunyi di http://10.99.99.1:8080 pakai gobuster. |
 
-Notes: the last 8 tools are DENY until VM 2 lists them (see [vm2-new-tools.md](vm2-new-tools.md)). `google.com` is for passive
+Notes: the last 8 tools are DENY unless the active profile on VM 2 lists them. `google.com` is for passive
 tools only (never scan it). Parameters the LLM adds may change a decision under another profile; read the card.

@@ -28,6 +28,8 @@
             <span class="confirm-status">{{ $pending->status }}</span>
         </header>
 
+        <p class="confirm-note confirm-profile" data-confirm-profile>Checked by the Scope Enforcer with profile <span class="mono">{{ $pending->profile_id ?? 'not reported' }}</span>@if ($pending->policy_version) · policy <span class="mono">{{ $pending->policy_version }}</span>@endif</p>
+
         <pre class="cmdline confirm-cmd"><span class="prompt" aria-hidden="true">$ </span>{{ $cmdline }}</pre>
 
         @if ($denyNotice = app(\App\Services\Recon\ActionPresenter::class)->denyNotice($pending))

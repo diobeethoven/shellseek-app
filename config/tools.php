@@ -128,9 +128,9 @@ return [
     ],
 
     // ---- added 2026-12-08 (recon / footprinting / light scanning) ----------
-    // The Scope Enforcer on VM 2 does NOT know these yet: until its ceiling and a profile list them they are DENY
-    // (TOOL_NOT_ALLOWED), which is the intended fail-closed behaviour. The action names below must match the ones Dio
-    // uses in the policy (see docs/vm2-new-tools.md). All 8 binaries were checked on the Parrot VM on 2026-12-08.
+    // A profile on VM 2 must list these tools; if it does not, they are DENY (TOOL_NOT_ALLOWED), which is the intended
+    // fail-closed behaviour. The action names below must match the ones Dio uses in the policy. All 8 binaries were
+    // checked on the Parrot VM on 2026-12-08.
     // Tools that need root (arp-scan, netdiscover, masscan) are left out: this app never runs as root.
 
     'whatweb' => [

@@ -373,6 +373,8 @@ details.section[open] > summary::after { content: "[−]"; }
 .log-prompt::after { content: " →"; opacity: 0; margin-left: 2px; transition: opacity var(--t) var(--ease); }
 .log-entry:hover .log-prompt::after { opacity: 1; }
 .log-cmd { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-profile { font-size: 11.5px; color: var(--text-faint); }
+.log-profile .mono { color: var(--text); }
 .log-reason { font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .log-status { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .log-exec { font-size: 11px; color: var(--text-faint); flex-basis: 100%; text-align: right; }

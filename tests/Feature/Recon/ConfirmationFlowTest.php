@@ -346,6 +346,36 @@ it('validates an edit again under a new request id and supersedes the old action
     expect($this->calls)->toBe(0);
 });
 
+it('explains an edit in plain words: decision, what changed, which profile and why', function () {
+    cfFake('ALLOW', [], [1 => [
+        'decision' => 'DENY', 'profile_id' => 'standard-2', 'policy_version' => '2.3.2',
+        'reasons' => ['target not allowed'],
+        'reason_details' => [['code' => 'TARGET_OUT_OF_SCOPE', 'severity' => 'error', 'message' => 'x']],
+    ]]);
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+    $old = PendingAction::sole();
+
+    $message = $this->postJson(route('pending.edit', $old), ['target' => '8.8.8.8', 'parameters' => []])->assertOk()->json('message');
+
+    expect($message)->toContain('validated again: DENY')
+        ->toContain('Nothing was executed')
+        ->toContain('Changed: target '.$old->target.' → 8.8.8.8')
+        ->toContain('Scope Enforcer profile standard-2 (policy 2.3.2)')
+        ->toContain('Reason: The target is outside the list of allowed targets.');
+});
+
+it('shows the Scope Enforcer profile on every Log entry and on the confirmation card', function () {
+    cfFake('ALLOW', ['profile_id' => 'standard-2', 'policy_version' => '2.3.2']);
+    $this->postJson('/recon', ['instruction' => CF_INSTRUCTION])->assertOk();
+
+    $this->get(route('history.index'))->assertOk()
+        ->assertSee('Scope Enforcer profile:', false)->assertSee('standard-2')->assertSee('2.3.2');
+
+    $log = ActivityLog::query()->latest('id')->first();
+    $log->forceFill(['profile_id' => null, 'policy_version' => null])->save();
+    $this->get(route('history.index'))->assertOk()->assertSee('not reported');
+});
+
 it('cannot use the old signature for an edited command', function () {
     // the backend vector signature is bound to REQ-001 / whois / example.com; the edit gets REQ-002 and the same signature back
     cfFake('ALLOW');

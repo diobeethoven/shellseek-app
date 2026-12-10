@@ -26,7 +26,7 @@
                 <dt>Target checked</dt><dd class="mono">{{ $log->target ?? 'n/a' }}</dd>
                 <dt>Execution allowed</dt><dd>{{ $log->execution_allowed ? 'yes' : 'no' }}</dd>
                 <dt>Policy version</dt><dd>{{ $log->policy_version ?? 'n/a' }}</dd>
-                <dt>Profile</dt><dd data-profile>{{ $log->profile_id ?? 'not available' }}@if ($log->policy_sha256) <span class="mono faint">sha256 {{ substr($log->policy_sha256, 0, 12) }}…</span>@endif</dd>
+                <dt>Profile</dt><dd data-profile>{{ $log->profile_id ?? 'not available' }}@if ($log->profile_id && $log->policy_version) {{ $log->policy_version }}@endif @if ($log->policy_sha256) <span class="mono faint">sha256 {{ substr($log->policy_sha256, 0, 12) }}…</span>@endif</dd>
                 <dt>Source</dt><dd>{{ $log->origin === 'fail_closed' ? 'ShellSeek fail-closed ('.$log->failure_code.')' : 'Scope Enforcer' }}</dd>
                 <dt>Request ID</dt><dd class="mono">{{ $log->request_id ?? 'n/a' }}</dd>
                 @if ($log->authorization_expires_at)

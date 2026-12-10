@@ -272,7 +272,7 @@ class ConfirmationService
             $this->history->recordCommand($newLog, $request, $target);
             $new = $this->hold->validateAndHold($newLog, $request, $pending->user_id, $pending);
 
-            return new ActionResult(200, 'edited', 'Edited command validated again: '.$new->decision.'. Nothing was executed.', $this->toneFor($new), $new, $newLog->refresh(), $pending);
+            return new ActionResult(200, 'edited', $this->editMessage($pending, $request, $new), $this->toneFor($new), $new, $newLog->refresh(), $pending);
         } catch (Throwable $e) {
             return $this->failure($e, $pending);
         }
@@ -320,6 +320,40 @@ class ConfirmationService
             'The '.$what.' expired, so nothing was executed. The command was validated again ('.$new->decision.'); '.($new->decision === 'WARNING' ? 'choose again to continue.' : 'confirm again to continue.'),
             'warn', $new, $newLog->refresh(), $pending,
         );
+    }
+
+    /** Plain-language result of an edit: decision, what changed, which profile checked it and (not ALLOW) why. Display only. */
+    private function editMessage(PendingAction $old, ValidationRequest $request, PendingAction $new): string
+    {
+        $parts = ['Edited command validated again: '.$new->decision.'. Nothing was executed.'];
+
+        $changes = [];
+        if ($old->target !== $request->target) {
+            $changes[] = 'target '.$old->target.' → '.$request->target;
+        }
+        if (($old->parameters ?? []) !== $request->parameters) {
+            $changes[] = 'parameters ['.implode(' ', $old->parameters ?? []).'] → ['.implode(' ', $request->parameters).']';
+        }
+        $parts[] = $changes === [] ? 'Nothing was changed.' : 'Changed: '.implode('; ', $changes).'.';
+
+        $parts[] = $new->profile_id !== null
+            ? 'Checked with Scope Enforcer profile '.$new->profile_id.($new->policy_version ? ' (policy '.$new->policy_version.')' : '').'.'
+            : 'No Scope Enforcer profile was reported (treated as DENY).';
+
+        if ($new->decision !== 'ALLOW') {
+            $why = [];
+            foreach ($new->reason_details ?? [] as $detail) {
+                if (is_array($detail)) {
+                    $why[] = \App\Support\ReasonText::for($detail);
+                }
+            }
+            $why = $why !== [] ? $why : array_values(array_filter($new->reasons ?? [], 'is_string'));
+            if ($why !== []) {
+                $parts[] = 'Reason: '.implode(' ', array_slice(array_values(array_unique($why)), 0, 4));
+            }
+        }
+
+        return implode(' ', $parts);
     }
 
     private function toneFor(PendingAction $pending): string

@@ -19,6 +19,13 @@
                 <span class="faint">no command generated</span>
             @endif
         </div>
+        <div class="log-profile" data-log-profile>
+            @if ($log->profile_id)
+                Scope Enforcer profile: <span class="mono">{{ $log->profile_id }}</span>@if ($log->policy_version) · policy <span class="mono">{{ $log->policy_version }}</span>@endif
+            @else
+                Scope Enforcer profile: <span class="mono">not reported</span> <span class="faint">(no answer from the Scope Enforcer for this entry)</span>
+            @endif
+        </div>
         @if (($log->reasons ?? []) !== [])
             <div class="log-reason">{{ implode('; ', $log->reasons) }}</div>
         @endif
