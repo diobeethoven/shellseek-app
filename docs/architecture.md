@@ -303,19 +303,16 @@ this machine, not behaviour of other models or settings. At `SHELLSEEK_LLM_E2E_T
 84/85 decisions were as expected and nothing was executed; the one difference (B3)
 was a command the LLM weakened to an in-policy one, which the enforcer rightly allowed.
 
-## 13. Limitation: WARNING is never executed
+## 13. WARNING: held by default
 
-WARNING is held and never executed (decision 2026-11-23, option B). The backend issues an `authorization` only for
-ALLOW, the contract has no approval endpoint, and Laravel must not create authorizations. `DisabledWarningApproval`
-stays bound; the UI says "Human approval for WARNING is not available in this version". For execution a WARNING behaves
-like a DENY but remains visible with its reasons. Thesis consequence: the WARNING tier is evidenced as a classification
-(policy 2.0.x, stages 10A/10B, LLM end-to-end), not as an approval workflow, and Dio's note that WARNING "may run after
-confirmation" is not implemented. A future flow needs a VM 2 change (approval endpoint or signed approved WARNING, with a
-new signature marker and test vectors) plus ownership, single-use and TTL checks on VM 1; without roles the approver
-equals the requester.
+With `WARNING_APPROVAL_ENABLED` off (the default) a WARNING is held and not executed: the backend issues an
+`authorization` only for ALLOW, Laravel must not create one, and `DisabledWarningApproval` stays bound. The UI says "Human
+approval for WARNING is not available in this version". For execution a WARNING behaves like a DENY but remains visible with
+its reasons. The evidence gathered this way (stages 10A/10B, the first LLM end-to-end tests) shows the WARNING tier as a
+classification.
 
-> Phase 4 (§18) adds an optional, default-off approval flow. The text of this section describes the default
-> (switch off), which is also the behaviour that the earlier evidence (stages 10A/10B, LLM end-to-end, evaluation) was gathered with.
+The optional approval flow is described in §18. It needs the switch on VM 1 and `APPROVAL_ENABLED` on VM 2; without a
+separate reviewer role the approver is the requester.
 
 ## 14. Local actions and missing tools (phase 2)
 

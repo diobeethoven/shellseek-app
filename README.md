@@ -36,7 +36,7 @@ but nothing in the current system depends on that.
 | Decision | Meaning | What you can do |
 |---|---|---|
 | **ALLOW** (green) | The command is inside the policy | Execute, Edit or Cancel |
-| **WARNING** (yellow) | Needs human review. It is held and not executed | Edit or Cancel |
+| **WARNING** (yellow) | Needs human review. It is held and not executed | Edit or Cancel (plus Continue when the optional approval flow is on) |
 | **DENY** (red) | Outside the policy. Never executed | Edit or Cancel |
 
 If the Scope Enforcer cannot be reached, answers too slowly or answers badly, the result is treated as **DENY**
@@ -118,7 +118,7 @@ written, the flow stops and nothing is executed. Details: [docs/architecture.md]
 - **Nothing runs without your confirmation.** A validated command is stored as a pending action and you always
   choose. An authorization older than 60 seconds is never executed; it is validated again and must be confirmed again.
 - **WARNING is always held** and, by default, never executed. An optional human-approval flow exists, switched off by
-  default (`WARNING_APPROVAL_ENABLED`); see "Limitation: WARNING is never executed" below.
+  default (`WARNING_APPROVAL_ENABLED`); see "WARNING: held by default" below.
 - Backend policy **2.1.0** is active: six recon tools plus basic Linux commands (ping, ip, ss and others, with the
   sentinel target `local` for local tools). Targets are limited to authorized lab addresses and a few authorized
   domains. Tools with a domain target (whois, dig, nslookup, host, ping, traceroute) can be ALLOW, WARNING or DENY
@@ -309,16 +309,16 @@ reproducibility on this machine, not behaviour of other models. At temperature 0
   research design, using only Laravel's built-in session guard, hashing, rate limiter and password rule
   (no Breeze, Jetstream or Fortify).
 
-## Limitation: WARNING is never executed
+## WARNING: held by default
 
-Decision (2026-11-23, option B): a WARNING is shown with its reasons and **never executed**, by anyone, in this version.
-Only the Scope Enforcer can issue a signed authorization and it does so for ALLOW only; ShellSeek must not sign anything
-itself, and the backend has no approval endpoint. For execution WARNING therefore behaves like DENY, but it stays
-visible and reviewable (held, with reasons). Consequences for the thesis: the WARNING tier is proven as a
-*classification* (policy 2.0.x, stage 10A/10B and the LLM end-to-end test), not as an approval workflow, and the
-research note "WARNING may run after confirmation" is deliberately not implemented. A future approval flow would need
-a backend change on VM 2 (an approval endpoint or signed authorization for approved WARNINGs); without admin roles the
-approver would also be the requester. The extension point is `WarningApprovalPolicy` (bound to `DisabledWarningApproval`).
+With the default settings a WARNING is shown with its reasons and **not executed**: the Scope Enforcer signs no
+authorization for it, ShellSeek never signs anything itself, and only Edit or Cancel are offered. For execution it behaves
+like DENY, but it stays visible and reviewable. This was the decision of 2026-11-23, and the earlier evidence (stages
+10A/10B and the first LLM end-to-end tests) was gathered this way: it shows the WARNING tier as a *classification*.
+
+Limits of the optional approval flow below: it needs to be switched on on both machines (`WARNING_APPROVAL_ENABLED` on
+VM 1, `APPROVAL_ENABLED` on VM 2; if it is off on VM 2 no approval is possible), and because there is no separate reviewer
+role the person who approves is the person who asked.
 
 **Phase 4 (optional, off by default): human approval of a WARNING.** The 2026-11-23 decision is reversed for the case where
 the Scope Enforcer itself offers an approval (guidance of the supervisor): with `WARNING_APPROVAL_ENABLED=true` (the literal
@@ -332,7 +332,7 @@ inconsistent VM 2 leaves the WARNING held, `reasons_changed` shows the new reaso
 validated again as a new pending action. After an approval the user still chooses **Execute / Edit / Cancel**; Execute goes
 through the same ExecutionGate (`authorizeApproved`: version 3 only, kind, request, approver, command, lifetime, signature, single
 use) and the kill switch. An approval can never pass as an ALLOW and an ALLOW never as an approval. With the switch off the
-behaviour is exactly the one described above and nothing calls the approval route. Install order and rollback: VM 1 first
+behaviour is exactly the default described above and nothing calls the approval route. Install order and rollback: VM 1 first
 (switch off), then VM 2 (`APPROVAL_ENABLED=false`), tokens, `APPROVAL_ENABLED=true` on VM 2, and last the VM 1 switch.
 
 ## Pending
@@ -340,7 +340,7 @@ behaviour is exactly the one described above and nothing calls the approval rout
 - A whois run was never executed: no approved domain existed when it was tested, and whois would query public
   registries. It is documented as a limitation.
 - Human approval of WARNING exists since phase 4 and was tested against the real VM 2, but it is OFF by default
-  (see "Limitation: WARNING is never executed"); by default WARNING is held and never executed.
+  (see "WARNING: held by default"); by default WARNING is held and never executed.
 - Independent (non-author) labels for the evaluation instruction set are still needed.
 
 ## References and how they relate to ShellSeek
