@@ -350,7 +350,9 @@ final class ScopeEnforcerAdminClient
             return AdminReadResult::failed(AdminReadResult::NOT_FOUND);
         }
         if ($response->status() !== 200) {
-            return AdminReadResult::failed(AdminReadResult::UNREACHABLE);
+            $code = $response->json('error');
+
+            return AdminReadResult::refused($response->status(), is_string($code) ? $code : null);
         }
 
         return $response->body();

@@ -21,6 +21,9 @@ final class AdminReadResult
 
     public const NOT_FOUND = 'not_found';
 
+    /** VM 2 answered, but with an error status: not the same thing as being unreachable. */
+    public const REFUSED = 'refused';
+
     private const MESSAGES = [
         self::NOT_CONFIGURED => 'The admin token file is missing or not mode 600, so the official profile cannot be read.',
         self::UNAUTHORIZED => 'The Scope Enforcer refused the admin token.',
@@ -43,6 +46,14 @@ final class AdminReadResult
     public static function failed(string $state): self
     {
         return new self($state, null, self::MESSAGES[$state] ?? self::MESSAGES[self::INVALID]);
+    }
+
+    /** Only the status number and VM 2's short error code are shown, never its message text. */
+    public static function refused(int $status, ?string $code): self
+    {
+        $code = $code !== null && preg_match('/\A[a-z_]{1,40}\z/', $code) === 1 ? ', error: '.$code : '';
+
+        return new self(self::REFUSED, null, 'The Scope Enforcer answered with an error (HTTP '.$status.$code.').');
     }
 
     public function isOk(): bool

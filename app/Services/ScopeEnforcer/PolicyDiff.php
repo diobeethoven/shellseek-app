@@ -14,6 +14,8 @@ final class PolicyDiff
 {
     public const MAX_CHANGES = 200;
 
+    public const MAX_VALUE = 240;
+
     private const SECTIONS = ['engagement', 'defaults', 'attack_scope_policy', 'tools', 'runtime', 'explicit_deny_tools'];
 
     /** Display-only labels: where a rule came from and why, never part of a decision. */
@@ -64,13 +66,59 @@ final class PolicyDiff
     {
         $total++;
         if (count($changes) < self::MAX_CHANGES) {
-            $changes[] = ['path' => mb_substr($path, 0, 200), 'change' => $kind, 'a' => $kind === 'added' ? null : $this->short($a), 'b' => $kind === 'removed' ? null : $this->short($b)];
+            [$shownA, $shownB] = $kind === 'changed' ? $this->changedPair($a, $b) : [$this->short($a), $this->short($b)];
+            $changes[] = ['path' => mb_substr($path, 0, 200), 'change' => $kind, 'a' => $kind === 'added' ? null : $shownA, 'b' => $kind === 'removed' ? null : $shownB];
         }
+    }
+
+    /**
+     * Both sides of a changed value, so that the difference stays visible after shortening. A list shows only the
+     * items the other side does not have; other long values start shortly before the first differing character.
+     *
+     * @return array{string, string}
+     */
+    private function changedPair(mixed $a, mixed $b): array
+    {
+        if (is_array($a) && is_array($b)) {
+            $itemsA = array_map($this->encode(...), $a);
+            $itemsB = array_map($this->encode(...), $b);
+            $onlyA = array_values(array_diff($itemsA, $itemsB));
+            $onlyB = array_values(array_diff($itemsB, $itemsA));
+            // Same items in another order (or repeated) falls through to the plain comparison below.
+            if ($onlyA !== [] || $onlyB !== []) {
+                return [$this->only($onlyA), $this->only($onlyB)];
+            }
+        }
+
+        $textA = $this->encode($a);
+        $textB = $this->encode($b);
+        if ($this->short($a) !== $this->short($b)) {
+            return [$this->short($a), $this->short($b)];
+        }
+        $at = 0;
+        $end = min(mb_strlen($textA), mb_strlen($textB));
+        while ($at < $end && mb_substr($textA, $at, 1) === mb_substr($textB, $at, 1)) {
+            $at++;
+        }
+        $from = max(0, $at - 40);
+
+        return ['…'.mb_substr($textA, $from, self::MAX_VALUE), '…'.mb_substr($textB, $from, self::MAX_VALUE)];
+    }
+
+    /** @param list<string> $items */
+    private function only(array $items): string
+    {
+        if ($items === []) {
+            return 'no other items';
+        }
+        $text = 'only here ('.count($items).'): '.implode(', ', $items);
+
+        return mb_strlen($text) > self::MAX_VALUE ? mb_substr($text, 0, self::MAX_VALUE).'…' : $text;
     }
 
     private function short(mixed $value): string
     {
-        return mb_substr($this->encode($value), 0, 240);
+        return mb_substr($this->encode($value), 0, self::MAX_VALUE);
     }
 
     private function encode(mixed $value): string

@@ -163,7 +163,7 @@ it('stays a 200 with a labelled state when the admin API cannot be read', functi
     ['unauthorized', 'refused the admin token'],
     ['forbidden', 'refused the admin token'],
     ['unreachable', 'could not be reached'],
-    ['server error', 'could not be reached'],
+    ['server error', 'answered with an error (HTTP 500)'],
     ['garbage', 'unexpected format'],
     ['list instead of object', 'unexpected format'],
     ['wrong shape', 'unexpected format'],
@@ -172,7 +172,7 @@ it('stays a 200 with a labelled state when the admin API cannot be read', functi
 it('shows the active profile even when the versions list cannot be read, and the reverse', function () {
     $this->policies = fn () => Http::response('boom', 500);
     $html = $this->get('/scope-enforcer/profiles')->assertOk()->getContent();
-    expect($html)->toContain('id="active-profile"')->not->toContain('id="profile-versions"')->toContain('could not be reached');
+    expect($html)->toContain('id="active-profile"')->not->toContain('id="profile-versions"')->toContain('answered with an error (HTTP 500)');
 
     $this->policies = fn () => Http::response(spVersions());
     $this->active = fn () => Http::response('boom', 500);
@@ -246,3 +246,12 @@ it('never shows either token or a token file path on the pages that read the adm
     expect($html)->not->toContain(SP_ADMIN)->not->toContain(SP_VALIDATION)->not->toContain($this->dir)
         ->and($html)->not->toContain('Bearer')->not->toContain('admin-token');
 })->with(['/scope-enforcer', '/scope-enforcer/profiles']);
+
+it('names the error VM 2 answered with instead of calling it unreachable, without its message text', function () {
+    $this->policies = fn () => Http::response(['error' => 'ceiling', 'detail' => 'server text that is not shown'], 503);
+
+    $html = $this->get('/scope-enforcer/profiles')->assertOk()->getContent();
+
+    expect($html)->toContain('answered with an error (HTTP 503, error: ceiling)')
+        ->not->toContain('could not be reached')->not->toContain('server text that is not shown');
+});

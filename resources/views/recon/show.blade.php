@@ -30,10 +30,11 @@
                     @include('partials.flash', ['flash' => session('recon')])
                 @endif
 
+                {{-- What the user acts on (decision and Execute) comes first; the details follow. --}}
+                @include('recon.partials.actions')
                 @include('partials.command')
                 @include('partials.validation')
                 @include('partials.terminal')
-                @include('recon.partials.actions')
             </article>
         </div>
     </div>

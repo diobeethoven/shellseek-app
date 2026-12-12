@@ -36,15 +36,23 @@
             <p class="confirm-note" role="status" data-deny-notice><strong>{{ $denyNotice['title'] }}.</strong> {{ $denyNotice['text'] }}</p>
         @endif
 
-        @if (($pending->reason_details ?? []) !== [] || ($pending->checks ?? []) !== [])
+        {{-- Problems stay visible; passed checks are folded so the buttons are not pushed off screen. --}}
+        @if (($pending->reason_details ?? []) !== [])
             <ul class="confirm-list">
                 @foreach ($pending->reason_details ?? [] as $detail)
                     <li class="is-{{ ($detail['severity'] ?? '') === 'warning' ? 'warn' : 'bad' }}"><span aria-hidden="true">{{ ($detail['severity'] ?? '') === 'warning' ? '!' : '×' }}</span> {{ \App\Support\ReasonText::for($detail) }}</li>
                 @endforeach
-                @foreach ($pending->checks ?? [] as $check)
-                    <li class="is-good"><span aria-hidden="true">✓</span> {{ \App\Support\ReasonText::for($check) }}</li>
-                @endforeach
             </ul>
+        @endif
+        @if (($pending->checks ?? []) !== [])
+            <details class="more" data-passed-checks>
+                <summary>{{ count($pending->checks) }} {{ \Illuminate\Support\Str::plural('check', count($pending->checks)) }} passed</summary>
+                <ul class="confirm-list">
+                    @foreach ($pending->checks as $check)
+                        <li class="is-good"><span aria-hidden="true">✓</span> {{ \App\Support\ReasonText::for($check) }}</li>
+                    @endforeach
+                </ul>
+            </details>
         @endif
         @if ($notice)<p class="muted confirm-note">{{ $notice }}</p>@endif
         @if ($missing)

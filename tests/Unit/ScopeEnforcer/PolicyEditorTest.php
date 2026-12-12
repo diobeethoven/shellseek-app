@@ -174,3 +174,23 @@ it('caps the list of changes but still counts them all', function () {
 
     expect($diff['total'])->toBe(250)->and($diff['truncated'])->toBeTrue()->and($diff['changes'])->toHaveCount(PolicyDiff::MAX_CHANGES);
 });
+
+it('shows only the items of a changed list that the other version lacks', function () {
+    $targets = array_map(fn (int $i) => (object) ['type' => 'ip', 'value' => "192.0.2.$i"], range(1, 30));
+    $a = (object) ['engagement' => (object) ['allowed_targets' => $targets]];
+    $b = (object) ['engagement' => (object) ['allowed_targets' => [...$targets, (object) ['type' => 'domain', 'value' => 'lab.example.test']]]];
+
+    $change = (new PolicyDiff)->compare($a, $b)['changes'][0];
+
+    expect($change['a'])->toBe('no other items')
+        ->and($change['b'])->toBe('only here (1): {"type":"domain","value":"lab.example.test"}');
+});
+
+it('keeps two long values visibly different when only their ends differ', function () {
+    $a = (object) ['engagement' => (object) ['note' => str_repeat('x', 500).'old']];
+    $b = (object) ['engagement' => (object) ['note' => str_repeat('x', 500).'new']];
+
+    $change = (new PolicyDiff)->compare($a, $b)['changes'][0];
+
+    expect($change['a'])->toContain('old')->and($change['b'])->toContain('new');
+});
