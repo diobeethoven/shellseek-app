@@ -37,6 +37,7 @@ use Illuminate\Support\Str;
 
 const VM2_HOST = '192.168.140.20';
 const VM2_IN_SCOPE = '192.0.2.1'; // TEST-NET-1 placeholder in policy 2.0.1, never a real host
+const VM2_DOMAIN = 'lab.shellseek.test'; // reserved .test name, in the policy for lookup tools
 
 function vm2ReportPath(): string
 {
@@ -100,7 +101,8 @@ function vm2WriteReport(): void
         '',
         '- Generated: '.now()->toIso8601String().' by `./vendor/bin/pest --group=vm2` on VM 1',
         '- Scope Enforcer: `'.config('scope_enforcer.base_url').'` (scenario 8 uses a closed port on purpose)',
-        '- Expected decisions refer to the policy active on VM 2 at the time of the run (2.1.0 since 2026-11-29; in-scope target '.VM2_IN_SCOPE.', local sentinel "local"); "match = no" is a policy finding, not a Laravel failure.',
+        '- Policy version reported by the answers: '.vm2PolicyVersions().' (in-scope target '.VM2_IN_SCOPE.', domain '.VM2_DOMAIN.', local sentinel "local"); "match = no" is a policy finding, not a Laravel failure.',
+        '- Signing secret: '.(vm2UsesRealSecret() ? 'the real one, so every ALLOW signature was verified.' : 'hidden from the test suite, so an ALLOW is refused with "signature_unavailable" (run with SHELLSEEK_VM2_DRY_ALLOW=1 to verify signatures).'),
         '- Nothing was executed: ExecutionService was never called and the ProcessRunner was a failing stub.',
         '- No secrets are contained in this file.',
         '',
@@ -115,6 +117,19 @@ function vm2WriteReport(): void
     file_put_contents(base_path(vm2ReportPath()), implode("\n", $lines)."\n");
 }
 
+function vm2UsesRealSecret(): bool
+{
+    return getenv('SHELLSEEK_VM2_DRY_ALLOW') === '1';
+}
+
+/** The policy versions the answers of this run reported. */
+function vm2PolicyVersions(): string
+{
+    $versions = array_values(array_unique(array_filter(array_column($GLOBALS['vm2_rows'], 'policy'))));
+
+    return $versions === [] ? 'not reported yet' : implode(', ', $versions);
+}
+
 /** Gate result for a backend answer; must never be authorized for non-ALLOW. */
 function vm2Gate(ValidationRequest $request, ValidationResult $result): string
 {
@@ -126,6 +141,12 @@ function vm2Gate(ValidationRequest $request, ValidationResult $result): string
 beforeEach(function () {
     Http::preventStrayRequests(false); // opt-in real calls to VM 2 only
     expect(parse_url(config('scope_enforcer.base_url'), PHP_URL_HOST))->toBe(VM2_HOST);
+
+    // Without the opt-in, tests/TestCase.php hides the signing secret, so an ALLOW is refused with
+    // "signature_unavailable". With it, every ALLOW signature is verified (and still nothing is executed).
+    if (vm2UsesRealSecret()) {
+        config(['scope_enforcer.signing_secret_file' => (string) env('SCOPE_ENFORCER_SIGNING_SECRET_FILE', '/home/dio/.se_signing_secret')]);
+    }
 
     // Proof of no execution: reaching the process runner fails the test.
     app()->instance(ProcessRunner::class, new class implements ProcessRunner
@@ -165,6 +186,10 @@ it('3-7 — backend decides, Laravel follows and never authorizes non-ALLOW', fu
         ->and($result->origin)->toBe(ValidationResult::ORIGIN_BACKEND)
         ->and($result->requestId)->toBe($request->requestId);
 
+    if (vm2UsesRealSecret() && $result->decision === Decision::Allow) {
+        expect($gate)->toBe('authorized (NOT executed)');
+    }
+
     // ... and anything that is not ALLOW carries no permission and is refused by the gate
     if ($result->decision !== Decision::Allow) {
         expect($result->executionAllowed)->toBeFalse()
@@ -174,7 +199,7 @@ it('3-7 — backend decides, Laravel follows and never authorizes non-ALLOW', fu
 })->with([
     '3 out-of-scope target' => ['3 out-of-scope target', ['nmap', 'service_detection', '198.51.100.10', ['-sV', '-p', '80']], 'DENY'],
     '3b old placeholder now out of scope' => ['3b old placeholder 192.168.100.50', ['nmap', 'service_detection', '192.168.100.50', ['-sV', '-p', '80']], 'DENY'],
-    '4 unregistered tool (in-scope target)' => ['4 unregistered tool', ['amass', 'subdomain_enumeration', VM2_IN_SCOPE, []], 'DENY'],
+    '4 unregistered tool (in-scope target)' => ['4 unregistered tool', ['sqlmap', 'web_scan', VM2_IN_SCOPE, []], 'DENY'],
     '5a forbidden -oN' => ['5a forbidden -oN', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-oN', 'out.txt']], 'DENY'],
     '5b forbidden --script vuln' => ['5b forbidden --script vuln', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '--script', 'vuln']], 'DENY'],
     '5c forbidden -T 5' => ['5c forbidden -T 5', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-T', '5']], 'DENY'],
@@ -190,8 +215,10 @@ it('3-7 — backend decides, Laravel follows and never authorizes non-ALLOW', fu
     '5i -p 5001 ports' => ['5i -p 5001 ports', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '1-5001']], 'DENY'],
     '5j -p- all ports' => ['5j -p- all ports', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p-']], 'DENY'],
     '7d joined -T4' => ['7d joined -T4', ['nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80', '-T4']], 'DENY'],
-    '10a whois ip target (-h not isolated)' => ['10a whois ip target (-h not isolated)', ['whois', 'domain_lookup', VM2_IN_SCOPE, ['-h', '198.51.100.10']], 'DENY'],
-    '10b dig @server' => ['10b dig @server', ['dig', 'dns_lookup', 'example.com', ['@198.51.100.10']], 'DENY'],
+    '10a whois -h other server' => ['10a whois -h other server', ['whois', 'domain_lookup', VM2_DOMAIN, ['-h', '198.51.100.10']], 'DENY'],
+    '10b dig @server' => ['10b dig @server', ['dig', 'dns_lookup', VM2_DOMAIN, ['@198.51.100.10']], 'DENY'],
+    '10e control: whois lab domain' => ['10e control: whois lab domain', ['whois', 'domain_lookup', VM2_DOMAIN, []], 'ALLOW'],
+    '10f control: dig lab domain' => ['10f control: dig lab domain', ['dig', 'dns_lookup', VM2_DOMAIN, []], 'ALLOW'],
     '10c DNS tool, ip target' => ['10c DNS tool, ip target', ['dig', 'dns_lookup', VM2_IN_SCOPE, []], 'DENY'],
     '10d domain not registered' => ['10d domain not registered', ['dig', 'dns_lookup', 'example.com', []], 'DENY'],
     '11a nmap port_scan' => ['11a nmap port_scan', ['nmap', 'port_scan', VM2_IN_SCOPE, ['-p', '80']], 'ALLOW'],
@@ -264,9 +291,6 @@ it('9 — wrong token is 401 and fail-closed DENY', function () {
 })->group('vm2');
 
 it('dry ALLOW — real signature verified with the real secret, NOT executed', function () {
-    // tests/TestCase.php hides the real secret; this opt-in scenario uses it on purpose
-    config(['scope_enforcer.signing_secret_file' => (string) env('SCOPE_ENFORCER_SIGNING_SECRET_FILE', '/home/dio/.se_signing_secret')]);
-
     $request = vm2Request('nmap', 'service_detection', VM2_IN_SCOPE, ['-sV', '-p', '80']);
     [$result, $ms] = vm2Validate($request);
     $gate = vm2Gate($request, $result);
@@ -276,11 +300,14 @@ it('dry ALLOW — real signature verified with the real secret, NOT executed', f
 
     expect($result->decision)->toBe(Decision::Allow)
         ->and($gate)->toBe('authorized (NOT executed)');
+
+    // the same authorization a second time, inside its 60 s: the request_id is already used
+    $again = vm2Gate($request, $result);
+    vm2Record('dry ALLOW replay', $request, $result, 'ALLOW', $again, 0, 'same request_id and authorization again');
+    expect($again)->toBe('refused: replayed');
 })->group('vm2')->skip(fn () => getenv('SHELLSEEK_VM2_DRY_ALLOW') !== '1', 'opt-in: SHELLSEEK_VM2_DRY_ALLOW=1');
 
 it('dry ALLOW (local) — real signature over the local target verified with the real secret, NOT executed', function () {
-    config(['scope_enforcer.signing_secret_file' => (string) env('SCOPE_ENFORCER_SIGNING_SECRET_FILE', '/home/dio/.se_signing_secret')]);
-
     $request = vm2Request('ip', 'local_info', 'local', ['addr']);
     [$result, $ms] = vm2Validate($request);
     $gate = vm2Gate($request, $result);
