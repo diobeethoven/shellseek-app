@@ -40,4 +40,16 @@
     </div>
 
     @include('recon.partials.composer')
+
+    {{-- How the mascot reacts to this result; display only. --}}
+    @php
+        $salStatus = match ((string) $log->outcome) {
+            'executed' => (int) $log->exit_code === 0 ? 'done' : 'error',
+            'awaiting_confirmation', 'allowed', 'authorized' => 'done',
+            'fail_closed', 'denied', 'llm_failed', 'parse_failed', 'gate_refused', 'timed_out',
+            'output_limit_exceeded', 'execution_refused', 'execution_error', 'tool_not_installed' => 'error',
+            default => '',
+        };
+    @endphp
+    <x-sal :status="$salStatus" />
 @endsection

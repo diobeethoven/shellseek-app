@@ -1,0 +1,85 @@
+/*
+ * Sal, the Recon Workspace mascot. Kept apart from app.css so it can be removed in one piece.
+ * The wrapper never takes clicks: only the painted pixels of the body do.
+ */
+.sal {
+    position: fixed; left: 0; top: 0; width: 48px; height: 52px; z-index: 20;
+    pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.sal[hidden] { display: none; }
+.sal.is-dragging, .sal.is-swimming { z-index: 40; }
+
+.sal-tilt { width: 100%; height: 100%; transform-origin: 50% 50%; }
+.sal-body { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--logo) 45%, transparent)); }
+.sal-body > svg:first-child { display: block; overflow: visible; }
+.sal-body > svg:first-child rect { pointer-events: auto; cursor: grab; }
+.sal.is-dragging rect { cursor: grabbing; }
+/* the dangling legs hang over the composer: clicks there must reach the box */
+.sal #kaki-kiri rect, .sal #kaki-kanan rect { pointer-events: none; }
+
+.sal #kaki-kiri, .sal #kaki-kanan { transform-box: fill-box; transform-origin: 50% 0; animation: sal-swing 2.4s steps(6) infinite alternate; }
+.sal #kaki-kanan { animation-delay: -1.2s; }
+@keyframes sal-swing { from { transform: rotate(9deg); } to { transform: rotate(-9deg); } }
+
+/* thinking: the pearl blinks */
+.sal.is-thinking #mutiara { display: inline; animation: sal-blink 0.9s steps(2, jump-none) infinite; }
+@keyframes sal-blink { from { opacity: 1; } to { opacity: 0.15; } }
+
+/* a command is running: a small spyglass sweeping left and right */
+.sal-scope { position: absolute; left: 27px; top: 21px; display: none; pointer-events: none; }
+.sal.is-scanning .sal-scope { display: block; animation: sal-scan 1.6s steps(8) infinite alternate; }
+@keyframes sal-scan { from { transform: translateX(-9px); } to { transform: translateX(7px); } }
+
+/* finished: the pearl shines and Sal hops */
+.sal.is-done #mutiara { display: inline; filter: drop-shadow(0 0 2px #FFFFFF) drop-shadow(0 0 3px var(--logo)); }
+.sal.is-done .sal-body, .sal.is-waking .sal-body { animation: sal-hop 0.55s ease-out; }
+@keyframes sal-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-11px); } 75% { transform: translateY(1px); } }
+
+/* failed or refused: eyes closed, a short reddish glow */
+.sal.is-error .sal-body { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--deny) 75%, transparent)); }
+.sal.is-error #mata-buka, .sal.is-asleep #mata-buka { display: none; }
+.sal.is-error #mata-tutup, .sal.is-asleep #mata-tutup { display: inline; }
+
+/* asleep: the shell sinks a little and "z z z" rises from it */
+.sal.is-asleep .sal-body { transform: translateY(3px); }
+.sal.is-asleep #kaki-kiri, .sal.is-asleep #kaki-kanan { animation-play-state: paused; }
+.sal-zzz { position: absolute; left: 30px; top: -12px; display: none; color: var(--text-muted); font: 700 10px/1 var(--mono); }
+.sal.is-asleep .sal-zzz { display: block; }
+.sal-zzz i { position: absolute; font-style: normal; opacity: 0; animation: sal-z 2.7s linear infinite; }
+.sal-zzz i:nth-child(2) { animation-delay: 0.9s; }
+.sal-zzz i:nth-child(3) { animation-delay: 1.8s; }
+@keyframes sal-z { 0% { opacity: 0; transform: translate(0, 6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(10px, -18px); } }
+
+/* swimming: the two fins row, the legs kick and the body squeezes with each stroke.
+   The first two rects of #sirip are the left fin, the last two the right one; each turns about its root (sprite units). */
+.sal.is-swimming #sirip rect { animation: sal-row-left 0.36s ease-in-out infinite alternate; transform-origin: 2px 10px; }
+.sal.is-swimming #sirip rect:nth-child(n+3) { animation-name: sal-row-right; transform-origin: 22px 10px; }
+@keyframes sal-row-left { from { transform: rotate(50deg) scale(1.4); } to { transform: rotate(-45deg) scale(1.4); } }
+@keyframes sal-row-right { from { transform: rotate(-50deg) scale(1.4); } to { transform: rotate(45deg) scale(1.4); } }
+.sal.is-swimming #kaki-kiri, .sal.is-swimming #kaki-kanan { animation: sal-kick 0.24s ease-in-out infinite alternate; }
+.sal.is-swimming #kaki-kanan { animation-delay: -0.24s; }
+@keyframes sal-kick { from { transform: rotate(32deg); } to { transform: rotate(-32deg); } }
+.sal.is-swimming .sal-body { animation: sal-stroke 0.36s ease-in-out infinite alternate; }
+@keyframes sal-stroke { from { transform: scale(1.1, 0.9); } to { transform: scale(0.92, 1.08); } }
+
+/* one turn after swimming home */
+.sal.is-spinning .sal-tilt { animation: sal-spin 0.5s ease-in-out; }
+@keyframes sal-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+
+.sal-bubble {
+    position: fixed; left: 0; top: 0; z-index: 39; width: 6px; height: 6px; pointer-events: none;
+    border: 1px solid #6CC3EC; border-radius: 50%; animation: sal-bubble 0.9s ease-out forwards;
+}
+@keyframes sal-bubble { from { opacity: 0.9; margin-top: 0; } to { opacity: 0; margin-top: -18px; } }
+
+/* hidden tab: nothing moves */
+.sal.is-paused, .sal.is-paused * { animation-play-state: paused !important; }
+
+.sal-toggle { white-space: nowrap; padding: 0; border: 0; background: none; color: var(--text-faint); font: inherit; cursor: pointer; }
+.sal-toggle:hover { color: var(--text); text-decoration: underline; }
+.sal-toggle:focus-visible { outline: 1px solid var(--text); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .sal *, .sal-bubble { animation: none !important; }
+    .sal-zzz i { position: static; opacity: 1; }
+}

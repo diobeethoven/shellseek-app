@@ -27,4 +27,6 @@
             <span class="hide-sm">footprinting &amp; scanning only · approved lab targets</span>
         </footer>
     </div>
+
+    <x-sal />
 @endsection
