@@ -308,20 +308,20 @@ it('lets a double click ask VM 2 only once', function () {
 // ------------------------------------------------------------ VM 2 refusals
 
 it('shows the NEW reasons on reasons_changed, runs nothing and lets the user choose again', function () {
-    $new = [['code' => 'RISK_MEDIUM', 'severity' => 'warning', 'field' => 'risk', 'message' => 'Risk <script>alert(1)</script> is medium.']];
+    $new = [['code' => 'NEW_RISK_CODE', 'severity' => 'warning', 'field' => 'risk', 'message' => 'Risk <script>alert(1)</script> is medium.']];
     waFake('WARNING', fn () => Http::response(['error' => 'reasons_changed', 'reason_details' => $new], 409));
     waPrepare();
     $pending = waPending();
 
     $r = $this->postJson(route('pending.approve', $pending))->assertStatus(409)->assertJsonPath('status', 'reasons_changed')
-        ->assertJsonPath('reason_details.0.code', 'RISK_MEDIUM')->assertJsonPath('allowed_actions', ['approve', 'edit', 'cancel']);
+        ->assertJsonPath('reason_details.0.code', 'NEW_RISK_CODE')->assertJsonPath('allowed_actions', ['approve', 'edit', 'cancel']);
     expect($this->calls)->toBe(0)->and($pending->refresh()->approval)->toBeNull();
 
     // the page escapes VM 2's text; the next approval acknowledges the codes now shown
     $html = $this->get('/recon/'.$pending->activity_log_id)->assertOk()->getContent();
     expect($html)->not->toContain('<script>alert(1)</script>')->toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     $this->postJson(route('pending.approve', $pending));
-    expect(waCalls('/api/v1/approve')[1]->data()['acknowledged_reason_codes'])->toBe(['RISK_MEDIUM']);
+    expect(waCalls('/api/v1/approve')[1]->data()['acknowledged_reason_codes'])->toBe(['NEW_RISK_CODE']);
 });
 
 it('stops offering Continue after a refusal that can never succeed', function (int $status, string $error) {

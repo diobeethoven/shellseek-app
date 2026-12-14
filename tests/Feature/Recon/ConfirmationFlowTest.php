@@ -915,3 +915,12 @@ it('shows the reason codes of the Scope Enforcer in English, falling back to its
         ->and(App\Support\ReasonText::for(['code' => 'SOMETHING_NEW']))->toBe('SOMETHING_NEW')
         ->and(App\Support\ReasonText::for([]))->toBe('');
 });
+
+it('shows every reason code of the Scope Enforcer in English', function (string $code) {
+    expect(App\Support\ReasonText::for(['code' => $code, 'message' => 'pesan dari VM 2']))->not->toBe('pesan dari VM 2')->not->toBe($code);
+})->with([
+    'PARAM_OBJECT_UNKNOWN', 'PARAM_VERB_UNKNOWN', 'PARAM_VERB_FORBIDDEN', 'PARAM_OBJECT_ARG_INVALID', 'PARAM_VALUE_NEEDS_REVIEW',
+    'PARAM_OPTION_NEEDS_REVIEW', 'PARAM_POSITIONAL_NEEDS_REVIEW', 'PARAM_SUBCOMMAND_NEEDS_REVIEW', 'PARAM_VERB_NEEDS_REVIEW',
+    'PARAM_COMPANION_NEEDS_REVIEW', 'RISK_HIGH', 'RISK_MEDIUM', 'RISK_POLICY_BLOCKED', 'ENGAGEMENT_NOT_ACTIVE', 'TARGET_DNS_MISMATCH',
+    'SESSION_RATE_LIMITED', 'SESSION_REQUEST_REPLAYED', 'SESSION_UNVERIFIABLE', 'SESSION_REPEATED_DENIALS', 'SESSION_TARGET_SPREAD',
+]);

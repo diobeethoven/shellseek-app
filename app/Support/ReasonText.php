@@ -47,6 +47,27 @@ final class ReasonText
         'PARAM_UNVERIFIABLE' => 'The parameters could not be checked against the policy.',
         'PARAM_POSITIONAL_INVALID' => 'A positional argument does not match the allowed rules.',
         'PARAM_REQUIRED_ANY_MISSING' => 'At least one option of a required group must be present.',
+        'PARAM_OBJECT_UNKNOWN' => 'A command object is required and must be known.',
+        'PARAM_VERB_UNKNOWN' => 'A command verb is missing or not recognised.',
+        'PARAM_VERB_FORBIDDEN' => 'A command verb is forbidden by the policy.',
+        'PARAM_OBJECT_ARG_INVALID' => 'An object argument is not allowed by the policy.',
+        'RISK_HIGH' => 'The high risk level exceeds the safety limit; denied.',
+        'RISK_POLICY_BLOCKED' => 'The policy does not allow automatic execution at this risk level.',
+        'PARAM_VALUE_NEEDS_REVIEW' => 'An option value needs human review.',
+        'PARAM_OPTION_NEEDS_REVIEW' => 'An option needs human review.',
+        'PARAM_POSITIONAL_NEEDS_REVIEW' => 'A positional argument needs human review.',
+        'PARAM_SUBCOMMAND_NEEDS_REVIEW' => 'The subcommand needs human review.',
+        'PARAM_VERB_NEEDS_REVIEW' => 'The command verb or object needs human review.',
+        'PARAM_COMPANION_NEEDS_REVIEW' => 'This option needs another option to limit it; without it, human review is required.',
+        'RISK_MEDIUM' => 'The medium risk level needs human review.',
+        // optional Scope Enforcer features (engagement window, DNS check, session rules), not installed yet on VM 2
+        'ENGAGEMENT_NOT_ACTIVE' => 'The engagement is not active at this time.',
+        'TARGET_DNS_MISMATCH' => 'The domain does not resolve to the addresses the policy expects.',
+        'SESSION_RATE_LIMITED' => 'Too many requests in the current session window.',
+        'SESSION_REQUEST_REPLAYED' => 'This request id was already allowed in the current session window.',
+        'SESSION_UNVERIFIABLE' => 'The session rules could not be checked; denied (fail-closed).',
+        'SESSION_REPEATED_DENIALS' => 'Several requests were denied recently in this session; human review is needed.',
+        'SESSION_TARGET_SPREAD' => 'Many different targets were requested in this session; human review is needed.',
     ];
 
     /** @param array<string, mixed> $item a reason_details or checks entry */
