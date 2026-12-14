@@ -75,6 +75,9 @@
 /* hidden tab: nothing moves */
 .sal.is-paused, .sal.is-paused * { animation-play-state: paused !important; }
 
+/* light page: the white pearl needs an outline to be seen */
+:root[data-theme="light"] .sal #mutiara { filter: drop-shadow(0 0 1px #061525) drop-shadow(0 0 3px var(--logo)); }
+
 .sal-toggle { white-space: nowrap; padding: 0; border: 0; background: none; color: var(--text-faint); font: inherit; cursor: pointer; }
 .sal-toggle:hover { color: var(--text); text-decoration: underline; }
 .sal-toggle:focus-visible { outline: 1px solid var(--text); outline-offset: 3px; }

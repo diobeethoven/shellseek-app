@@ -6,8 +6,10 @@
     <meta name="color-scheme" content="dark">
     <title>@yield('title') · ShellSeek</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <script src="{{ asset('js/theme.js') }}"></script>
 </head>
 <body class="auth-page">
+@include('partials.theme-toggle', ['floating' => true])
 <main class="auth-wrap">
     <section class="auth-card" aria-labelledby="auth-title">
         <img class="auth-logo" src="{{ asset('images/shellseek-wordmark.png') }}" alt="shellseek" width="1200" height="215">

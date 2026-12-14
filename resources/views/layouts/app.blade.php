@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="dark">
     <title>@yield('title') · ShellSeek</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <script src="{{ asset('js/theme.js') }}"></script>
 </head>
 <body @class(['is-chat' => View::hasSection('chat')])>
 @php
@@ -30,6 +31,7 @@
         </nav>
 
         <div class="sidebar-foot">
+            @include('partials.theme-toggle')
             @auth
                 <div class="user-menu" id="user-menu">
                     <div class="user-id">

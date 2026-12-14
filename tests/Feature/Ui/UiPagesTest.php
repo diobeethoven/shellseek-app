@@ -373,7 +373,7 @@ it('uses a flat dark theme with small corners where glow is limited to the start
     // ... and used only by an allowlisted set of rules (glow tokens are derived from it)
     preg_match_all('/([^{}]+)\{[^}]*var\(--logo\)[^}]*\}/', $rules, $blue);
     expect(array_map('trim', $blue[1]))->toBe([
-        '.composer-mode', '.composer-send', '.is-home .composer-box', ':root',
+        '.composer-mode', '.composer-send', '.is-home .composer-box', ':root', ':root[data-theme="light"] .composer-mode',
     ]);
 
     // dashboard, Recon Workspace and Log use the full width (left and right aligned)
